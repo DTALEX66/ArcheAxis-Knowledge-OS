@@ -23,6 +23,8 @@ function Result({plan, label}: {plan: ResolvedRoute; label: (id: string) => stri
       {" · "}{readiness.execution === "NOT_WIRED" ? "未接入执行" : "已有通道未接入此计划"} · 未授权</p>
     <p>备用模型 · {fallback.candidates.map(c => label(c.model_id)).join("、") || "未指定"}。未尝试切换。</p>
     <p>已保存配置 · {legacy.binding_present ? "已有绑定" : "无绑定"} · {gates[legacy.permission_gate_state]}</p>
+    {/* The gate is a stored availability flag, not an authorization or a live channel. */}
+    <p>能力开关只表示已登记项可用，不等于已授权；当前运行未授权、未接入执行，也不会调用模型。</p>
     {legacy.binding_present && <p>协议{matches(legacy.protocol_match)} · 模型{matches(legacy.model_match)}
       {" · "}{legacy.credential_bound ? "已有凭证绑定" : "无凭证绑定"}</p>}
     {index && <p>{index.preserved ? "已核对原有索引绑定" : "尚无原有索引绑定"}。未迁移索引。</p>}

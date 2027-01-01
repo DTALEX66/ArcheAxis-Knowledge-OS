@@ -1,3 +1,4 @@
+.stitch-exchange-workspace { min-inline-size: 0; min-block-size: 0; overflow-wrap: anywhere; }
 .stitch-exchange-page { min-width: 0; color: var(--ax-fg); }
 .stitch-exchange-page [hidden] { display: none !important; }
 .exchange-header, .exchange-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
@@ -15,17 +16,52 @@
 .stitch-exchange-page { font-size:var(--ax-text-ui); }
 .stitch-exchange-page :is(h3,h4) { font-size:var(--ax-text-ui); }
 .stitch-exchange-page .exchange-card { border-color:var(--ax-border-strong); border-radius:8px; padding:12px; }
-.stitch-exchange-workspace > details > summary { color:var(--ax-accent); cursor:pointer; min-height:32px; }
 .stitch-exchange-page :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 .exchange-object-list { list-style: none; padding: 0; }
-.exchange-object-list button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; white-space: normal; text-align: start; }
+.exchange-object-list button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; white-space: normal; text-align: start; }
 .exchange-object-list small { color: var(--ax-fg-tertiary); }
 .stitch-exchange-page :is(p,dd,li,small,strong,h2,h3,h4) { overflow-wrap: anywhere; min-width: 0; }
 .stitch-exchange-page :is(input,select,textarea) { max-width: 100%; }
 .exchange-card label { display: block; }
 .exchange-card label :is(input,select) { display: block; width: 100%; }
 .exchange-card dd { margin-inline-start: 0; }
-.exchange-projection { white-space: pre-wrap; max-height: 20rem; overflow-y: auto; }
+.exchange-projection {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.exchange-review-body {min-inline-size:0}
+.exchange-review-body > * + * {margin-block-start:10px}
+.exchange-review-preview > summary {cursor:pointer;color:var(--ax-accent)}
+.exchange-export-actions,.exchange-download-actions {
+  display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;
+}
+.exchange-export-actions > .aaos-field {flex:1 1 15rem;min-inline-size:0;margin:0}
+.exchange-export-actions :is(select,button),.exchange-download-actions button {min-block-size:36px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="16"] .stitch-exchange-page[data-sideglass-dock-frame] #exchange-export:not([hidden]) {
+  display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;
+  block-size:var(--sideglass-work-min,calc(100dvh - 119px));min-inline-size:0;
+  & > .exchange-columns {min-block-size:0;grid-template-rows:minmax(0,1fr)}
+  & > .exchange-columns > .exchange-card {
+    box-sizing:border-box;min-block-size:0;display:flex;flex-direction:column;overflow:clip;
+    & > * {flex:none}
+    & > :is(.exchange-object-list,.exchange-review-body) {
+      flex:1 1 auto;min-block-size:0;max-block-size:none;
+      overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+      scrollbar-width:thin;scroll-padding-block:8px;padding-inline-end:6px
+    }
+    & > .exchange-object-list > li > button {gap:3px;min-height:52px;padding:7px 12px;line-height:1.35}
+  }
+  & > .exchange-columns > .exchange-card:first-child:has(.exchange-advanced[open]) {
+    overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+    & > .exchange-object-list {flex:none;overflow:visible}
+  }
+  & .exchange-context-heading {margin:0}
+  & > .exchange-portable-card {
+    box-sizing:border-box;margin:0;padding:12px 16px;
+    max-block-size:calc(var(--sideglass-work-min,100dvh - 119px) * .37);
+    overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+    & > * + * {margin-block-start:6px}
+    & > details > summary {min-block-size:32px;padding-block:5px}
+  }
+}
 .exchange-qualification { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--ax-space-4); }
 @media (max-width: 760px) { .exchange-columns,.exchange-qualification { grid-template-columns: minmax(0,1fr); } .exchange-card { padding: var(--ax-space-3); } }
 
@@ -44,12 +80,24 @@
 .exchange-import-result .exchange-read-now { background:var(--ax-accent); color:var(--ax-on-accent); }
 .exchange-folder-import { padding-top: 16px; border-top: 1px solid var(--ax-border); }
 .exchange-folder-import > summary { cursor:pointer; min-height:44px; padding:10px 0; }
-.exchange-card .exchange-choose-file { display:inline-flex; position:relative; align-items:center; justify-content:center; min-height:44px; padding:10px 20px; background:var(--ax-accent); color:var(--ax-on-accent); border:1px solid transparent; border-radius:8px; cursor:pointer; }
+.mobile-materials > summary { cursor:pointer; min-height:44px; padding:10px 0; }
+.mobile-inbox-body { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere; padding-block:4px; }
+.mobile-inbox-body :is(p,h4) { margin:0; }
+.mobile-inbox-body :is(p,span) { line-height:1.55; }
+.mobile-inbox-body .exchange-choose-file { margin:0; max-inline-size:100%; white-space:normal; }
+.mobile-inbox-actions,.mobile-inbox-reply { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-inline-size:0; }
+.mobile-inbox-actions > strong,.mobile-inbox-actions > span,.mobile-inbox-reply > div { flex:1 1 230px; min-inline-size:0; }
+.mobile-inbox-reply,.mobile-inbox-actions[role="group"] { padding:12px; border:1px solid var(--ax-border); border-radius:12px; background:var(--ax-raised); }
+.mobile-inbox-entries { display:grid; gap:12px; padding:0; margin:0; list-style:none; }
+.mobile-inbox-entries > li { display:grid; gap:6px; min-width:0; border-block-start:1px solid var(--ax-border); padding-block-start:12px; }
+.mobile-inbox-entries p { overflow-wrap:anywhere; }
+.mobile-inbox-body:focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
+label.exchange-choose-file { display:inline-flex; flex-direction:row; max-inline-size:100%; position:relative; align-items:center; justify-content:center; min-height:44px; padding:10px 20px; background:var(--ax-accent); color:var(--ax-on-accent); border:1px solid transparent; border-radius:8px; cursor:pointer; }
 /* The shell styles generic labels as muted text; the visible CTA caption is a semantic on-accent action. */
-.exchange-card .exchange-choose-file > span { color:var(--ax-on-accent); }
-.exchange-card .exchange-choose-file input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+label.exchange-choose-file > span { color:var(--ax-on-accent); }
+label.exchange-choose-file > input[type="file"] { position:absolute; min-width:0; min-height:0; padding:0; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 .exchange-choose-file:focus-within { outline:2px solid var(--ax-focus-ring); outline-offset:3px; }
-.exchange-card .exchange-choose-file[data-disabled="true"] { opacity:.55; cursor:default; }
+label.exchange-choose-file[data-disabled="true"] { opacity:.55; cursor:default; }
 .knowledge-file-help { min-width:0; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
 .knowledge-file-help summary { cursor:pointer; }
 .knowledge-file-help label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ax-space-2); margin-block:var(--ax-space-2); }
@@ -69,3 +117,155 @@
    as P16's surrounding business sections. Breakpoint remains the shared shell. */
 .exchange-portable-card .exchange-portable-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .exchange-portable-card .exchange-portable-actions > :is(button,label) { min-block-size:44px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+/* Honest indeterminate stages and fixed-result actions. No percentages guessed for native disk reads. */
+.exchange-import-progress { display:grid; gap:var(--ax-space-1); padding:var(--ax-space-3); border-inline-start:2px solid var(--ax-accent); min-width:0; }
+.exchange-import-progress > small { color:var(--ax-fg-secondary); }
+.exchange-result-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ax-space-2); }
+.exchange-result-actions > button { max-width:100%; white-space:normal; }
+.exchange-direction-evidence { margin-block-start:var(--ax-space-2); min-width:0; }
+.exchange-direction-evidence > summary,.exchange-direction-content > details > summary { cursor:pointer; color:var(--ax-accent); padding-block:var(--ax-space-2); }
+.exchange-direction-content { display:grid; gap:var(--ax-space-2); margin-block:var(--ax-space-2); padding:var(--ax-space-3); border-inline-start:1px solid var(--ax-border); }
+.exchange-direction-content dl { display:grid; gap:var(--ax-space-3); margin:0; }
+.exchange-direction-content dt { font-weight:600; }
+.exchange-direction-content dd { margin:var(--ax-space-1) 0 0; overflow-wrap:anywhere; }
+
+/* P16: the active business surface owns its context. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="16"] {
+  & .stitch-exchange-page[data-sideglass-dock-frame] {
+    grid-template-rows:max-content;grid-auto-rows:max-content;
+    & > [data-sideglass-managed-rail] {grid-row:1/-1}
+    & > :not([data-sideglass-managed-rail],[hidden]) {grid-column:2;min-inline-size:0}
+    & .exchange-context-heading {
+      position:relative;inset:auto;z-index:auto;margin:0 0 8px;padding:0 0 6px;
+      background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;
+      &::after {display:none}
+    }
+    & #exchange-original > .exchange-card:first-child > .exchange-context-heading {margin:0;padding:0 0 2px}
+    & .exchange-contained-work:not([hidden]) {
+      padding:14px 18px;margin-block-end:0;box-sizing:border-box;
+      block-size:var(--sideglass-work-min,calc(100dvh - 119px));
+      display:flex;flex-direction:column;overflow:clip;
+      & > .exchange-context-heading {flex:none}
+      & > .exchange-contained-scroll {
+        min-block-size:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;
+        scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-block:8px;padding-inline-end:4px;
+      }
+    }
+    & .exchange-direction-directory-contained {
+      min-inline-size:0;margin:12px 0 0;padding:12px 0 0;border:0;
+      border-block-start:1px solid var(--sideglass-edge);background:transparent;box-shadow:none;backdrop-filter:none;
+      & .org-toolbar {
+        display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,.46fr) auto;align-items:end;gap:12px;
+        & > :is(.aaos-field,label) {display:grid;gap:6px;min-inline-size:0;margin:0}
+        & > button {min-block-size:36px;padding-block:6px}
+        & :is(input,[role=combobox]) {inline-size:100%;max-inline-size:none}
+      }
+    }
+    & .exchange-qualification + p {margin-block:10px}
+    & .exchange-qualification-item {
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;
+      padding:12px 16px;border:1px solid var(--sideglass-edge);border-radius:14px;
+      background:var(--sideglass-contained-panel,var(--commercial-panel));min-inline-size:0;
+      & > :is(h4,p) {margin:0}
+      & > p {grid-column:1/-1}
+      & > strong {font-size:var(--ax-text-caption);color:var(--ax-fg-secondary)}
+    }
+    & .exchange-contained-work .stitch-teaching :is(.stitch-teaching-card,.stitch-teaching-selected > article) {background:var(--sideglass-contained-panel,var(--commercial-panel));border-color:var(--sideglass-edge);box-shadow:none;backdrop-filter:none}
+  }
+  @container content (max-width:760px) {
+    & .stitch-exchange-page .exchange-columns {grid-template-columns:minmax(0,1fr)}
+  }
+}
+@media(max-width:760px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="16"] .stitch-exchange-page .exchange-columns {grid-template-columns:minmax(0,1fr)}
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="16"] .exchange-qualification-item {background:Canvas;color:CanvasText;border-color:CanvasText}
+}
+
+/* Standalone teaching exchange reuses the actual P16 file chooser label,
+   including native input, keyboard and focus; suppress browser-localized
+   chrome without replacing the file mechanism. The history row's exact
+   registry fields remain in its existing expandable evidence. */
+.stitch-teaching .exchange-choose-file {display:inline-flex;flex-direction:row;align-self:flex-start}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="16"] {
+  & .exchange-direction-directory-contained .org-entry[data-direction-state] > div > :is(.org-direction-note,.exchange-direction-evidence) {grid-column:1/-1;grid-row:auto}
+}
+.exchange-direction-identity {display:grid;gap:6px 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));margin:8px 0 10px;min-width:0}
+.exchange-direction-identity dd {overflow-wrap:anywhere;margin:2px 0 0}
+
+/* Match the catalogue height only when it has loaded and no object
+   has been selected. Loading, failure and fixed previews keep their own layout. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card[aria-label="原件及转换详情"][data-detail-state="waiting"]:not([hidden]) {
+  align-self:stretch;min-block-size:0;display:grid;place-items:center;
+  & > .exchange-detail-prompt {
+    display:grid;justify-items:center;text-align:center;gap:10px;
+    max-inline-size:28em;margin:0;padding:20px 16px;line-height:1.65;
+    & > svg {color:var(--commercial-link,var(--ax-accent));margin-block-end:4px}
+    & > h3 {font-size:18px;font-weight:600;margin:0}
+    & > p {color:var(--sideglass-readable-muted,var(--ax-fg-secondary));text-wrap:balance;margin:0}
+  }
+}
+
+/* Align actions with the field itself even when its hint wraps. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card:first-child > form.exchange-result-actions {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;
+  & > .aaos-field {display:contents;}
+  & > .aaos-field > :is(label,.aaos-help) {grid-column:1/-1;}
+  & > .aaos-field > input {
+    grid-area:2/1;min-inline-size:0;
+    background:var(--sideglass-business-control,var(--commercial-panel));color:var(--ax-fg);
+    border:1px solid var(--sideglass-edge);box-shadow:none;
+  }
+  & > button {grid-row:2;}
+  & > button:first-of-type {grid-column:2;}
+  & > button + button {grid-column:3;}
+  &:not(:has(button + button)) {grid-template-columns:minmax(0,1fr) auto;}
+}
+.exchange-import-heading {display:flex;align-items:center;gap:8px;}
+.space-view[data-space-page="16"] #exchange-original .exchange-object-list {
+  scroll-padding-block:5px;
+  & > li > button > :is(span,small) {max-inline-size:100%;overflow-wrap:anywhere}
+  & > li > button[aria-pressed="true"] {
+    color:var(--commercial-link,var(--ax-accent));font-weight:650;
+    box-shadow:inset 3px 0 currentColor;border-color:currentColor;
+  }
+  & > li > button:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:-2px;}
+}
+.exchange-retained-pin {font-size:.875rem;}
+
+/* The source catalogue pages separately from the fixed detail. Constrain
+   only their scrollable contents. Expanded import forms keep natural flow. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="16"] .stitch-exchange-page[data-sideglass-dock-frame] #exchange-original:not([hidden]) {
+  & > .exchange-card:first-child {
+    & > .exchange-single-import > p.exchange-import-heading {grid-row:1 / span 2}
+    & > :is(.exchange-first-steps,.exchange-folder-import,.mobile-materials) > summary {
+      min-block-size:36px;padding:7px 0;
+    }
+  }
+  &:not(:has(> .exchange-card:first-child details[open],.exchange-import-progress,.exchange-import-result,.exchange-advanced[open])) {
+    display:grid;grid-template-rows:auto minmax(0,1fr);
+    block-size:var(--sideglass-work-min,calc(100dvh - 119px));
+    & > .exchange-columns {min-block-size:0;grid-template-rows:minmax(0,1fr)}
+    & > .exchange-columns > .exchange-card:not([hidden]) {
+      min-block-size:0;max-block-size:100%;box-sizing:border-box;
+    }
+    & > .exchange-columns > .exchange-card:first-child {
+      display:flex;flex-direction:column;gap:8px;
+      & > * {margin-block:0;flex:none}
+      & > .exchange-object-list {
+        min-block-size:0;flex:1 1 auto;max-block-size:none;overflow:auto;
+        & > li + li {margin-block-start:5px}
+      }
+      & > .exchange-object-list:empty {flex:none}
+      & > .exchange-object-list > li > button {justify-content:center;line-height:1.45;padding-block:7px}
+      & .aaos-help {margin-block:0;line-height:1.4}
+    }
+    & > .exchange-columns > .exchange-card[aria-label="原件及转换详情"]:not([hidden]) {
+      overflow:auto;overscroll-behavior:contain;
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import { expectUnsavedDraftDialog, expectNoUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
-import {useState} from "react";
+import {useContext,useState} from "react";
+import {StitchResearchOutlet} from "../components/StitchWorkspaceChrome";
 import {webcrypto} from "node:crypto";
 import {App} from "../app/App";
 import {getRecoveryStatus} from "../api/workspace";
@@ -12,9 +13,10 @@ import {layoutPresets} from "../workspace/WorkspaceController";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue(undefined)}));
 vi.mock("../api/workspace",async original=>({...await original<typeof import("../api/workspace")>(),getRecoveryStatus:vi.fn().mockResolvedValue({state:"ready",safe_mode:false,backend_available:true,message:"SIMULATED ready",backups:[],external_dev:false})}));
-vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onInspect?:(target:{title:string;source:string;lifecycle:string},options?:{reveal?:boolean})=>void})=>{
+vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;receiptReturnPage?:"13"|"14";initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onInspect?:(target:{title:string;source:string;lifecycle:string},options?:{reveal?:boolean})=>void})=>{
  const [draft,setDraft]=useState("");
- return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output><input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onInspect?.({title:"合成条目",source:"已保存固定资料",lifecycle:"仅只读"},{reveal:true})}>模拟显式详情</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
+ const research=useContext(StitchResearchOutlet);
+ return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="05"&&<button type="button" onClick={event=>research?.onPreview?.(event.currentTarget)}>模拟选择真实研究材料</button>}{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output>{props.uiPageId==="22"&&<output aria-label="回执返回来源">{props.receiptReturnPage}</output>}<input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onInspect?.({title:"合成条目",source:"已保存固定资料",lifecycle:"仅只读"},{reveal:true})}>模拟显式详情</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
 }}));
 class ResizeObserverStub{observe(){}unobserve(){}disconnect(){}}
 let read:WorkingRead;
@@ -217,8 +219,18 @@ it("native return to an AI family restores the last requested receipt page and r
  await start();revealHomeTab();await page("14");const draft=screen.getByLabelText("draft-14");fireEvent.change(draft,{target:{value:"frozen request"}});dirty(true);
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
  await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();expect(screen.getByLabelText("draft-22")).toBe(draft);
+ expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("14");
  dirty(false);await page("17");select("任务与记录");
- await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");
+ await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("14");
+});
+it("distinguishes direct receipt navigation from the actual accepted AI source",async()=>{
+ await start();await page("22");expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("13");
+ await page("14");fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
+ await waitFor(()=>expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("14"));
+ await page("13");fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
+ await waitFor(()=>expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("13"));
+ await page("14");await page("01");await page("22");
+ expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("13");
 });
 it("native object activation preserves full document identity and does not overwrite the singleton reader",async()=>{
  await start();fireEvent.click(screen.getByRole("button",{name:"模拟打开A"}));await screen.findByLabelText("draft-03");
@@ -256,10 +268,13 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
-it("retains one Tide masthead and usable Dock controls across the five workspaces and the blueprint", async () => {
+it("retains one desktop sidebar, one context toolbar and usable Dock controls across workspaces", async () => {
   await start();
   const location = screen.getByLabelText("当前工作位置");
   const header = within(location.closest("header")!);
+  const sidebar=within(screen.getByRole("complementary",{name:"主侧栏"}));
+  const rail=sidebar.getByRole("navigation",{name:"工作区入口"});
+  const productNav=within(rail).getByRole("button",{name:"全部页面，打开产品导航"});
   const tools = header.getByRole("group", { name: "搜索与工作空间工具" });
   const more = within(tools).getByTitle("更多");
   const command = within(tools).getByRole("button", { name: "打开全局命令" });
@@ -267,10 +282,10 @@ it("retains one Tide masthead and usable Dock controls across the five workspace
   const layout = header.getByTitle("布局与面板");
   const list = within(views.closest("details")!);
   const routes = [
-    ["01", "工作台", "今日工作台"], ["02", "资料库", "知识库"],
+    ["01", "工作台", "今日工作台"], ["23", "我的资源", "我的资源"], ["02", "资料库", "知识库"],
     ["05", "研究库", "研究空间"], ["06", "学习库", "学习路径"],
-    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI 库", "项目记忆与上下文"],
-    ["17", "全部能力与未来蓝图", "全部能力与未来蓝图"],
+    ["07", "学习库", "课程与视觉教学"], ["13", "AI库", "项目记忆与上下文"],
+    ["17", "设置", "全部能力与未来蓝图"],
   ];
   for (const [id, label, title] of routes) {
     if (id !== "01") await page(id);
@@ -286,7 +301,12 @@ it("retains one Tide masthead and usable Dock controls across the five workspace
     showTools();
     for (const entry of [views, layout]) expect(entry).toBeVisible();
     const menu = within(more.closest("details")!);
-    for (const name of ["全部页面，打开产品导航", "打开伴学", "导入", "使用引导", "系统与诊断", "界面与工具设置"]) {
+    expect(screen.getAllByRole("navigation",{name:"工作区入口"})).toEqual([rail]);
+    expect(screen.getByRole("button",{name:"全部页面，打开产品导航"})).toBe(productNav);
+    expect(productNav).toBeVisible();
+    expect(productNav).toBeEnabled();
+    expect(menu.queryByRole("button",{name:"全部页面，打开产品导航"})).toBeNull();
+    for (const name of ["打开伴学", "导入", "使用引导", "系统与诊断", "界面与工具设置"]) {
       const action = menu.getByRole("button", { name });
       expect(action).toBeVisible();
       expect(action).toBeEnabled();
@@ -307,7 +327,7 @@ it("retains one Tide masthead and usable Dock controls across the five workspace
   fireEvent.change(palette.getByRole("searchbox", { name: "搜索空间或命令" }), { target: { value: "项目记忆与上下文" } });
   fireEvent.click(within(palette.getByRole("group", { name: "页面" })).getByRole("option", { name: /项目记忆与上下文/ }));
   await waitFor(() => expect(screen.getByLabelText("draft-13")).toBeVisible());
-  expect(location).toHaveTextContent("AI 库");
+  expect(location).toHaveTextContent("AI库");
   showTools();
   fireEvent.click(views);
   fireEvent.click(list.getByRole("button", { name: "全部能力与未来蓝图" }));
@@ -327,6 +347,28 @@ it("retains one Tide masthead and usable Dock controls across the five workspace
   expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected", "true");
 });
 
+it("collapses the one desktop rail without remounting a draft or duplicating route controls",async()=>{
+ await start();
+ const main=screen.getByLabelText("draft-01");
+ fireEvent.change(main,{target:{value:"retained in the current workspace"}});
+ const toggle=screen.getByRole("button",{name:"折叠主侧栏"});
+ const shell=toggle.closest("[data-knowledge-sidebar]")!;
+ const sidebar=screen.getByRole("complementary",{name:"主侧栏"});
+ expect(sidebar).toContainElement(toggle);
+ expect(screen.queryByText("个人工作空间")).not.toBeInTheDocument();
+ expect(screen.queryByText("个人空间")).not.toBeInTheDocument();
+ fireEvent.click(toggle);
+ expect(shell).toHaveAttribute("data-knowledge-rail-collapsed","true");
+ expect(screen.getByRole("button",{name:"展开主侧栏"})).toBe(toggle);
+ expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringMatching(/AAOS-Icon\.png$/));
+ expect(screen.getByLabelText("draft-01")).toBe(main);
+ expect(main).toHaveValue("retained in the current workspace");
+ expect(screen.getAllByRole("navigation",{name:"工作区入口"})).toHaveLength(1);
+ fireEvent.click(toggle);
+ expect(shell).not.toHaveAttribute("data-knowledge-rail-collapsed");
+ expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringMatching(/AAOS-Lockup\.png$/));
+ expect(screen.getByLabelText("draft-01")).toBe(main);
+});
 it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{
  localStorage.setItem("aaos.navigation-appearance.v1","sidebar");await start();
  expect(screen.getByRole("navigation",{name:"工作区入口"})).toBeInTheDocument();
@@ -360,4 +402,17 @@ it("returns the ordinary inspector to the real opener and does not steal an outs
  fireEvent.keyDown(window,{key:"Escape"});
  await waitFor(()=>expect(screen.queryByRole("complementary",{name:"相关资料"})).toBeNull());
  expect(draft).toHaveFocus();
+});
+
+// The real App outlet owns focus; only the material button is simulated.
+it("returns the research comparison to the explicit material opener rather than an unrelated focused control",async()=>{
+ await start();await page("05");
+ const opener=screen.getByRole("button",{name:"模拟选择真实研究材料"});
+ const unrelated=screen.getByLabelText("draft-05");
+ unrelated.focus();fireEvent.click(opener);
+ const panel=await screen.findByRole("region",{name:"研究原件预览"});
+ const close=within(panel).getByRole("button",{name:"关闭相关资料"});
+ close.focus();fireEvent.click(close);
+ await waitFor(()=>expect(screen.queryByRole("region",{name:"研究原件预览"})).toBeNull());
+ expect(opener).toHaveFocus();
 });

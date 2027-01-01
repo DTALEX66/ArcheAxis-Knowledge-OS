@@ -1,10 +1,12 @@
 import type { SpaceId } from "../spaces/spaces";
+import { findUiPage } from "./uiPages";
 
 // UI-02: the secondary level names the object groups a space actually renders.
 // A section is `ready` only while the surface that owns its region is the surface
 // the shell routes that space to, so no entry can lead to a silent no-op.
 export type CanonicalSurface =
   | "canonical_workspace"
+  | "canonical_personal_assets"
   | "canonical_library"
   | "canonical_knowledge"
   | "canonical_learning"
@@ -21,6 +23,7 @@ export type SpaceSectionDef = {
   surface?: CanonicalSurface;
   region?: string;
   goto?: { space: SpaceId; section: string };
+  route?: { pageId: string; settingsSection?: "models" };
   reason?: string;
 };
 
@@ -31,7 +34,10 @@ export const SPACE_SECTIONS: Readonly<Record<SpaceId, readonly SpaceSectionDef[]
     { id: "documents", label: "继续阅读", description: "本地已保存文档", state: "ready", surface: "canonical_workspace", region: "documents" },
     { id: "review", label: "学习继续", description: "当前本地学习条目", state: "ready", surface: "canonical_workspace", region: "review" },
     { id: "quick_capture", label: "快速捕获", description: "导入本地原件", state: "ready", goto: {space:"intake",section:"import"} },
-  ],  library: [
+  ],  "my-assets": [
+    { id: "assets", label: "全部资源", description: "浏览、筛选和定位自己的资源", state: "ready", surface: "canonical_personal_assets", region: "assets" },
+  ],
+  library: [
     { id: "sources", label: "来源原件", description: "不可变原件列表", state: "ready", surface: "canonical_library", region: "sources" },
     { id: "documents", label: "已保存文档", description: "版本化草稿与原创笔记", state: "ready", surface: "canonical_library", region: "documents" },
     { id: "anchors", label: "来源锚点", description: "绑定原件版本的引用记录", state: "ready", surface: "canonical_library", region: "anchors" },
@@ -69,9 +75,9 @@ export const SPACE_SECTIONS: Readonly<Record<SpaceId, readonly SpaceSectionDef[]
     { id: "outbox", label: "投递队列", description: "外部投递与回执状态", state: "todo", reason: "导出写入产品资料目录后由外部应用读取；当前没有投递队列的 Core 读回入口。" },
   ],
   settings: [
-    { id: "capabilities", label: "本机能力与健康", description: "能力目录与本机运行状态", state: "ready", surface: "canonical_capabilities", region: "catalog" },
+    { id: "capabilities", label: "本机能力与健康", description: "打开能力目录并核对本机运行条件", state: "ready", route: {pageId:"17"} },
     { id: "details", label: "能力详情", description: "所选能力的前提、依赖与下一步", state: "ready", surface: "canonical_capabilities", region: "details" },
-    { id: "provider", label: "模型与 Provider 配置", description: "在本机界面调整模型提供方", state: "todo", reason: "模型与 Provider 由 config 文件承担，命令面没有配置读写操作；不在界面伪造配置项。" },
+    { id: "provider", label: "模型与连接", description: "打开已有模型配置并分别核对连接与授权状态", state: "ready", route: {pageId:"19",settingsSection:"models"} },
   ],
 };
 
@@ -87,8 +93,24 @@ export function defaultSpaceSection(spaceId: SpaceId, surface: CanonicalSurface)
   return spaceSectionsFor(spaceId, surface).find((section) => section.state === "ready")?.id;
 }
 
-export function focusSpaceSection(region: string): HTMLElement | null {
-  const target = document.querySelector<HTMLElement>(`.app-center [data-section="${region}"]`);
+export function focusSpaceSection(region: string, pageId?: string): HTMLElement | null {
+  const center = document.querySelector<HTMLElement>(".app-center");
+  if (!center) return null;
+  const retained = [...center.querySelectorAll<HTMLElement>(".space-view[data-sideglass-active-view]")];
+  // A parked Dockview panel must never receive an object navigation jump.
+  // Legacy standalone surfaces have no retained wrapper.
+  const scopes = retained.length ? retained.filter(view=>view.dataset.sideglassActiveView==="true" &&
+    (!pageId || !view.hasAttribute("data-space-page") || view.dataset.spacePage===pageId)) : [center];
+  const visible = (element:HTMLElement) => {
+    if (element.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+    for (let current:HTMLElement|null=element; current; current=current.parentElement) {
+      const style=getComputedStyle(current);
+      if(style.display==="none"||style.visibility==="hidden"||style.visibility==="collapse")return false;
+      if(current===center)break;
+    }
+    return true;
+  };
+  const target=scopes.flatMap(scope=>[...scope.querySelectorAll<HTMLElement>(`[data-section="${region}"]`)]).find(visible);
   if (!target) return null;
   target.scrollIntoView?.({ block: "nearest", behavior: "auto" });
   target.focus();
@@ -104,12 +126,12 @@ export function validateSpaceSections(): string[] {
       seen.add(section.id);
       if (section.state === "ready") {
         const hasRegion = Boolean(section.surface && section.region);
-        if (!hasRegion && !section.goto) {
-          failures.push(`${spaceId}/${section.id}: ready section needs a surface with a region or a goto target`);
+        if (Number(hasRegion)+Number(Boolean(section.goto))+Number(Boolean(section.route))!==1) {
+          failures.push(`${spaceId}/${section.id}: ready section needs exactly one region, goto, or page route`);
         }
-        if (hasRegion && section.goto) {
-          failures.push(`${spaceId}/${section.id}: ready section cannot claim both a region and a goto target`);
-        }
+        if(section.route&&(!findUiPage(section.route.pageId)?.implemented ||
+          (section.route.settingsSection&&section.route.pageId!=="19")))
+          failures.push(`${spaceId}/${section.id}: invalid guarded page route`);
       } else if (!section.reason) {
         failures.push(`${spaceId}/${section.id}: todo section must name why it is 待开发`);
       }

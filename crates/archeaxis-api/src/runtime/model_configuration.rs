@@ -50,13 +50,22 @@ pub async fn put(
     if crate::request_actor(&headers) != Ok("human") {
         return StatusCode::FORBIDDEN.into_response();
     }
-    response(
-        runtime
-            .executor
-            .store()
-            .submit_wait(move |c| config::put(c, body.expected_revision, body.configuration))
-            .await,
-    )
+    let _admission = runtime.admission.lock().await;
+    let saved = runtime
+        .executor
+        .store()
+        .submit_wait(move |c| config::put(c, body.expected_revision, body.configuration))
+        .await;
+    if matches!(&saved, Ok(Ok(_)))
+        && let Ok(entries) = runtime.machine_active.lock()
+    {
+        for (key, entry) in entries.iter() {
+            if key.starts_with("model_probe_") {
+                entry.request_cancel();
+            }
+        }
+    }
+    response(saved)
 }
 pub async fn resolve(State(runtime): State<Runtime>, Json(body): Json<Resolve>) -> Response {
     response(

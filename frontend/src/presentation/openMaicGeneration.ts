@@ -192,12 +192,21 @@ async function verifiedOutline(doc: DocumentDto, material: DocumentDto) {
   return { material, mode, requirement, outline: { doc, choices } };
 }
 
-// Read-only continuation of a completed result. Never create a pending request to recover it.
-export async function readStoredOutline(pick: DocumentPin) {
+async function fixedOutlineDocument(pick: DocumentPin) {
   const mismatch = "无法核对已存大纲或原资料版本。";
   if (pick.version !== 1) throw new Error(mismatch);
   const doc = await fixedResult(pick.document_id);
   if (!sameValue(documentPin(doc), documentPin(pick))) throw new Error(mismatch);
+  return doc;
+}
+
+// Read-only continuation of a completed result. Never create a pending request to recover it.
+export async function readStoredOutline(pick: DocumentPin) {
+  return readGeneratedOutline(pick, await fixedOutlineDocument(pick));
+}
+
+async function readGeneratedOutline(pick: DocumentPin, doc: DocumentDto) {
+  const mismatch = "无法核对已存大纲或原资料版本。";
   const { mode, saved, frame } = outlineEnvelope(doc);
   const source = object(frame.source);
   const { document_id, version, content_sha256 } = source;
@@ -224,9 +233,53 @@ export async function readStoredOutline(pick: DocumentPin) {
       || typeof row.description !== "string" || !Array.isArray(row.keyPoints)) throw new Error(mismatch);
   }
   // The scene endpoint requires a current outline. Never substitute the head for the selected version.
-  const head = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: pick.document_id }), pick.document_id);
-  if (!sameValue(documentPin(head), documentPin(pick))) throw new Error("大纲版本已变化，请重新核对。");
+  await assertCurrentOutline(pick);
   return restored;
+}
+
+async function assertCurrentOutline(pick: DocumentPin) {
+  const head = pinnedDocument(await coreCommand<DocumentDto>("document_get", {document_id: pick.document_id}), pick.document_id);
+  if (!sameValue(documentPin(head), documentPin(pick))) throw new Error("大纲版本已变化，请重新核对。");
+}
+
+// A replay has caller-supplied text, no verified source pin and no rendering grant.
+// Its chapter titles may be read in P07, but never passed to the lesson builder.
+export async function readOutlineSummary(pick: DocumentPin) {
+  const doc = await fixedOutlineDocument(pick);
+  const attrs = object(object(doc.editor_json).attrs);
+  if (!Object.hasOwn(attrs, "archeaxis_openmaic_outline_candidate")) {
+    const {mode, material, outline} = await readGeneratedOutline(pick, doc);
+    return {mode, material, chapters: outline.choices.map(entry => entry.title)};
+  }
+  const saved = object(attrs.archeaxis_openmaic_outline_candidate);
+  const worker = object(saved.worker_document);
+  const declared = "CALLER_DECLARED_UNVERIFIED";
+  const mismatch = "无法核对离线回放的提纲。";
+  const {create_request_id: id, request_frame: frame, outlines: summary} = saved;
+  if (isStoredOutline(doc) || saved.schema !== "archeaxis.openmaic-outline-document/v1"
+    || typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || await resultIdentity(id, "openmaic_outline_") !== pick.document_id
+    || saved.response_origin !== declared || saved.rendering_authorized !== false || saved.model_call !== "NOT_INVOKED"
+    || saved.active_content_executed !== false || saved.human_review_required !== true
+    || worker.schema !== "archeaxis.openmaic-outline-replay-result/v1" || worker.status !== "CANDIDATE"
+    || worker.response_origin_verification !== declared || worker.canonical_bindings_verified !== false
+    || worker.model_call !== "NOT_INVOKED" || worker.network_performed !== false || worker.human_review_required !== true
+    || worker.active_content_executed !== false || worker.core_task !== "NOT_CONNECTED"
+    || typeof frame !== "string" || frame.length > 256000 || !frame.endsWith("\n")
+    || worker.input_sha256 !== saved.input_sha256 || await sha256(new TextEncoder().encode(frame)) !== saved.input_sha256
+    || !Array.isArray(summary) || !summary.length || summary.length > 30) throw new Error(mismatch);
+  const request = object(JSON.parse(frame));
+  const rows = object(worker.data).outlines;
+  if (request.schema !== "archeaxis.openmaic-outline-replay/v1" || !sameValue(request, worker.input)
+    || !Array.isArray(rows) || rows.length !== summary.length) throw new Error(mismatch);
+  const chapters = summary.map((value, i) => {
+    const entry = object(value), original = object(rows[i]);
+    if (typeof entry.id !== "string" || entry.id !== original.id || entry.type !== original.type
+      || typeof entry.title !== "string" || !entry.title.trim() || entry.title !== original.title
+      || [...entry.title].length > 240) throw new Error(mismatch);
+    return entry.title;
+  });
+  await assertCurrentOutline(pick);
+  return {mode: "replay" as const, chapters};
 }
 
 // A timed-out scene can have an accepted outline. Resolve only the exact

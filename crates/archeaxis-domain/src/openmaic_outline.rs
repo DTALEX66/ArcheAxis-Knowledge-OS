@@ -594,7 +594,8 @@ pub fn openmaic_outline_generate_refusal(request: &Value) -> Option<Value> {
             "supported":[OPENMAIC_OUTLINE_GENERATE_REQUEST_SCHEMA]}));
     }
     if object.len()
-        != OPENMAIC_OUTLINE_GENERATE_FIELDS.len() + usize::from(object.contains_key("source"))
+        != OPENMAIC_OUTLINE_GENERATE_FIELDS.len()
+            + usize::from(object.contains_key("source"))
             + usize::from(object.contains_key("local_profile"))
             + usize::from(object.contains_key("confirmed_review"))
         || OPENMAIC_OUTLINE_GENERATE_FIELDS
@@ -652,7 +653,9 @@ pub(crate) fn review_pin_refusal(request: &Value) -> Option<Value> {
         && pin["revision"].as_i64().is_some_and(|n| n > 0)
         && pin["issue_id"].as_str().is_some_and(|id| {
             (1..=160).contains(&id.len())
-                && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
         })
     {
         return None;

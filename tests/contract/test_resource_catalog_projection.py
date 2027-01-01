@@ -26,6 +26,46 @@ def test_lossless_original_surface_overlay_ledger_and_all_conflicts():
     assert projection.generate(result) == (ROOT / projection.TARGET).read_text(encoding="utf-8")
 
 
+def test_retired_pdf_donor_preserves_history_without_current_route():
+    result = projection.build(ROOT)
+    row = next(row for row in result["entries"] if row["stable_key"] == "pymupdf")
+    qualified = row["qualification"]
+    assert qualified["disposition"] == "RETIRED_HISTORICAL_ONLY"
+    assert qualified["activation"]["state"] == "RETIRED_HISTORICAL_ONLY"
+    assert row["original_surface"]["route_binding"]["named_route"] == "pdf.extract"
+    assert row["declared_runtime_route"] is None
+    assert "pymupdf" not in result["qualification_metadata"]["selected_scope"]
+    assert qualified["evidence"]["qualification"]["value"]["currently_usable"] is False
+    assert qualified["evidence"]["version"]["value"]["current_locked_development_groups"] == ["browser", "ci-adapters"]
+    assert qualified["evidence"]["license"]["state"] == "DECLARED_NOT_REQUALIFIED"
+    assert qualified["evidence"]["license"]["value"]["current_locked_artifact_license_reverified"] is False
+
+
+def test_current_version_bindings_do_not_requalify_historical_license():
+    result = projection.build(ROOT)
+    rows = {row["stable_key"]: row["qualification"] for row in result["entries"]}
+    for name, version in (("fsrs", "6.3.2"), ("trafilatura", "2.1.0")):
+        evidence = rows[name]["evidence"]
+        assert evidence["version"]["value"]["version"] == version
+        for source in evidence["version"]["source_refs"]:
+            assert hashlib.sha256((ROOT / source["path"]).read_bytes()).hexdigest() == source["sha256"]
+        assert evidence["license"]["state"] == "DECLARED_NOT_REQUALIFIED"
+        assert evidence["license"]["value"]["current_locked_artifact_license_reverified"] is False
+        assert evidence["runtime"]["state"] == "NOT_RUN"
+    assert rows["jsonschemaspec"]["evidence"]["version"]["value"]["python_validator"]["version"] == "4.26.0"
+
+
+def test_retired_projection_rejects_current_route_claim(tmp_path):
+    root = fixture_root(tmp_path)
+    path = root / projection.QUALIFICATION
+    data = json.loads(path.read_bytes())
+    retired = next(row for row in data["entries"] if row["stable_key"] == "pymupdf")
+    retired["evidence"]["permissions"]["value"]["route"] = "pdf.extract"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="Retired donor cannot claim"):
+        projection.build(root)
+
+
 def fixture_root(tmp_path):
     # Keep exact historical reference paths; Windows needs its explicit long-path
     # spelling when pytest adds a long test name and the launcher run ID.

@@ -117,7 +117,19 @@ def interpreter_source():
             raise ValueError("implicit interpreter identity changed during runtime preparation")
         safe(Path(bound["physical_root"]))
         return bound
-    physical = safe(logical.resolve(strict=True))
+    try:
+        physical = safe(logical.resolve(strict=True))
+    except OSError as error:
+        # Windows may refuse to traverse a directory junction with
+        # ERROR_UNTRUSTED_MOUNT_POINT (448); read the single link target
+        # directly and still validate the physical tree with the normal guard.
+        if os.name != "nt" or getattr(error, "winerror", None) != 448:
+            raise
+        raw = os.readlink(logical)
+        target = plain(raw)
+        if not target.is_absolute():
+            target = logical.parent / target
+        physical = safe(target.resolve(strict=True))
     executable = physical / "python.exe"
     return {"logical_root": str(logical), "physical_root": str(physical), "interpreter": identity,
             "source_python": row(executable) if native(executable).is_file() else None,

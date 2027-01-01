@@ -41,7 +41,7 @@
           ],
           "properties": {
             "name": {
-              "const": "pymupdf"
+              "enum": ["pymupdf", "pypdfium2+pdfplumber+pdfminer-six"]
             },
             "status": {
               "enum": [
@@ -61,6 +61,14 @@
             }
           },
           "allOf": [
+            {
+              "if": {"properties": {"name": {"const": "pypdfium2+pdfplumber+pdfminer-six"}, "status": {"const": "AVAILABLE"}}},
+              "then": {"properties": {"version": {"const": "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"}}}
+            },
+            {
+              "if": {"properties": {"name": {"const": "pymupdf"}}},
+              "then": {"properties": {"version": {"not": {"const": "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"}}}}
+            },
             {
               "if": {
                 "properties": {
@@ -86,7 +94,27 @@
             }
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["runtime_dependency"], "properties": {"runtime_dependency": {"properties": {"name": {"const": "pypdfium2+pdfplumber+pdfminer-six"}}}}},
+          "then": {"properties": {"worker": {"properties": {"name": {"const": "python-worker-pdfium-ndjson"}, "version": {"const": "1"}}}, "capabilities": {"const": ["pdf.extract"]}}}
+        },
+        {
+          "if": {
+            "required": ["runtime_dependency"],
+            "properties": {
+              "runtime_dependency": {"properties": {"name": {"const": "pymupdf"}}},
+              "capabilities": {"contains": {"const": "pdf.extract"}}
+            }
+          },
+          "then": {"properties": {"worker": {"properties": {"name": {"const": "python-worker-pdf-ndjson"}, "version": {"const": "1"}}}}}
+        },
+        {
+          "if": {"properties": {"worker": {"properties": {"name": {"const": "python-worker-pdfium-ndjson"}}}}},
+          "then": {"required": ["runtime_dependency"], "properties": {"runtime_dependency": {"properties": {"name": {"const": "pypdfium2+pdfplumber+pdfminer-six"}}}}}
+        }
+      ]
     },
     "assetRef": {
       "type": "object",

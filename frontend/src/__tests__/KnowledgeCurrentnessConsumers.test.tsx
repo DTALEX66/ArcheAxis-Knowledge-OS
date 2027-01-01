@@ -70,6 +70,7 @@ async function mount(consumer: Consumer) {
     fireEvent.click(screen.getByText("研究文档与版本", { selector: "summary" }));
     fireEvent.click(await screen.findByRole("button", { name: "research-saved · 版本 1" }));
     await waitFor(() => expect(screen.getByRole("textbox", { name: "研究问题" })).toHaveValue("原研究问题"));
+    fireEvent.click(screen.getByRole("button",{name:"文献与证据"}));
     fireEvent.click(within(screen.getByRole("navigation", { name: "研究内容导航" })).getByRole("button", { name: "文献与批注 · 证据对比 (1)" }));
     return view;
   }

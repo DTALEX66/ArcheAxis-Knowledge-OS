@@ -39,6 +39,14 @@ pub fn install(router: Router, session_id: String) -> (Router, watch::Receiver<b
         .layer(middleware::from_fn_with_state(control, admission));
     (router, receiver)
 }
+/// A private guardian lease only closes admission; never grants a role or ACK.
+#[cfg(unix)]
+pub fn install_with_local_lease(router: Router,session_id:String,lost:std::sync::Arc<std::sync::atomic::AtomicBool>)->(Router,watch::Receiver<bool>){
+    use std::sync::atomic::Ordering;
+    let(closing,receiver)=watch::channel(lost.load(Ordering::SeqCst));let control=Control{session_id,closing:closing.clone()};
+    tokio::spawn(async move{while !lost.load(Ordering::SeqCst){tokio::time::sleep(std::time::Duration::from_millis(25)).await;}closing.send_replace(true);});
+    let router=router.merge(Router::new().route("/api/v1/system/shutdown",post(request)).with_state(control.clone())).layer(middleware::from_fn_with_state(control,admission));(router,receiver)
+}
 async fn admission(State(control): State<Control>, request: Request, next: Next) -> Response {
     if *control.closing.borrow() {
         return (

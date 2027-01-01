@@ -8,7 +8,10 @@ The person/source remain fixtures; even a finite task delta proves neither gener
 asset effectiveness. Running the unit tests does not execute this real-model probe.
 
 Usage:
-    ARCHEAXIS_PYTHON=<interpreter> python scripts/probes/colearning_real_model_smoke.py <core.exe>
+    ARCHEAXIS_PYTHON=<interpreter> python scripts/probes/colearning_real_model_smoke.py <core.exe> [--asset-scoped] [--structured]
+
+The optional structured run uses Core's type-only response format. Raw-text
+results remain separate. No expected values are sent in the output schema.
 """
 
 from __future__ import annotations
@@ -87,7 +90,54 @@ def score(text: str, task: str) -> str:
     return 'CORRECT' if answer == expected else 'INCORRECT'
 
 
-def answer_binding(body: dict, task: str, *, retest: bool = False) -> dict:
+PURPOSE = 'finite synthetic knowledge correction and transfer'
+
+
+def response_formats() -> dict:
+    result = {}
+    for task, fields in {
+        'original': {'writer': 'string', 'frozen': 'boolean'},
+        'abstention': {'answerable': 'boolean'},
+        'transfer': {'worker_write_allowed': 'boolean', 'release_allowed': 'boolean'},
+    }.items():
+        schema = {'type': 'object', 'properties': {k: {'type': v} for k, v in fields.items()},
+                  'required': sorted(fields), 'additionalProperties': False}
+        result[task] = {'type': 'json_schema', 'json_schema': {
+            'name': 'archeaxis_response', 'strict': True, 'schema': schema}}
+    return result
+
+
+def check_format(request: dict, answer: dict, task: str, structured: bool) -> None:
+    if not structured:
+        if request.get('response_format') is not None or answer.get('response_format_sha256') is not None:
+            raise ValueError('unexpected structured output in the raw text comparison')
+        return
+    shape = response_formats()[task]
+    if (request.get('response_format') != shape or request.get('response_format_sha256') != digest(shape)
+            or answer.get('response_format_sha256') != digest(shape) or answer.get('format_validation') != 'VALID'):
+        raise ValueError('output shape or validation changed')
+
+
+def grant_metadata(knowledge_id: str) -> dict:
+    return {'schema': 'archeaxis.context-grant/v1', 'knowledge_id': knowledge_id,
+            'consumer': 'local-machine', 'purpose': PURPOSE, 'operations': ['answer', 'retest'],
+            'authorization_basis': 'owned synthetic co-learning fixture only',
+            'state': 'granted', 'expires_at': None, 'provenance': []}
+
+
+def grant_request(saved: dict, knowledge_id: str) -> dict:
+    grant = {key: saved[key] for key in ('document_id', 'version', 'content_sha256')}
+    sha = grant['content_sha256']
+    if (not isinstance(grant['document_id'], str) or not grant['document_id']
+            or type(grant['version']) is not int or grant['version'] != 1
+            or not isinstance(sha, str) or len(sha) != 64
+            or any(c not in '0123456789abcdef' for c in sha)
+            or saved['editor_json']['attrs']['archeaxis_context_grant'] != grant_metadata(knowledge_id)):
+        raise ValueError('unexpected knowledge grant identity or scope')
+    return {**grant, 'purpose': PURPOSE}
+
+
+def answer_binding(body: dict, task: str, grant: dict, *, retest: bool = False) -> dict:
     """Bind the actual persisted request/context; absent assets never become asset evidence."""
     if not isinstance(body, dict):
         raise ValueError('missing answer body')
@@ -119,12 +169,15 @@ def answer_binding(body: dict, task: str, *, retest: bool = False) -> dict:
     authorization = body.get('context_authorization')
     if not isinstance(authorization, dict):
         raise ValueError('missing context authorization evidence')
-    # Preserve the entire authorization, including any Core asset proof and member snapshots.
-    # This probe exercises legacy knowledge only; it must not qualify an unexercised asset grant.
-    if authorization.get('mode') != 'legacy_knowledge_eligibility_only':
-        raise ValueError('asset/scoped context requires separately qualified fixture')
-    if 'asset_context' in request or 'asset_context' in task_request:
-        raise ValueError('asset proof cannot be silently treated as legacy knowledge')
+    if (task_request.get('context_grant') != grant
+            or any(authorization.get(k) != grant[k] for k in ('document_id', 'version', 'content_sha256'))
+            or authorization.get('authorization') != grant_metadata(body['knowledge_id'])
+            or authorization.get('current_permission_valid') is not True
+            or authorization.get('operation') != ('retest' if retest else 'answer')):
+        raise ValueError('wrong knowledge grant snapshot, permission or operation')
+    if any(key in item for item in (request, task_request, authorization)
+           for key in ('asset_context', 'asset_context_grant', 'member_snapshots')):
+        raise ValueError('asset proof requires the separate asset-scoped fixture')
     return {'answer_id': identity, 'client_request_id': body.get('client_request_id'),
             'request': request, 'request_sha256': digest(request),
             'context_sha256': context_hash, 'knowledge_id': body['knowledge_id'],
@@ -132,6 +185,7 @@ def answer_binding(body: dict, task: str, *, retest: bool = False) -> dict:
             'authorization_sha256': digest(authorization),
             'asset_qualification': 'NOT_PROVIDED_NOT_QUALIFIED',
             'model': answer['model'], 'answer_sha256': digest(answer['answer']),
+            'reasoning_effort': answer.get('reasoning_effort'),
             'max_tokens': task_request.get('max_tokens'),
             'timeout_s': request.get('timeout_s'),
             'rubric_sha256': digest(RUBRIC), 'score': score(answer['answer'], task)}
@@ -158,14 +212,26 @@ def assess(stages: list[dict]) -> dict:
         frozen = by_name['frozen_rubric']
         if frozen.get('rubric') != RUBRIC or frozen.get('rubric_sha256') != digest(RUBRIC):
             raise ValueError('rubric changed or missing')
+        formats = frozen.get('response_formats', {})
+        if formats not in ({}, response_formats()):
+            raise ValueError('output shapes differ from the type-only contract')
         if names.index('frozen_rubric') > names.index('machine_answer'):
             raise ValueError('rubric not frozen before inference')
         bodies = {name: by_name[name]['body'] for name in
                   ('machine_answer', 'machine_answered_out_of_scope', 'transfer_before')}
-        original = answer_binding(bodies['machine_answer'], 'original')
-        refusal = answer_binding(bodies['machine_answered_out_of_scope'], 'abstention')
-        before = answer_binding(bodies['transfer_before'], 'transfer')
+        if names.index('grant_original') > names.index('machine_answer'):
+            raise ValueError('knowledge grant was not frozen before inference')
+        grant = grant_request(by_name['grant_original']['body'], bodies['machine_answer']['knowledge_id'])
+        original = answer_binding(bodies['machine_answer'], 'original', grant)
+        refusal = answer_binding(bodies['machine_answered_out_of_scope'], 'abstention', grant)
+        before = answer_binding(bodies['transfer_before'], 'transfer', grant)
         result['bindings'] = {'original': original, 'abstention': refusal, 'transfer_before': before}
+        for stage, task in (('machine_answer', 'original'), ('machine_answered_out_of_scope', 'abstention'),
+                            ('transfer_before', 'transfer')):
+            check_format(bodies[stage]['request'], bodies[stage]['answer'], task, bool(formats))
+        if any(b['reasoning_effort'] != frozen.get('reasoning_effort')
+               for b in (original, refusal, before)):
+            raise ValueError('baseline reasoning setting differs from launch')
         if original['context_sha256'] != hashlib.sha256(CONTEXT.encode()).hexdigest():
             raise ValueError('baseline context differs from frozen synthetic input')
         if len({b['client_request_id'] for b in (original, refusal, before)}) != 3:
@@ -208,9 +274,17 @@ def assess(stages: list[dict]) -> dict:
                 or prior.get('answer') != bodies['machine_answer']['answer']
                 or prior.get('correction') != correction):
             raise ValueError('failed answer/request not bound in persisted retest prior')
-        retest = answer_binding(retest_body, 'original', retest=True)
-        after = answer_binding(by_name['transfer_after']['body'], 'transfer')
+        revised = grant_request(by_name['grant_correction']['body'], candidate)
+        if (revised['document_id'] == grant['document_id']
+                or names.index('grant_correction') > names.index('machine_retest')):
+            raise ValueError('correction requires a separate grant before retesting')
+        retest = answer_binding(retest_body, 'original', revised, retest=True)
+        after = answer_binding(by_name['transfer_after']['body'], 'transfer', revised)
         result['bindings'].update(retest=retest, transfer_after=after)
+        check_format(retest['request']['request'], retest_body['answer'], 'original', bool(formats))
+        check_format(after['request'], by_name['transfer_after']['body']['answer'], 'transfer', bool(formats))
+        if any(b['reasoning_effort'] != original['reasoning_effort'] for b in (retest, after)):
+            raise ValueError('reasoning setting changed during comparison')
         readback = by_name['retest_readback']['body']
         conditions = readback.get('conditions')
         if isinstance(conditions, str):
@@ -357,8 +431,8 @@ def unmet_prerequisites() -> dict[str, str]:
 
 def main() -> int:
     global RUN
-    if len(sys.argv) < 2:
-        print("usage: colearning_real_model_smoke.py <core-executable>")
+    if len(sys.argv) < 2 or set(sys.argv[2:]) - {"--asset-scoped", "--structured"}:
+        print("usage: colearning_real_model_smoke.py <core-executable> [--asset-scoped] [--structured]")
         return 2
     core = Path(sys.argv[1])
     if not core.is_file():
@@ -366,7 +440,13 @@ def main() -> int:
         return 2
 
     receipt = Receipt(live_execution=True)
+    formats = response_formats() if "--structured" in sys.argv[2:] else {}
+    def output_shape(task):
+        return {"response_format": formats[task]} if formats else {}
+
     receipt.stage('frozen_rubric', rubric=json.loads(json.dumps(RUBRIC)),
+                  response_formats=formats,
+                  reasoning_effort=os.environ.get('ARCHEAXIS_MACHINE_REASONING_EFFORT') or None,
                   rubric_sha256=digest(RUBRIC),
                   negative_controls={'wrong_writer': score('{"writer":"Python","frozen":false}', 'original'),
                                      'empty_answer': score('', 'original')},
@@ -468,14 +548,35 @@ def main() -> int:
         status, _ = call("POST", f"/api/v1/knowledge-items/{knowledge_id}/review-decisions", human,
                          {"action": "accepted", "reviewer": "owner"})
         receipt.stage("accept_knowledge", status=status)
+        if status != 200:
+            return report(receipt)
 
         if "--asset-scoped" in sys.argv[2:]:
             adapter = _load("asset_scoped_journey", Path(__file__).with_name("colearning_asset_scoped_smoke.py"))
-            return adapter.run(call, receipt, knowledge_id, human, machine_token, RUN, REPO)
+            return adapter.run(call, receipt, knowledge_id, human, machine_token, RUN, REPO,
+                               structured=bool(formats))
 
+        def authorize(name, item):
+            editor = {"type": "doc", "content": [], "attrs": {"archeaxis_context_grant": grant_metadata(item)}}
+            status, saved = call("POST", "/api/v1/documents", human, {
+                "create_request_id": "colearning-grant-" + name, "title": "Synthetic grant " + name,
+                "editor_json": editor})
+            receipt.stage("grant_" + name, status=status, body=saved)
+            if status != 201:
+                return None
+            try:
+                return grant_request(saved, item)
+            except (KeyError, TypeError, ValueError):
+                receipt.stage("invalid_grant_" + name, problem="grant identity or scope mismatch")
+                return None
+
+        grant = authorize("original", knowledge_id)
+        if not grant:
+            return report(receipt)
         # 3. The real model answers the answerable question.
         status, answered = call("POST", "/api/v1/machine/answers", human,
                                 {"knowledge_id": knowledge_id, "question": QUESTION,
+                                 "context_grant": grant, "max_tokens": 2048, **output_shape("original"),
                                  "client_request_id": "colearning-original-v2",
                                  "timeout_s": 120})
         receipt.stage("machine_answer", status=status, body=answered)
@@ -488,6 +589,7 @@ def main() -> int:
         # 4. A valid refusal is a passing grounding control, never a model failure.
         status, ungrounded = call("POST", "/api/v1/machine/answers", human,
                                   {"knowledge_id": knowledge_id, "question": UNGROUNDED_QUESTION,
+                                   "context_grant": grant, "max_tokens": 2048, **output_shape("abstention"),
                                    "client_request_id": "colearning-abstention-v2",
                                    "timeout_s": 120})
         receipt.stage("machine_answered_out_of_scope", status=status, body=ungrounded)
@@ -495,14 +597,15 @@ def main() -> int:
             return report(receipt)
         status, transfer_before = call('POST', '/api/v1/machine/answers', human, {
             'knowledge_id': knowledge_id, 'question': TRANSFER_QUESTION,
+            'context_grant': grant, 'max_tokens': 2048, **output_shape('transfer'),
             'client_request_id': 'colearning-transfer-before-v2', 'timeout_s': 120})
         receipt.stage('transfer_before', status=status, body=transfer_before)
         if status != 200:
             return report(receipt)
         try:
-            answer_binding(answered, 'original')
-            answer_binding(ungrounded, 'abstention')
-            answer_binding(transfer_before, 'transfer')
+            answer_binding(answered, 'original', grant)
+            answer_binding(ungrounded, 'abstention', grant)
+            answer_binding(transfer_before, 'transfer', grant)
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             receipt.stage('answer_binding', problem=str(exc))
             return report(receipt)
@@ -537,8 +640,12 @@ def main() -> int:
             return report(receipt)
 
         # 6. The retest: the same question again, linked to the failure.
+        revised = authorize("correction", candidate)
+        if not revised:
+            return report(receipt)
         status, retest = call("POST", "/api/v1/machine/retests", human, {
             "retest_of": failed_task,
+            "context_grant": revised, "max_tokens": 2048, **output_shape("original"),
             "knowledge_id": candidate,
             "question": QUESTION,
             "timeout_s": 120,
@@ -560,6 +667,7 @@ def main() -> int:
         # keep the original question; changing that contract would erase the comparison.
         status, transfer_after = call('POST', '/api/v1/machine/answers', human, {
             'knowledge_id': candidate, 'question': TRANSFER_QUESTION,
+            'context_grant': revised, 'max_tokens': 2048, **output_shape('transfer'),
             'client_request_id': 'colearning-transfer-after-v2', 'timeout_s': 120})
         receipt.stage('transfer_after', status=status, body=transfer_after)
 

@@ -9,15 +9,15 @@ import "./StitchWorkspaceChrome.css";
 
 // Presentation only: the research editor retains its materials and draft ownership.
 // null keeps standalone rendering; a managed outlet with no host is closed/parked.
-export const StitchResearchOutlet = createContext<{ host: HTMLElement | null; onLocate: () => void; onPreview?: () => void; onDismiss?: () => void } | null>(null);
+export const StitchResearchOutlet = createContext<{ host: HTMLElement | null; onLocate: (origin?:HTMLElement) => void; onPreview?: (origin?:HTMLElement) => void; onDismiss?: () => void } | null>(null);
 
-const entryIcons: Record<string, AaosIconName> = { "01": "Workspace", "02": "Knowledge", "06": "Learning", "05": "Research", "13": "Context", "15": "Extension" };
+const entryIcons: Record<string, AaosIconName> = { "01": "Workspace", "23": "LayoutGrid", "02": "Knowledge", "06": "Learning", "05": "Research", "13": "Context", "15": "Extension" };
 const entries = UI_DAILY_ENTRY_POINTS.map(entry => ({ page: entry.pageId, label: entry.label, pages: entry.pageIds, icon: entryIcons[entry.pageId] }));
 export type WorkspaceLayoutMode = "companion" | "focus" | "compare";
 const menus = [
   { label: "文件", pages: [] },
   { label: "视图", pages: [] },
-  { label: "知识", pages: ["02", "03", "04", "20"] },
+  { label: "知识", pages: ["02", "03", "04", "20", "23"] },
   { label: "学习", pages: ["06", "07", "08", "09", "10", "11", "12", "21"] },
   { label: "研究", pages: ["05"] },
   { label: "工具", pages: ["15", "17", "18", "19"] },
@@ -25,7 +25,7 @@ const menus = [
 ] as const;
 // Icons describe the existing pages; navigation and capability truth stay in UI_PAGES.
 const menuPageIcons: Readonly<Record<string, AaosIconName>> = {
-  "01": "Home", "02": "Knowledge", "03": "Write", "04": "Connection", "05": "Research",
+  "01": "Home", "23": "LayoutGrid", "02": "Knowledge", "03": "Write", "04": "Connection", "05": "Research",
   "06": "LearningPath", "07": "Learning", "08": "Learning", "09": "Evidence", "10": "Source",
   "11": "Review", "12": "Write", "13": "Context", "14": "Review", "15": "Extension",
   "16": "ImportDocument", "17": "Apps", "18": "Apps", "19": "Settings", "20": "Source", "21": "Canvas", "22": "Workflow",

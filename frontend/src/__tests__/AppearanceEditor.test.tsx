@@ -1,6 +1,7 @@
 import {chooseRadix} from "../test/chooseRadix";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AppearanceEditor } from "../components/AppearanceEditor";
 import { ThemePicker } from "../components/ThemePicker";
 import { DEFAULT_PALETTES, encodePalette, paletteError, parsePalette, readPalettes, savePalettes } from "../design-system/appearance";
@@ -15,6 +16,30 @@ const tree = <ThemeProvider><ThemePicker /><AppearanceEditor /><input aria-label
 afterEach(() => { cleanup(); localStorage.clear(); root.removeAttribute("style"); delete root.dataset.aaosTheme; vi.unstubAllGlobals(); });
 
 describe("formal local appearance", () => {
+  it("imports a local JSON using one visible keyboard action and no hidden input tab stop", async () => {
+    const user=userEvent.setup();
+    render(tree);
+    const trigger=screen.getByRole("button",{name:"导入配色 JSON"});
+    const input=screen.getByLabelText("配色 JSON 文件") as HTMLInputElement;
+    expect(input).not.toBeVisible();
+    expect(input).toHaveAttribute("hidden");
+    expect(input.tabIndex).toBe(-1);
+    const click=vi.spyOn(input,"click");
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveFocus();
+    const palette={...DEFAULT_PALETTES.white,name:"导入试色",accent:"#58408b"};
+    const file=new File([encodePalette("white",palette)],"local.json",{type:"application/json"});
+    Object.defineProperty(file,"text",{value:async()=>encodePalette("white",palette)});
+    fireEvent.change(input,{target:{files:[file]}});
+    await waitFor(()=>expect(accent()).toBe("#58408b"));
+    expect(readPalettes()).toEqual({});
+    button("保存配色");
+    expect(readPalettes().white).toMatchObject({name:"导入试色",accent:"#58408b"});
+    click.mockRestore();
+  });
+
   it("validates both defaults and rejects unreadable colors, URLs and unknown schema fields", () => {
     for (const theme of ["white", "black"] as const) {
       const palette = DEFAULT_PALETTES[theme];
@@ -22,8 +47,8 @@ describe("formal local appearance", () => {
       expect(parsePalette(encodePalette(theme, palette), theme)).toEqual(palette);
       expect(parsePalette(encodePalette(theme, { ...palette, accent: palette.panel }), theme)).toBeNull();
       expect(parsePalette(encodePalette(theme, { ...palette, canvas: "url(https://example.invalid)" }), theme)).toBeNull();
-      expect(parsePalette(encodePalette(theme, palette).replace('"version": 1', '"version": 2'), theme)).toBeNull();
-      expect(parsePalette(encodePalette(theme, palette).replace('"version": 1', '"version": 1, "extra": true'), theme)).toBeNull();
+      expect(parsePalette(encodePalette(theme, palette).replace('"version": 2', '"version": 1'), theme)).toBeNull();
+      expect(parsePalette(encodePalette(theme, palette).replace('"version": 2', '"version": 2, "extra": true'), theme)).toBeNull();
     }
     expect(parsePalette(encodePalette("white", DEFAULT_PALETTES.white), "black")).toBeNull();
   });
@@ -67,7 +92,7 @@ describe("formal local appearance", () => {
     render(tree);
     expect(root.dataset.aaosTheme).toBe("white");
     button("编辑配色"); setAccent("#58408b");
-    await chooseRadix(screen.getByRole("combobox"),"跟随系统");
+    await chooseRadix(screen.getByRole("combobox",{name:"颜色方案"}),"跟随系统");
     expect(root.dataset.aaosTheme).toBe("black");
     expect(accent()).toBe("");
     expect(localStorage.getItem("aaos.ui.theme.v1")).toBe("system");

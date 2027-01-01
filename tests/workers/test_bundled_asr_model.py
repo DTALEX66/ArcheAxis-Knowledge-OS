@@ -139,3 +139,47 @@ def test_the_shipped_identity_is_reported_beside_the_model(tmp_path, monkeypatch
     identity = worker._model_identity(model)
     assert identity and identity["name"] == "faster-whisper-base"
     assert identity["license"]["code_license"] == "MIT"
+
+
+def test_saved_asr_selection_is_exact_and_never_uses_ambient_override(tmp_path,monkeypatch):
+    worker=load("selected_asr",WORKER)
+    monkeypatch.setattr(worker,"__file__",str(staged_root(tmp_path)))
+    base=bundle_model(tmp_path,"faster-whisper-base")
+    turbo=bundle_model(tmp_path,"faster-whisper-large-v3-turbo")
+    for item in (base,turbo):
+        marker=item/"aaos-model.json"
+        identity=json.loads(marker.read_text());identity["engine"]="faster-whisper"
+        marker.write_text(json.dumps(identity))
+    monkeypatch.delenv("ARCHEAXIS_ASR_MODEL_DIR",raising=False)
+    monkeypatch.setenv("ARCHEAXIS_ASR_SELECTION","faster-whisper-base")
+    assert worker._resolve_model(str(turbo))==(base,"configured_bundled")
+    monkeypatch.setenv("ARCHEAXIS_ASR_SELECTION","faster-whisper-small")
+    monkeypatch.setattr(worker,"_declared_path",lambda name:pytest.fail("unknown resource must not be resolved"))
+    with pytest.raises(ValueError,match="MODEL_ASR_RESOURCE_UNAVAILABLE"):worker._resolve_model(None)
+    monkeypatch.setenv("ARCHEAXIS_ASR_SELECTION","installed")
+    assert worker._resolve_model(None)==(turbo,"configured_bundled")
+    worker._FIXED_SELECTION=None
+    monkeypatch.setenv("ARCHEAXIS_ASR_MODEL_DIR",str(base))
+    with pytest.raises(ValueError,match="MODEL_ASR_OVERRIDE_REFUSED"):worker._resolve_model(None)
+
+
+def test_saved_asr_window_namespace_changes_with_revision_or_actual_model_bytes(tmp_path,monkeypatch):
+    worker=load("selected_asr_windows",WORKER)
+    monkeypatch.setattr(worker,"__file__",str(staged_root(tmp_path)))
+    base=bundle_model(tmp_path,"faster-whisper-base")
+    marker=base/"aaos-model.json";identity=json.loads(marker.read_text());identity["engine"]="faster-whisper";marker.write_text(json.dumps(identity))
+    monkeypatch.delenv("ARCHEAXIS_ASR_MODEL_DIR",raising=False)
+    monkeypatch.setenv("ARCHEAXIS_ASR_SELECTION","faster-whisper-base")
+    monkeypatch.setenv("ARCHEAXIS_ASR_CONFIG_PIN","a"*64)
+    original=worker._bound_asr_staging(str(tmp_path/"windows"),None)
+    assert Path(original).parent==tmp_path/"windows"
+    assert worker._bound_asr_staging(str(tmp_path/"windows"),None)==original
+    core_staging=tmp_path/"windows"/("c"*64)
+    actual=Path(worker._bound_asr_staging(str(core_staging),None))
+    assert actual.parent==core_staging.parent and len(actual.name)==64 and actual!=core_staging
+
+    monkeypatch.setenv("ARCHEAXIS_ASR_CONFIG_PIN","b"*64)
+    changed_revision=worker._bound_asr_staging(str(tmp_path/"windows"),None)
+    assert changed_revision!=original
+    (base/"model.bin").write_bytes(b"other synthetic model")
+    assert worker._bound_asr_staging(str(tmp_path/"windows"),None)!=changed_revision

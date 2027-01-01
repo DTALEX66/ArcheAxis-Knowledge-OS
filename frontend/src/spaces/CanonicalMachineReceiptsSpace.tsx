@@ -1,6 +1,7 @@
+import { FutureHostBoundary, useFutureHostReadBasis, receiptHostObject } from "../components/FutureHostBoundary";
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import { Button, EmptyState, Toolbar } from "../design-system/shell";
+import { Button, EmptyState } from "../design-system/shell";
 import { History } from "lucide-react";
 import { FolderBatchTasks } from "../components/FolderBatchTasks";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
@@ -30,18 +31,25 @@ function unverifiedQuestionPreview(row: MachineTaskRowDto) {
 
 /** Durable Core history, separate from human mastery and general agent execution. */
 type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
-export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenFolderBatch}:{initialTaskId?:string;active?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+type ReceiptTarget = {kind:"listed";row:TaskIdentity} | {kind:"pinned";id:string};
+export type ReceiptPane = "history"|"processing"|"folder";
+export function CanonicalMachineReceiptsSpace({pane="history",initialTaskId,initialTaskRequest,active=true,onOpenFolderBatch,futureHostActive=false,headerInParent=false}:{pane?:ReceiptPane;headerInParent?:boolean;initialTaskId?:string;initialTaskRequest?:number;active?:boolean;futureHostActive?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+  const futureHost=useFutureHostReadBasis();
   const [rows, setRows] = useState<MachineTaskRowDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [filter,setFilter]=useState("");
+  const [outcome,setOutcome]=useState<MachineTaskRowDto["outcome"]|"">("");
   const [selected, setSelected] = useState<TaskIdentity | null>(null);
+  const [detailTarget,setDetailTarget]=useState<ReceiptTarget|null>(null);
+  const detailTriggerId=useRef<string|null>(null);
+  const rowTriggers=useRef(new Map<string,HTMLButtonElement>());
+  const refreshTrigger=useRef<HTMLButtonElement|null>(null);
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [reading, setReading] = useState(false);
   const [detailError, setDetailError] = useState<unknown>(null);
-  const [pane, setPane] = useState<"history"|"processing"|"folder">("history");
-  useEffect(()=>{if(active&&initialTaskId)setPane("history");},[active,initialTaskId]);
   const listEpoch = useRef(0), detailEpoch = useRef(0);
 
   async function load(next?: string) {
@@ -58,18 +66,41 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
   }
   useEffect(() => { void load(); return () => { listEpoch.current++; detailEpoch.current++; }; }, []);
 
-  async function open(row: TaskIdentity) {
-    const epoch = ++detailEpoch.current;
-    setSelected(row); setReceipt(null); setDetailError(null); setReading(true);
+  // Recover only the exact read target. A failed historical read never
+  // repeats a model task or falls back to a different list row.
+  async function readTarget(target:ReceiptTarget) {
+    const epoch = ++detailEpoch.current, hostRead=futureHost.capture();
+    const id=target.kind==="listed"?target.row.task_id:target.id;
+    setDetailTarget(target);
+    setSelected(target.kind==="listed"?target.row:null);
+    setReceipt(null); setDetailError(null); setReading(true);
     try {
-      const proof = await coreCommand<Record<string, unknown>>("machine_task_get", { task_id: row.task_id });
-      if(projectReceiptReadSlot(row,proof).state!=="historical") throw new Error("receipt readback identity mismatch");
-      if (epoch === detailEpoch.current) setReceipt(proof);
-    } catch (reason) { if (epoch === detailEpoch.current) setDetailError(reason); }
-    finally { if (epoch === detailEpoch.current) setReading(false); }
+      const proof=await coreCommand<Record<string,unknown>>("machine_task_get",{task_id:id});
+      if(epoch!==detailEpoch.current)return;
+      if(target.kind==="listed"){
+        if(projectReceiptReadSlot(target.row,proof).state!=="historical")throw new Error("receipt readback identity mismatch");
+      }else{
+        if(!verifiedReceiptIdentity(proof)||proof.task_id!==id)throw new Error("pinned task identity mismatch");
+        setSelected(proof as TaskIdentity);
+      }
+      setReceipt(futureHost.remember(proof,hostRead));
+    } catch(reason){if(epoch===detailEpoch.current)setDetailError(reason);}
+    finally{if(epoch===detailEpoch.current)setReading(false);}
   }
-
-  useEffect(()=>{if(!initialTaskId)return;const epoch=++detailEpoch.current;setReceipt(null);setSelected(null);setReading(true);setDetailError(null);void coreCommand<Record<string,unknown>>("machine_task_get",{task_id:initialTaskId}).then(proof=>{if(epoch!==detailEpoch.current)return;if(!verifiedReceiptIdentity(proof)||proof.task_id!==initialTaskId)throw new Error("pinned task identity mismatch");setSelected(proof as TaskIdentity);setReceipt(proof);}).catch(reason=>{if(epoch===detailEpoch.current)setDetailError(reason);}).finally(()=>{if(epoch===detailEpoch.current)setReading(false);});return()=>{detailEpoch.current++;};},[initialTaskId]);
+  function closeDetail(){
+    detailEpoch.current++;
+    setDetailTarget(null);setSelected(null);setReceipt(null);setReading(false);setDetailError(null);
+    const trigger=detailTriggerId.current?rowTriggers.current.get(detailTriggerId.current):undefined;
+    if(trigger?.isConnected&&!trigger.disabled&&!trigger.closest("[hidden],[inert],[aria-hidden=true]"))trigger.focus();
+    else refreshTrigger.current?.focus();
+    detailTriggerId.current=null;
+  }
+  useEffect(()=>{
+    if(!initialTaskId)return;
+    detailTriggerId.current=null;
+    void readTarget({kind:"pinned",id:initialTaskId});
+    return()=>{detailEpoch.current++;};
+  },[initialTaskId,initialTaskRequest]);
   const receiptSlot=selected?projectReceiptReadSlot(selected,receipt):null;
   let conditions: Record<string, unknown> | null = null;
   if (receiptSlot?.state==="historical" && receipt && selected?.scope!=="runtime.execution.withheld" && typeof receipt.conditions === "string") {
@@ -82,23 +113,46 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
     && conditions.answer_id === selected.task_id
     && selected.knowledge_version === `${conditions.knowledge_id}@v1`
     ? conditions.knowledge_id : null;
-  const historyEmpty=loaded&&!loading&&error==null&&rows.length===0&&!cursor&&!initialTaskId&&!selected&&!reading&&detailError==null;
+  // Only filter visible list metadata. Neither fetch nor search private answer
+  // bodies. Preserve original numbering and the detail the user already pinned.
+  const query=filter.trim().toLocaleLowerCase();
+  const filtered=rows.map((row,index)=>({row,index})).filter(({row})=>
+    (!outcome||row.outcome===outcome)&&(!query||[
+      taskKind(row.scope),row.model_version==="UNKNOWN"?"未记录":row.model_version,unverifiedQuestionPreview(row)
+    ].some(text=>text.toLocaleLowerCase().includes(query))));
+  const historyEmpty=loaded&&!loading&&error==null&&rows.length===0&&!cursor&&!detailTarget&&!selected&&!reading&&detailError==null;
   // A failed list without any known/pinned task is not an empty history. Only remove its unused detail column.
-  const historyUnavailable=error!=null&&rows.length===0&&!cursor&&!initialTaskId&&!selected&&!reading&&receipt==null&&detailError==null;
+  const historyUnavailable=error!=null&&rows.length===0&&!cursor&&!detailTarget&&!selected&&!reading&&receipt==null&&detailError==null;
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
-    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div>{pane==="history"?<Button variant="secondary" disabled={loading} onClick={()=>void load()}>刷新任务记录</Button>:null}</Toolbar></header>
+    {!headerInParent&&<header className="machine-receipts-heading"><h2>任务与记录</h2></header>}
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
-    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
+    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} active={active && pane === "processing"} /></div>
     <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">
 
+      <div className="aaos-read-recovery" data-read-failed={error!=null||undefined} role="group" aria-label="读取与恢复任务记录">
+        {error!=null?<p role="alert">任务读取失败，请刷新记录。</p>:null}
+        <Button ref={refreshTrigger} variant={error!=null?"primary":"secondary"} aria-disabled={loading}
+          onClick={()=>{if(!loading) void load();}}>刷新任务记录</Button>
+        {error!=null?<RawReceiptButton label="任务读取失败" payload={error}/>:null}
+      </div>
       {historyEmpty ? <EmptyState compact icon={History} title="还没有 AI 任务记录"
         description="运行一次回答后可查看记录。这里不发起模型调用，也不会重发以前的任务。"/> : null}
       {loading ? <p role="status">正在读取任务记录…</p> : null}
-      {error!=null ? <><p role="alert">任务读取失败，请刷新记录。</p><RawReceiptButton label="任务读取失败" payload={error}/></> : null}
-      <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
+      {rows.length>0&&<>
+        <div className="machine-local-filter" role="search" aria-label="筛选已加载的任务">
+          <label>筛选已加载记录<input type="search" value={filter} placeholder="问题预览、任务类型或模型" onChange={e=>setFilter(e.target.value)}/></label>
+          <label>运行结果<select value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>
+            <option value="">全部</option>
+            {(["succeeded","failed","unmeasured"] as const).map(key=><option key={key} value={key}>{outcomeLabel[key]}</option>)}
+          </select></label>
+          <button type="button" disabled={!filter&&!outcome} onClick={()=>{setFilter("");setOutcome("");}}>清除筛选</button>
+        </div>
+        {(query||outcome)&&<p role="status">{filtered.length?"匹配 "+filtered.length+" 条已加载记录。":"已加载的记录中没有匹配项。"}{cursor?"可继续加载更多记录。":""}</p>}
+      </>}
+      <ul className="action-list" hidden={historyEmpty}>{filtered.map(({row,index}) => {
         const preview = unverifiedQuestionPreview(row);
         return <li key={row.task_id}>
-          <button type="button" aria-pressed={selected?.task_id === row.task_id} onClick={() => void open(row)}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
+          <button type="button" ref={node=>{if(node)rowTriggers.current.set(row.task_id,node);else rowTriggers.current.delete(row.task_id);}} aria-pressed={selected?.task_id === row.task_id} onClick={()=>{detailTriggerId.current=row.task_id;void readTarget({kind:"listed",row});}}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
           <p className="machine-receipt-observation">列表记录 · 未核对</p>
           {preview && <p className="machine-task-question-preview">{preview}</p>}
           <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>
@@ -108,7 +162,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
 
     </div>
     <aside hidden={historyEmpty||historyUnavailable} aria-label="任务记录详情" className="machine-task-detail">
-      {!selected&&reading?<p role="status">正在读取指定 AI 任务…</p>:null}{detailError!=null?<><p role="alert">任务记录尚未确认，请重新选择。</p><RawReceiptButton label="任务详情读取失败" payload={detailError}/></>:null}
+      {!selected&&reading?<p role="status">正在读取指定 AI 任务…</p>:null}{detailError!=null?<><p role="alert">任务记录尚未确认。可重新读取此记录，不会重新执行任务。</p><div className="machine-receipt-recovery" role="group" aria-label="记录恢复操作">{detailTarget&&<Button variant="primary" disabled={reading} onClick={()=>void readTarget(detailTarget)}>重新读取该任务</Button>}<RawReceiptButton label="任务详情读取失败" payload={detailError}/></div></>:null}
       {selected ? <>
         <h3>{taskKind(selected.scope)} · {outcomeLabel[selected.outcome]}</h3>
         {reading ? <p role="status">正在检查已保存的记录…</p> : null}
@@ -117,6 +171,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
         {receipt && receiptSlot?.state==="historical" ? <>
           <p className="machine-receipt-observation">已确认的历史记录；当前授权未读取。</p>
           <ExistingReceiptReadSlot slot={receiptSlot}/>
+          <FutureHostBoundary page="P22" anchor="ai.taskInspector" active={futureHostActive&&active&&pane==="history"&&!reading}
+            scope={futureHost.scope} object={receiptHostObject(receiptSlot)} objectScope={futureHost.scopeOf(receipt)}/>
           {selected.recorded_at&&<p>记录时间 · {machineTime(selected.recorded_at)}</p>}
           {machineSummary(selected)?.question ? <><h4>原问题</h4><p>{machineSummary(selected)?.question}</p></> : null}
           {typeof answer === "string" ? <><h4>原机器回答</h4><pre aria-label="历史机器回答">{answer}</pre></> : null}
@@ -125,8 +181,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
           <details><summary>查看说明</summary><p>历史只读，撤回授权会保留先前回答。</p><p>运行完成不代表回答正确。</p></details>
           <RawReceiptButton label="完整任务详细信息" payload={{ ...receipt, principal: selected.principal, recorded_at: selected.recorded_at }} />
         </> : null}
-        <button onClick={() => { detailEpoch.current++; setSelected(null); setReceipt(null); setReading(false); setDetailError(null); }}>关闭任务详情</button>
       </> : rows.length && !reading && !detailError ? <div className="machine-task-empty"><h3>选择一条任务记录</h3></div> : null}
+      {detailTarget&&<Button variant="secondary" onClick={closeDetail}>关闭任务详情</Button>}
     </aside>
     </div>
   </section>;

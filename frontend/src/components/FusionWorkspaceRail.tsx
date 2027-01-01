@@ -5,18 +5,20 @@ import { AaosIcon, type AaosIconName } from "./AaosIcon";
 import { UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS, uiEntryForPage } from "../presentation/uiPages";
 
 const railIcons: Readonly<Record<string, AaosIconName>> = {
-  "01": "Home", "02": "Folder", "06": "Knowledge", "05": "Research", "13": "Sparkles", "19": "Settings",
+  "01": "Home", "23": "LayoutGrid", "02": "Folder", "06": "Knowledge", "05": "Research", "13": "Sparkles", "19": "Settings",
 };
-const entries = [...UI_DAILY_ENTRY_POINTS, ...UI_FIXED_ENTRY_POINTS].map(entry => ({
+export const workspaceRailEntries = [...UI_DAILY_ENTRY_POINTS, ...UI_FIXED_ENTRY_POINTS].map(entry => ({
   page: entry.pageId, label: entry.label, icon: railIcons[entry.pageId] ?? "Home",
   kind: entry.pageId === "19" ? "settings" : "primary",
 }));
 
 export function workspaceEntryLabel(pageId?:string) {
-  return entries.find(entry=>entry.page===pageId)?.label;
+  // The global location names the active library. The page owns its task title.
+  return uiEntryForPage(pageId ?? "")?.label;
 }
 
-export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast }: {
+export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast, vertical=false, contextSlot, utilitySlot }: {
+  vertical?: boolean; contextSlot?: ReactNode; utilitySlot?: ReactNode;
   mast?: (settings:ReactNode, navigation:ReactNode) => ReactNode;
   viewTools?: ReactNode;
   pageId?: string;
@@ -50,7 +52,7 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
     if (!page || onPage(page, true) !== false) target.focus();
   }
 
-  function entry({page, label, icon, kind}: typeof entries[number]) {
+  function entry({page, label, icon, kind}: typeof workspaceRailEntries[number]) {
     return <button key={page} type="button" title={label} aria-label={label}
       data-page-id={page} data-nav-kind={kind} aria-current={page === current ? "page" : undefined}
       onClick={() => onPage(page)}>
@@ -58,14 +60,22 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
       <span>{label}</span>
     </button>;
   }
-  const settings = entries.filter(item => item.kind === "settings").map(entry);
+  const settings = workspaceRailEntries.filter(item => item.kind === "settings").map(entry);
   const navigation = <button type="button" className="fusion-navigation-trigger" aria-label="全部页面，打开产品导航" title="全部页面与能力" onClick={event => onNavigation(event.currentTarget)}>
     <AaosIcon name="Apps" size={19} /><span>全部页面</span>
   </button>;
+  if(vertical) return <nav className="fusion-rail knowledge-vertical-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
+    <div className="knowledge-rail-scroll"><div className="tide-areas knowledge-primary-list">
+      {workspaceRailEntries.filter(item => item.kind === "primary").map(entry)}
+      <ProjectHandoffReader/>
+    </div>
+    {contextSlot}</div>
+    <div className="knowledge-rail-utilities">{navigation}{utilitySlot}{settings}</div>
+  </nav>;
   return <nav className="fusion-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
     <GlassSurface className="tide-areas" material="track">
-      {entries.filter(item => item.kind === "primary").map(entry)}
-      <ProjectHandoffReader navigation/>
+      {workspaceRailEntries.filter(item => item.kind === "primary").map(entry)}
+      <ProjectHandoffReader/>
     </GlassSurface>
     {mast ? <div className="sideglass-mast-tools">{mast(settings,navigation)}</div> : <>{settings}
     {viewTools && <div className="orbit-view-section" role="group" aria-label="工作视图">

@@ -47,6 +47,7 @@ class ConversionTrace:
     attempted_engines: tuple[str, ...]
     fallback_used: bool
     fallback_reason: str | None = None
+    pdf_ocr_receipt: dict[str, Any] | None = None
 
 # ── Format detection ──
 
@@ -309,75 +310,105 @@ def _via_docling(file_path: str) -> AdapterResult:
     )
 
 
+# Independent future release candidate. Do not register it in the installed
+# application before versioned fixed-source/Core qualification.
+PDF_OCR_CANDIDATE_ENGINE = "pytesseract+tesseract(pdfium-geometry-v1)"
+
 def _via_pdf_ocr(file_path: str) -> AdapterResult:
-    """OCR a scanned PDF page-by-page with Tesseract + pytesseract.
+    """Real OCR of every page, preserving original page number and blank loss.
 
-    Honest scanned-PDF engine: renders each page with PyMuPDF (fitz) and
-    OCRs it with Tesseract. Returns success only when real text was
-    extracted; a PDF whose pages all OCR to nothing (or missing tooling)
-    fails closed with a clear reason — never a metadata-only success.
-    Page markers keep the output anchored to source pages for later
-    evidence/cross-check work.
+    Distinct new projection identity; this route never overwrites historical
+    conversions or authorizes material. The existing configured Tesseract,
+    language request and fallback order are retained.
     """
+    import contextlib
+    import hashlib
+    import io
     import shared.adapter_fixtures as _af
-    from app.ingestion.ocr_adapter import configure_tesseract
+    from app.ingestion.ocr_adapter import EXPECTED_OCR_LOCK_SHA256, configure_tesseract
 
-    configure_tesseract()
-
+    binary, tessdata = configure_tesseract()
     if not (_af._tesseract_available() and _af._pytesseract_importable()):
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="ocr-unavailable",
-            error=(
-                "Scanned-PDF OCR requires Tesseract-OCR (system), pytesseract "
-                "(Python) and PyMuPDF (fitz). Install all three to OCR scanned "
-                "PDFs; no metadata is claimed as content."
-            ),
-        )
+        return AdapterResult(success=False,content="",engine=PDF_OCR_CANDIDATE_ENGINE,
+            error="Scanned-PDF OCR requires real Tesseract and pytesseract; no metadata is content.")
     try:
-        import io
-
-        import fitz
         import pytesseract
         from PIL import Image
-    except Exception as exc:  # pragma: no cover - depends on host tooling
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="pdf-ocr-unavailable",
-            error=f"Scanned-PDF OCR dependencies unavailable: {exc}",
-        )
+        from app.ingestion.pdf_ocr_projection import page_inputs, assemble_ocr_pages
+        from importlib.metadata import version
+    except ImportError:
+        return AdapterResult(success=False,content="",engine=PDF_OCR_CANDIDATE_ENGINE,
+            error="Candidate PDF/OCR dependencies unavailable.")
     try:
-        doc = fitz.open(file_path)
-        parts: list[str] = []
-        for page_no, page in enumerate(doc, 1):
-            pix = page.get_pixmap(dpi=200)
-            img = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
-            text = pytesseract.image_to_string(img, lang="chi_sim+eng")
-            parts.append(f"<!-- page {page_no} -->\n{text.strip()}")
-        doc.close()
-    except Exception as exc:  # pragma: no cover - depends on host tooling
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="pytesseract",
-            error=f"Scanned-PDF OCR failed: {exc}",
-        )
-    content = "\n\n".join(parts)
-    if not content.strip():
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="pytesseract",
-            error="Scanned-PDF OCR returned no text; treat as degraded (no content).",
-        )
-    return AdapterResult(
-        success=True,
-        content=content,
-        engine="pytesseract+tesseract(pdf)",
-        metadata={"char_count": len(content)},
-    )
+        requested="chi_sim+eng"
+        actual_languages=set(pytesseract.get_languages())
+        missing=sorted(set(requested.split("+"))-actual_languages)
+        if missing:
+            return AdapterResult(success=False,content="",engine=PDF_OCR_CANDIDATE_ENGINE,
+                error="Scanned-PDF OCR required language data missing: "+", ".join(missing))
+        observed_tess_version=str(pytesseract.get_tesseract_version())
+        models={}
+        if tessdata:
+            for name in requested.split("+"):
+                model_path=Path(native_path(Path(tessdata)/(name+".traineddata")))
+                if model_path.is_file():
+                    models[name]=hashlib.sha256(model_path.read_bytes()).hexdigest()
+        # One immutable input snapshot for every page of this conversion.
+        raw=Path(native_path(file_path)).read_bytes()
+        source_digest=hashlib.sha256(raw).hexdigest()
+        observed=[]; page_facts=[]; pdf_engine_version=None
+        with contextlib.closing(page_inputs(raw,200,mode="all-pages")) as inputs:
+            for row in inputs:
+                pixels=row["png"]
+                if not isinstance(pixels,bytes):raise ValueError("expected real PDF page raster")
+                with Image.open(io.BytesIO(pixels)) as source:
+                    with source.convert("RGB") as img:
+                        text=pytesseract.image_to_string(img,lang=requested)
+                if not isinstance(text,str):raise ValueError("OCR text result is not a string")
+                text=text.strip()
+                page_no=row["page_number"]
+                observed.append((page_no,text))
+                page_facts.append({"page_number":page_no,"page_index":row["page_index"],
+                    "page_geometry":row["page_geometry"],"raster_geometry":row["raster_geometry"],
+                    "raster_sha256":hashlib.sha256(pixels).hexdigest(),"text_chars":len(text)})
+                if pdf_engine_version is not None and pdf_engine_version!=row["engine_version"]:
+                    raise ValueError("PDF renderer identity changed during page conversion")
+                pdf_engine_version=row["engine_version"]
+        assembled=assemble_ocr_pages(tuple(observed))
+        content=assembled["content"]
+        offset=0
+        for row, (page_no, text) in zip(page_facts, observed, strict=True):
+            if text:
+                prefix=("\n\n" if offset else "")+f"<!-- page {page_no} -->\n"
+                start=offset+len(prefix)
+                end=start+len(text)
+                if content[start:end]!=text:
+                    raise ValueError("OCR page span does not match assembled content")
+                row["content_span"]=[start,end]
+                offset=end
+            else:
+                row["content_span"]=None
+        metadata={"receipt_schema":"aaos-pdf-ocr-projection-v2","char_count":len(content),
+            "content_sha256":hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            "expected_lock_sha256":EXPECTED_OCR_LOCK_SHA256,
+            "dependency_version_observation":{name:version(name) for name in
+                ("pypdfium2","pdfplumber","pdfminer-six","pytesseract","pillow")},
+            "lock_attestation":"VERSION_OBSERVATION_ONLY",
+            "source_sha256":source_digest,"page_count":len(observed),
+            "empty_pages":assembled["empty_pages"],"pages":page_facts,
+            "engine_version":{"pytesseract":pytesseract.__version__,"tesseract":observed_tess_version,
+                              "pdf_renderer":pdf_engine_version,"projection":"geometry-v1"},
+            "language_requested":requested,"language_data_sha256":models,
+            "language_identity":"EXPLICIT_FILE_HASHES" if len(models)==2 else "UNIDENTIFIED",
+            "recognition_accuracy":"UNMEASURED",
+            "projection_identity_policy":"NEW_FIXED_REVISION_ONLY; HISTORICAL_RESULTS_UNCHANGED"}
+        if not assembled["success"]:
+            return AdapterResult(success=False,content="",engine=PDF_OCR_CANDIDATE_ENGINE,metadata=metadata,
+                error="Scanned-PDF OCR returned no text; treat as degraded (no content).")
+        return AdapterResult(success=True,content=content,engine=PDF_OCR_CANDIDATE_ENGINE,metadata=metadata)
+    except Exception as exc:
+        return AdapterResult(success=False,content="",engine=PDF_OCR_CANDIDATE_ENGINE,
+            error=f"Scanned-PDF OCR candidate failed: {exc}")
 
 
 def _via_trafilatura(html: str) -> AdapterResult:
@@ -540,7 +571,7 @@ _ENGINES: dict[str, list[tuple[str, Any]]] = {
         # (Marker) is REVIEW-BLOCK — code Apache-2.0 but weights are a
         # modified OpenRAIL-M requiring separate review. Must not be a
         # default engine. Re-add only after weight licensing resolves.
-        ("pytesseract+tesseract(pdf)", _via_pdf_ocr),
+        (PDF_OCR_CANDIDATE_ENGINE, _via_pdf_ocr),
         ("docling", _via_docling),
     ],
     "docx": [("markitdown", _via_markitdown)],
@@ -636,6 +667,8 @@ def convert_file_with_trace(
                         if len(attempted) > 1
                         else None
                     ),
+                    pdf_ocr_receipt=(result.metadata
+                        if result.engine == PDF_OCR_CANDIDATE_ENGINE else None),
                 )
                 return result.content, result.engine, trace
             reason = result.error or "returned empty content"

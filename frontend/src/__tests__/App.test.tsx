@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
 import { resetRuntimeClient } from "../api/workspace";
@@ -56,6 +56,38 @@ describe("App shell", () => {
     await act(async()=>{for (const [i,callback] of [...frames]) {frames.delete(i); callback(16);}});
     expect(focused?start:title).toHaveFocus();
   });
+  it("only closes a visible companion on an unclaimed Escape when focus is temporarily lost", async () => {
+    const user = userEvent.setup();
+    render(<App/>);
+    const trigger = screen.getByRole("button", { name: "打开知知" });
+    await user.click(trigger);
+    const panel = screen.getByRole("complementary", { name: "伴学会话" });
+    const outside = document.createElement("textarea");
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    // jsdom has no layout; this fixture explicitly represents a visible menu.
+    Object.defineProperty(menu, "getClientRects", {value: () => [{}]});
+    document.body.append(outside);
+    try {
+      outside.focus();
+      fireEvent.keyDown(outside, {key:"Escape"});
+      expect(panel).toBeVisible();
+      expect(outside).toHaveFocus();
+      outside.blur();
+      expect(document.body).toHaveFocus();
+      document.body.append(menu);
+      fireEvent.keyDown(document.body, {key:"Escape"});
+      expect(panel).toBeVisible();
+      menu.remove();
+      fireEvent.keyDown(document.body, {key:"Escape", isComposing:true, keyCode:229});
+      expect(panel).toBeVisible();
+      fireEvent.keyDown(document.body, {key:"Escape"});
+      expect(panel).not.toBeVisible();
+      expect(trigger).toHaveFocus();
+      await user.click(trigger);
+      expect(screen.getByRole("complementary", {name:"伴学会话"})).toBe(panel);
+    } finally {outside.remove();menu.remove();}
+  });
   it("switches the two auxiliary panels in place and returns focus when they close", async () => {
     const user = userEvent.setup();
     render(<App/>);
@@ -78,10 +110,10 @@ describe("App shell", () => {
     expect(screen.getByRole("main")).toBe(main);
   });
   it.each([
-    ["workspace","今日工作台"], ["library","资料库"], ["intake","资料库"],
-    ["vault","知识库"], ["evidence","知识库"], ["ai-assets","知识库"],
-    ["learning","练习与复习"], ["exchange","资料库"], ["settings","全部能力与未来蓝图"],
-  ] as [SpaceId,string][])("routes native %s to the existing canonical view",async(spaceId,heading)=>{
+    ["workspace","01","今日工作台内容"], ["library","02","资料库文档视图"], ["intake","16","导入、导出与互通"],
+    ["vault","02","资料库文档视图"], ["evidence","20","文档版本视图"], ["ai-assets","13","AI 受控工作区"],
+    ["learning","06","练习与复习"], ["exchange","16","导入、导出与互通"], ["settings","19","系统与可靠性"],
+  ] as [SpaceId,string,string][])("routes native %s to the registered page without the obsolete form",async(spaceId,id,heading)=>{
     const invoke=vi.fn(async(command:string,_args?:Record<string,unknown>)=>{
       if(command!=="core_command")throw new Error("legacy native command forbidden");
       const operation=(_args?.request as Record<string,unknown>).operation;
@@ -93,10 +125,16 @@ describe("App shell", () => {
       return {status:200,body};
     });
     const fetch=vi.fn();vi.stubGlobal("fetch",fetch);window.__TAURI__={core:{invoke}};
-    await act(async()=>{render(<SpaceView spaceId={spaceId} onInspect={vi.fn()} onNavigate={vi.fn()}/>);});
-    if(spaceId === "workspace") expect(screen.getByRole("region",{name:"今日工作台内容"})).toBeInTheDocument();
-    else expect(screen.getByRole("heading",{name:heading})).toBeInTheDocument();
+    const props={spaceId,onInspect:vi.fn(),onNavigate:vi.fn()};
+    const view=render(<SpaceView {...props}/>);
+    const surface=await screen.findByRole(spaceId==="learning"?"heading":"region",{name:heading});
+    expect(surface.closest(".space-view")).toHaveAttribute("data-space-page",id);
+    expect(document.querySelector(".space-view > section.space-card")).toBeNull();
+    expect(document.querySelector(".space-view .canonical-sources")).toBeNull();
+    if(id==="16")expect(surface.querySelector(".exchange-choose-file > input[type=file]")).toBeInTheDocument();
     if(spaceId === "settings") {
+      // Permission readiness is still proved on the catalog that owns it.
+      view.rerender(<SpaceView {...props} uiPageId="17"/>);
       const entry=CAPABILITY_NAVIGATION_ENTRIES.find(item=>item.capability.implementation.runtime_capabilities.length>0);
       expect(entry).toBeDefined();
       const target=document.querySelector<HTMLButtonElement>(`button[data-entry-id="${entry!.entry_id}"]`);
@@ -106,7 +144,12 @@ describe("App shell", () => {
         return request.operation==="operation_readiness" && JSON.stringify((request.payload as Record<string,any>)?.body?.operations)===JSON.stringify(entry!.capability.implementation.runtime_capabilities);
       })).toBe(true);
     }
-    if(heading==="知识库"){const user=userEvent.setup();await user.type(screen.getByLabelText("搜索内容"),"样板");await user.click(screen.getByRole("button",{name:"搜索"}));}
+    if(id==="02"){
+      const user=userEvent.setup();
+      await user.click(within(surface).getByRole("button",{name:"浏览知识账本"}));
+      await user.type(screen.getByLabelText("搜索内容"),"样板");
+      await user.click(screen.getByRole("button",{name:"搜索"}));
+    }
     expect(invoke).toHaveBeenCalled();expect(invoke.mock.calls.every(([command])=>command==="core_command")).toBe(true);expect(fetch).not.toHaveBeenCalled();
   });
 

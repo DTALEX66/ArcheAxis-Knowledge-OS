@@ -58,8 +58,8 @@ def test_release_checksum_example_uses_project_local_inputs() -> None:
 
 
 def test_primary_launchers_use_the_project_runtime_router() -> None:
-    shell = _read("run_all.sh")
-    batch = _read("run_all.bat")
+    shell = _read("scripts/launch/run_all.sh")
+    batch = _read("scripts/launch/run_all.bat")
 
     assert shell.count("scripts/runtime/dev.py") == 2
     assert batch.count("scripts\\runtime\\dev.py") == 2
@@ -70,7 +70,7 @@ def test_primary_launchers_use_the_project_runtime_router() -> None:
 
 
 def test_windows_launcher_routes_bootstrap_and_core_to_project_runtime() -> None:
-    source = _read("run_windows.ps1")
+    source = _read("scripts/launch/run_windows.ps1")
 
     assert '.project-local\\task-runtime' in source
     assert '$env:TEMP' in source
@@ -83,7 +83,7 @@ def test_windows_launcher_routes_bootstrap_and_core_to_project_runtime() -> None
 
 
 def test_windows_batch_launcher_routes_cache_and_core_to_project_runtime() -> None:
-    source = _read("run_windows.bat")
+    source = _read("scripts/launch/run_windows.bat")
 
     assert ".project-local\\task-runtime" in source
     assert "set \"TEMP=%RUNTIME%\\tmp\"" in source
@@ -102,7 +102,7 @@ def test_ocr_worker_accepts_explicit_tesseract_path() -> None:
 
 
 def test_windows_launcher_handles_uv_command_and_file_fallbacks() -> None:
-    source = _read("run_windows.ps1")
+    source = _read("scripts/launch/run_windows.ps1")
     assert "$uvCommand.Source" in source
     assert "$uvCommand.FullName" in source
 

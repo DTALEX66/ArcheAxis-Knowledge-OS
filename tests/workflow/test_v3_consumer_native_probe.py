@@ -33,6 +33,150 @@ def probe():
     return module("aaos_v3_consumer_native")
 
 
+@pytest.mark.parametrize("pane", ["courses", "imports"])
+def test_installed_classroom_uses_current_tools_and_preserves_stored_title(probe, pane):
+    actions = []
+    j = SimpleNamespace(
+        ui=SimpleNamespace(page=lambda page, **kwargs: actions.append(page)),
+        js=lambda script: pane, wait=lambda script: None, scope=lambda label: "/" + label,
+        summary=lambda text: actions.append(text), click=lambda text, scope: actions.append(text),
+        list_button=lambda text, more, scope, by_aria_label: actions.append((text, by_aria_label)),
+        text=lambda label, text: actions.append((label, text)),
+    )
+    title = "OpenMAIC candidate · Synthetic lesson"
+    doc = {"title": title, "editor_json": {"attrs": {"archeaxis_openmaic_scene_candidate": {
+        "worker_document": {"scene": {"title": "Lesson one"}}}}}}
+    scope = probe.scene_panel(j, doc)
+    assert "课程与视觉教学内容" in scope and "已生成课件" in scope
+    tools = ["课程工具", "浏览已存课件"] if pane == "courses" else []
+    assert actions == ["07", *tools, "浏览课件", ("打开场景 Synthetic lesson", True), ("固定版本课件", "Lesson one")]
+    assert doc["title"] == title
+    assert probe.scene_button({"title": "Notes " + title}) == "打开场景 Notes " + title
+
+
+@pytest.mark.parametrize("fault", [None, "different_preview", "reader_did_not_read", "different_reader"])
+def test_installed_srt_requires_import_preview_and_independent_reader_bytes(tmp_path, fault):
+    srt = module("aaos_installed_srt")
+    rows = []
+    name = "test.srt"
+    pin = dict(source_id="s", name=name, sha256=srt.REVISION, media_type="application/x-subrip",
+               content_base64=base64.b64encode(srt.RAW).decode())
+
+    def append(operation, body):
+        rows.append(dict(operation=operation, state="returned", payload={"source_id": "s"},
+                         response=dict(status=200, body=body)))
+
+    def click(label, scope):
+        if label == "查看文件与解析结果":
+            append("source_original", {**pin, "sha256": "wrong"} if fault == "different_preview" else pin)
+        if label == "阅读此原件与整理知识候选" and fault != "reader_did_not_read":
+            append("source_original", {**pin, "content_base64": "YQ=="} if fault == "different_reader" else pin)
+
+    ui = SimpleNamespace(page=lambda *a, **k: None, find=str, reveal_selector=str,
+                         command=lambda *a: append("source_import", {**pin, "duplicate": False}))
+    j = SimpleNamespace(work=tmp_path, ui=ui, report={}, scope=str, enabled=str, text=lambda *a: None,
+                        click=click, observations=lambda: rows, screenshot=str, wait=str)
+    if fault:
+        with pytest.raises(AssertionError):
+            srt._open(j, True, name, 0)
+    else:
+        assert srt._open(j, True, name, 0) == "s"
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_installed_ods_opens_the_exact_evidence_branch(count):
+    ods = module("aaos_installed_ods")
+    actions = []
+    j = SimpleNamespace(scope=lambda label: "/" + label, click=lambda text, scope: actions.append((text, scope)),
+                        wait=actions.append)
+    ods._evidence(j, count)
+    assert actions[0] == ("文献与证据", "/研究内容导航")
+    assert actions[1][0] == f"文献与批注 · 证据对比 ({count})" and "@role='group'" in actions[1][1]
+    assert 'data-active-pane="evidence"' in actions[2]
+
+
+def test_installed_ods_requires_one_exact_visible_cell_in_the_right_sheet_row_and_column():
+    from tests.dom_harness import evaluate
+
+    ods = module("aaos_installed_ods")
+    mark = '<mark aria-label="西区 · A1 · 石英🌎">石英🌎</mark>'
+    sheet = ('<article aria-label="原件单元格"><table aria-label="西区 工作表局部">'
+             '<thead><tr><th>行号</th><th scope="col">A</th></tr></thead>'
+             '<tbody><tr><th scope="row">1</th><td>' + mark + '</td></tr></tbody></table></article>')
+    paths = []
+    j = SimpleNamespace(report={}, scope=str, ui=SimpleNamespace(reveal_selector=paths.append),
+                        js=lambda script: evaluate(script, markup))
+    markup = sheet
+    ods._reveal_cell(j)
+    assert paths == ["原件单元格/table[@aria-label='西区 工作表局部']/tbody/tr/td/mark[@aria-label='西区 · A1 · 石英🌎']"]
+    assert j.report["sheet_marks"] == [["西区 工作表局部", "1", "A", "西区 · A1 · 石英🌎", "石英🌎"]]
+    for markup in (sheet + sheet, sheet.replace(mark, mark + mark), sheet.replace("<mark ", "<mark hidden "),
+                   sheet.replace("西区 工作表", "东区 工作表"), sheet.replace(">1<", ">2<"),
+                   sheet.replace(">A<", ">B<"), sheet.replace("A1", "B1"), sheet.replace(">石英🌎<", ">其他<")):
+        with pytest.raises(AssertionError):
+            ods._reveal_cell(j)
+
+
+@pytest.mark.parametrize("fault", [None, "identity", "tree", "patch", "host", "core", "manifest", "dirty"])
+def test_local_installed_binding_requires_each_live_file_and_exact_source(probe, tmp_path, fault):
+    source = dict(source_commit="a" * 40, source_tree="b" * 40, source_patch_sha256="c" * 64)
+    env = {"ARCHEAXIS_" + k.upper(): v for k, v in source.items()}
+    env["ARCHEAXIS_SOURCE_DIRTY"] = "1"
+    files = {}
+    paths = {"host": "ArcheAxis.exe", "core": "core/archeaxis-api.exe", "manifest": "backend-runtime-manifest.json"}
+    for name in paths.values():
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(name.encode())
+        files[name] = {"sha256": probe.digest(path.read_bytes()), "bytes": path.stat().st_size}
+    local = tmp_path / "local-pinned-identity.json"
+    local.write_bytes(probe.canonical(dict(schema="local-pinned-packaging/v1", status="PINNED_INPUTS_VERIFIED",
+        public=False, release_status="unreleased", build_source=source,
+        payload=dict(files=files, source_patch_sha256=source["source_patch_sha256"]))))
+    pin = probe.digest(local.read_bytes())
+    if fault in paths:
+        (tmp_path / paths[fault]).write_bytes(b"unrelated file")
+    elif fault == "identity":
+        local.write_bytes(local.read_bytes() + b"\n")
+    elif fault == "tree":
+        env["ARCHEAXIS_SOURCE_TREE"] = "d" * 40
+    elif fault == "patch":
+        env["ARCHEAXIS_SOURCE_PATCH_SHA256"] = "d" * 64
+    elif fault == "dirty":
+        env["ARCHEAXIS_SOURCE_DIRTY"] = "0"
+    args = (tmp_path / paths["host"], env, local, pin)
+    if fault:
+        with pytest.raises(AssertionError):
+            probe.installed_source_binding(*args)
+        return
+    assert probe.installed_source_binding(*args) == {
+        **source, "dirty": True, "installed_files": files, "identity_sha256": pin}
+
+
+@pytest.mark.parametrize("dirty,wrong_caption", [(False, False), (True, False), (False, True), (True, True)])
+def test_installed_identity_distinguishes_modified_tree_from_clean_commit(probe, dirty, wrong_caption):
+    commit = "a" * 40
+    source = {"source_commit": commit, "dirty": True} if dirty else None
+    version = json.loads((ROOT / "src-tauri/tauri.conf.json").read_bytes())["version"]
+    revision = "未记录可核对的提交" if dirty else "源码提交 " + commit
+    observed = f"桌面版 {version} · {revision}" + (" stray" if wrong_caption else "")
+    selectors = []
+    journey = SimpleNamespace(js=lambda s: False if "?.open" in s else observed,
+        ui=SimpleNamespace(click_revealed_selector=selectors.append), report={},
+        click=lambda *a: None, enabled=lambda *a: None, text=lambda *a: None,
+        wait=lambda *a: None, screenshot=lambda *a: None)
+    if wrong_caption:
+        with pytest.raises(AssertionError):
+            probe.installed_build_identity(journey, commit, source=source)
+        assert not journey.report
+        return
+    probe.installed_build_identity(journey, commit, source=source)
+    assert journey.report["displayed_host_commit"] == (None if dirty else commit)
+    assert journey.report["displayed_host_identity"] == observed
+    assert all(key in selector for key, selector in zip(("Control+Alt+J", "系统与诊断", "关闭系统与诊断"),
+                                                       selectors, strict=True))
+
+
 def test_canvas_export_uses_host_receipt_relative_to_the_selected_workspace(probe, tmp_path):
     saved = {"document_id": "doc_demo", "version": 2}
     directory = "exports/doc_demo/canvas/v2-0123456789abcdef"
@@ -601,11 +745,13 @@ def test_installed_quiz_to_study_goal_requires_the_same_saved_journal(probe, fau
                 return journal, {**record, "purpose": "other"}
         return journal, record
 
+    statuses = []
     j = SimpleNamespace(report={"installed_classroom": {"restart": owner}}, observations=lambda: events,
-                        scope=str, click=click, enabled=lambda _: None, text=lambda *_: None,
+                        scope=str, click=click, enabled=lambda _: None, text=lambda *args: statuses.append(args),
                         ui=SimpleNamespace(reveal_selector=lambda _: None), journey=journey, screenshot=images.append,
                         js=lambda *_: "" if historical and fault == "empty_field" else record["purpose"])
     study.run(j, seeds, "initial")
+    assert ("围绕材料学习与练习", "本版暂无记录，请填写学习目标。") in statuses
     historical = True
     if fault:
         with pytest.raises(AssertionError):

@@ -102,6 +102,117 @@ def _receipt_schema_of(path: Path, root: Path = ROOT) -> str | None:
 _CI_OBSERVATION_SURFACE = "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
 _COMPATIBILITY_MATRIX = "docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json"
 _HTTP_CONTRACT = "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md"
+_BLUEPRINT = "docs/current/AAOS-CAPABILITY-BLUEPRINT.md"
+_LEARNING = "docs/current/AAOS-LEARNING-ABSORPTION.json"
+# These reviewed files exist at their respective foreign commits. Classify an
+# individual citation, never the same hash elsewhere in the current document.
+_BLUEPRINT_SOURCES = (
+    ("Hanhan758/talosbrain", "2e6ec711da47f6b9c7059d4d983bfbf978727bdf", "README.md#L8"),
+    ("WAINAO-Haaper/talos-plugin", "f318f184713e47e1a0733ba20ecd7a4530ac3d52", "LICENSE"),
+    ("microsoft/PromptWizard", "a1d43f876ef4468b0549a3ceff8bd691b80cd667", "LICENSE"),
+    ("stanfordnlp/dspy", "f1b0fb5ce239916654423297555ea364bb83818e", "LICENSE"),
+    ("gepa-ai/gepa", "a1c0d0339aaac1b547448c3b7f0aa7eab63ecc47", "LICENSE"),
+    ("promptfoo/promptfoo", "6260a04d67f56f3f509023d2f088f87428e965d5", "LICENSE"),
+    ("langfuse/langfuse-docs", "4ca89d7c44e5cc9f256c760fede70f51f7a0bbaf", "LICENSE"),
+    ("langfuse/langfuse", "0b54cdd89b16953849bc375f0471cac05edd36b1", "LICENSE"),
+    ("jorgepb96/nodus-research", "2f0400321d9187f326421f73cc4b3b6730f6b515", "docs/global-library.md"),
+)
+_LEARNING_RELEASES = {
+    "THU-MAIC/OpenMAIC": ("v1.7.1", "5452b1bd5e4ad4c6488da237aaccaca23882ab82"),
+    "HKUDS/DeepTutor": ("v1.7.7", "1961fbe95a16f03c9e0b79834c4b9344454e42a0"),
+}
+# CherryHQ/cherry-studio v2.2.11, packages/provider-registry. The accompanying
+# LICENSE blob is also tracked in AAOS and must still pass the local object gate.
+_PROVIDER_COMMIT = "6db105e3e575aae1e969d04e8d0c827e26f1f48a"
+_PROVIDER_CITATION = (
+    "vendored MIT `@cherrystudio/provider-registry` `0.11.3` package "
+    f"(`config/model-providers/upstream/`, fixed commit `{_PROVIDER_COMMIT}`, "
+    "LICENSE blob `b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6`, "
+    "SHA-256 `7f87440f001716646259295ac197ef608a541a8eb099c26e4e159a2f95080438`)"
+)
+
+
+def _mask_learning_releases(text: str) -> str:
+    """Only upstream[].commit belongs to the reviewed SUP-047 release pair."""
+    def unique_fields(pairs: list[tuple]) -> dict:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate learning provenance field")
+        return fields
+
+    try:
+        document = json.loads(text, object_pairs_hook=unique_fields)
+        rows = document["upstream"]
+        if (document["decision"] != "SUP-047" or not isinstance(rows, list)
+                or len(rows) != len(_LEARNING_RELEASES)
+                or {row["repository"]: (row["release"], row["commit"]) for row in rows}
+                != _LEARNING_RELEASES):
+            return text
+    except (ValueError, KeyError, TypeError):
+        return text
+    for row in rows:
+        row["commit"] = ""
+    return json.dumps(document, ensure_ascii=False)
+
+
+_COMPONENT_SOURCES = {
+    "C059": ("omgovich/react-colorful", "d914e7647c40a8bbdb286985176e769d76061732"),
+    "C060": ("aggarwal-h/liquikit", "78ade0b99c46001f568cd1e4870c07d7d43bdafc"),
+}
+_RESEARCH_REVISION = "ed5a530750b6e96e86ea725ef3990c9209fc0028"
+
+
+def _mask_reviewed_row(relative: str, row: str) -> str:
+    """Distinguish individual verified upstream citations from AAOS claims on the same line."""
+    if relative == "docs/current/AAOS-UPSTREAM-FUSION-GAPS.md":
+        for repo, (tag, sha) in _LEARNING_RELEASES.items():
+            if (row.startswith(f"| {repo.split('/')[-1]} | {repo} | ")
+                    and f"](https://github.com/{repo}/releases/tag/{tag})" in row):
+                return row.replace(f"| `{sha}` |", "| upstream |", 1)
+    elif relative == "docs/current/AAOS-RESEARCH-132-MAPPING.csv":
+        link = f"https://github.com/andymatuschak/orbit/commit/{_RESEARCH_REVISION}"
+        if row.startswith("MUSE-01,") and link + "," in row:
+            row = row.replace(link + ",", "upstream,", 1)
+            return row.replace("官方commit " + _RESEARCH_REVISION + "可查", "upstream", 1)
+    else:
+        csv_file = relative in {
+            "docs/current/AAOS-COMPONENT-ADOPTION.csv",
+            "docs/current/AAOS-P23-COMPONENT-REVIEW.csv",
+        }
+        for key, (repo, sha) in _COMPONENT_SOURCES.items():
+            prefix = f"{key}," if csv_file else f"| `{key}` |"
+            source = f"https://github.com/{repo}"
+            citation = f",{source}," if csv_file else f"[source]({source})"
+            if row.startswith(prefix) and citation in row:
+                label = "upstream commit " if key == "C059" else "pinned source commit "
+                row = row.replace(label + sha, "upstream", 1)
+                quote = '""' if csv_file else '"'
+                field = f"{quote}upstream_commit{quote}: {quote}{sha}{quote}"
+                row = row.replace(field, "upstream", 2 if csv_file else 1)
+                if csv_file:
+                    row = row.replace(f"{quote}{source}/tree/{sha}{quote}", "upstream", 1)
+                return row
+    return row
+
+
+def _mask_reviewed_sources(relative: str, text: str) -> str:
+    if relative in {
+        "docs/current/AAOS-UPSTREAM-FUSION-GAPS.md", "docs/current/AAOS-RESEARCH-132-MAPPING.csv",
+        "docs/current/AAOS-COMPONENT-ADOPTION.md", "docs/current/AAOS-COMPONENT-ADOPTION.csv",
+        "docs/current/AAOS-P23-COMPONENT-REVIEW.csv",
+    }:
+        return "".join(_mask_reviewed_row(relative, row) for row in text.splitlines(keepends=True))
+    if relative == _LEARNING:
+        return _mask_learning_releases(text)
+    if relative == _BLUEPRINT:
+        for repo, sha, path in _BLUEPRINT_SOURCES:
+            link = f"](https://github.com/{repo}/blob/{sha}/{path})"
+            text = text.replace(link, link.replace(sha, " " * 40), 1)
+    elif relative == _HTTP_CONTRACT:
+        text = text.replace(_PROVIDER_CITATION, _PROVIDER_CITATION.replace(_PROVIDER_COMMIT, " " * 40), 1)
+    return text
+
+
 # Reviewed upstream revisions and the surfaces that cite them as source material.
 _UPSTREAM_PINS = (
     ("siyuan-note/siyuan", "e6794a0c44976269591c2e1633c29dc44ca379e4", {_COMPATIBILITY_MATRIX, _CI_OBSERVATION_SURFACE, _HTTP_CONTRACT}),
@@ -278,6 +389,29 @@ def _mask_ci_observation_values(relative: str, text: str) -> str:
     return "".join(masked)
 
 
+def _checked_promisor_locator(root: Path, relative: str, text: str) -> str:
+    """In a blob-filtered checkout verify the retired tree without fetching its payload.
+
+    Only fields of the immutable 217-entry locator have a separate proof. Local
+    full checkouts still resolve every object with cat-file. Commit references
+    and any other appearance of the same IDs still go through the normal gate.
+    """
+    from scripts.maintenance import check_repository_governance as governance
+
+    if (root != governance.ROOT or relative != governance.LOCATOR.relative_to(root).as_posix()
+            or governance.git("config", "--bool", "--get", "remote.origin.promisor").stdout.strip() != b"true"):
+        return text
+    if hashlib.sha256(text.encode()).hexdigest() != "9d130acbe52b2f5060b69c118ff31403c7892078993a8822993000e18d1e1a81":
+        raise AssertionError("unreviewed archive locator")
+    # Require the local pinned archive commit, exact recursive tree and full
+    # path/OID/length match against Git Trees metadata, including missing blobs.
+    assert governance.main(require_archive=True) == 0, "archive object proof failed"
+    locator = json.loads(text)
+    for entry in locator["entries"]:
+        del entry["git_blob"]
+    return json.dumps(locator, ensure_ascii=False)
+
+
 def _surface_shas(root: Path) -> set[str]:
     """40-hex identifiers the SHA-existence scan must check under ``root``."""
     surfaces = [root / _LOCKED_SURFACES[0]]
@@ -291,7 +425,9 @@ def _surface_shas(root: Path) -> set[str]:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         relative = path.relative_to(root).as_posix()
-        scan_text = _mask_ci_observation_values(relative, text)
+        scan_text = _checked_promisor_locator(root, relative, text)
+        scan_text = _mask_ci_observation_values(relative, scan_text)
+        scan_text = _mask_reviewed_sources(relative, scan_text)
         scan_text = _mask_upstream_pins(relative, scan_text)
         scan_text = _mask_interop_provenance(relative, scan_text)
         found.update(set(re.findall(r"\b[0-9a-f]{40}\b", scan_text)) - _external_source_shas(relative, scan_text))
@@ -607,6 +743,40 @@ def test_tracked_current_surfaces_only_reference_declared_release_delta_or_sourc
 _FAKE_FULL_ID = "0123456789abcdef0123456789abcdef01234567"
 
 
+@pytest.mark.parametrize("relative, prefix, repo, sha", [
+    ("docs/current/AAOS-COMPONENT-ADOPTION.md", "| `C059` |", *_COMPONENT_SOURCES["C059"]),
+    ("docs/current/AAOS-COMPONENT-ADOPTION.csv", "C060,", *_COMPONENT_SOURCES["C060"]),
+    ("docs/current/AAOS-RESEARCH-132-MAPPING.csv", "MUSE-01,", "andymatuschak/orbit", _RESEARCH_REVISION),
+    ("docs/current/AAOS-UPSTREAM-FUSION-GAPS.md", "| DeepTutor |", "HKUDS/DeepTutor", _LEARNING_RELEASES["HKUDS/DeepTutor"][1]),
+])
+def test_upstream_ledger_revisions_have_no_release_authority(relative, prefix, repo, sha):
+    row, = [line for line in (ROOT / relative).read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+    assert sha in row
+    assert sha not in _mask_reviewed_sources(relative, row)
+    assert sha in _mask_reviewed_sources(relative, row.replace(repo, "wrong/repo"))
+    assert _FAKE_FULL_ID in _mask_reviewed_sources(relative, row.replace(sha, _FAKE_FULL_ID))
+    assert sha in _mask_reviewed_sources(relative, row + f" release={sha}")
+    for locked in _LOCKED_SURFACES:
+        assert sha in _mask_reviewed_sources(locked, row)
+
+
+def test_filtered_locator_requires_exact_record_and_successful_snapshot_proof(monkeypatch):
+    from scripts.maintenance import check_repository_governance as governance
+
+    relative = governance.LOCATOR.relative_to(ROOT).as_posix()
+    raw = governance.LOCATOR.read_text(encoding="utf-8")
+    result = subprocess.CompletedProcess([], 0, stdout=b"true")
+    monkeypatch.setattr(governance, "git", lambda *_: result)
+    monkeypatch.setattr(governance, "main", lambda *, require_archive: 1 if require_archive else 0)
+    with pytest.raises(AssertionError, match="unreviewed archive locator"):
+        _checked_promisor_locator(ROOT, relative, raw.replace('"git_blob": "', '"git_blob": "0', 1))
+    with pytest.raises(AssertionError, match="archive object proof failed"):
+        _checked_promisor_locator(ROOT, relative, raw)
+    assert _checked_promisor_locator(ROOT, _LOCKED_SURFACES[0], raw) == raw
+    result.stdout = b"false"
+    assert _checked_promisor_locator(ROOT, relative, raw) == raw
+
+
 def _fixture_root(tmp_path: Path, *, boundary: str = "", reports: bool = True) -> Path:
     """Minimal repo-shaped tree with the two locked surfaces."""
     (tmp_path / "docs" / "current").mkdir(parents=True, exist_ok=True)
@@ -792,6 +962,83 @@ def test_interop_provenance_does_not_mask_unscoped_sha_claims(tmp_path: Path):
     report.write_text(link, encoding="utf-8")
     (root / _LOCKED_SURFACES[0]).write_text(link, encoding="utf-8")
     assert sha in _surface_shas(root)
+
+
+def test_reviewed_provenance_matches_current_sources_and_provider_catalog():
+    blueprint = (ROOT / _BLUEPRINT).read_text(encoding="utf-8")
+    for repo, sha, path in _BLUEPRINT_SOURCES:
+        assert blueprint.count(f"](https://github.com/{repo}/blob/{sha}/{path})") == 1
+    learning = (ROOT / _LEARNING).read_text(encoding="utf-8")
+    assert _mask_learning_releases(learning) != learning
+    contract = (ROOT / _HTTP_CONTRACT).read_text(encoding="utf-8")
+    assert contract.count(_PROVIDER_CITATION) == 1
+    registry = ROOT / "config/model-providers/registry.json"
+    catalog = json.loads(registry.read_text(encoding="utf-8"))["catalog"]
+    assert catalog["repository"] == "https://github.com/CherryHQ/cherry-studio"
+    assert catalog["package_path"] == "packages/provider-registry"
+    assert catalog["commit"] == _PROVIDER_COMMIT
+    for key in ("package", "version", "license_blob", "license_sha256"):
+        assert f"`{catalog[key]}`" in _PROVIDER_CITATION
+
+
+@pytest.mark.parametrize("repo,sha,path", _BLUEPRINT_SOURCES)
+def test_blueprint_links_never_exempt_other_occurrences(tmp_path: Path, repo: str, sha: str, path: str):
+    root = _fixture_root(tmp_path)
+    report = root / _BLUEPRINT
+    link = f"[source](https://github.com/{repo}/blob/{sha}/{path})"
+    report.write_text(link, encoding="utf-8")
+    assert not _surface_shas(root)
+    for extra in (link, f"main@{sha}", link.replace(repo, "other/project"), link.replace(path, "unreviewed")):
+        report.write_text(f"{link}\n{extra}", encoding="utf-8")
+        assert sha in _surface_shas(root)
+    report.write_text(link.replace(sha, _FAKE_FULL_ID), encoding="utf-8")
+    assert _FAKE_FULL_ID in _surface_shas(root)
+    (root / _LOCKED_SURFACES[0]).write_text(link, encoding="utf-8")
+    assert sha in _surface_shas(root)
+
+
+def test_learning_pin_requires_unique_repository_release_and_field(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    report = root / _LEARNING
+    rows = [{"repository": repo, "release": version, "commit": sha}
+            for repo, (version, sha) in _LEARNING_RELEASES.items()]
+    text = json.dumps({"decision": "SUP-047", "upstream": rows})
+    report.write_text(text, encoding="utf-8")
+    assert not _surface_shas(root)
+    for row in rows:
+        sha = row["commit"]
+        for altered in (
+            text.replace(row["repository"], "other/repository"),
+            text.replace(row["release"], "v0.0.0"),
+            text.replace("SUP-047", "other"),
+            text.replace('"commit":', '"release_sha":'),
+            text.replace('"commit":', '"commit": "shadow", "commit":'),
+            json.dumps({"decision": "SUP-047", "upstream": [row, row]}),
+            json.dumps({"decision": "SUP-047", "upstream": rows, "release_sha": sha}),
+            text + " trailing data",
+        ):
+            report.write_text(altered, encoding="utf-8")
+            assert sha in _surface_shas(root)
+        report.write_text(text.replace(sha, _FAKE_FULL_ID), encoding="utf-8")
+        assert _FAKE_FULL_ID in _surface_shas(root)
+        assert sha in _mask_reviewed_sources("docs/current/other.json", text)
+
+
+def test_provider_pin_keeps_license_blob_and_local_release_claims(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    report = root / _HTTP_CONTRACT
+    report.write_text(_PROVIDER_CITATION, encoding="utf-8")
+    assert _surface_shas(root) == {"b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6"}
+    for altered in (
+        _PROVIDER_CITATION.replace("0.11.3", "0.11.4"),
+        _PROVIDER_CITATION.replace("@cherrystudio", "@other"),
+        _PROVIDER_CITATION.replace("fixed commit", "release commit"),
+        _PROVIDER_CITATION + f"\nmain@{_PROVIDER_COMMIT}",
+        _PROVIDER_CITATION + _PROVIDER_CITATION,
+    ):
+        report.write_text(altered, encoding="utf-8")
+        assert _PROVIDER_COMMIT in _surface_shas(root)
+    assert _PROVIDER_COMMIT in _mask_reviewed_sources(_BLUEPRINT, _PROVIDER_CITATION)
 
 
 def test_F_remote_absence_is_a_three_way_classification() -> None:

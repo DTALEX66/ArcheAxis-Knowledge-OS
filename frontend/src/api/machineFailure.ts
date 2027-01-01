@@ -41,6 +41,7 @@ export function modelTimeoutMessage(reason: unknown): string | undefined {
 
 /** A missing final answer is distinct from a transport timeout or cancellation. */
 export function materialModelFailureMessage(reason: unknown, diagnostics?: unknown): string | undefined {
+  if(reason==="PROVIDER_INVALID_DESTINATION"||reason==="material_destination_unverified")return "模型推理目的地无法核对，请在模型与连接中检查所选服务及本地模型。原请求保留，没有自动重试。";
   if (reason !== "material_no_final_answer") return modelTimeoutMessage(reason);
   const safe = readMachineFailureDiagnostics(diagnostics);
   return safe?.finish_reason === "length"

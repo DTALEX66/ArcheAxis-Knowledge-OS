@@ -10,7 +10,3 @@ export function persistSideglassLayout(value:SideglassLayoutPreference,storage?:
   try {const target=storage??globalThis.localStorage;target.setItem(SIDEGLASS_LAYOUT_KEY,value);return target.getItem(SIDEGLASS_LAYOUT_KEY)===value;}
   catch {return false;}
 }
-/** Measure the unshrunk frame content, never the narrowed business child. */
-export function sideglassPresentation(preference:SideglassLayoutPreference,frameContentWidth:number,railWidth:number,unambiguous:boolean):"overlay"|"split" {
-  return preference==="fixed"&&unambiguous&&Number.isFinite(frameContentWidth)&&Number.isFinite(railWidth)&&railWidth>0&&frameContentWidth-railWidth-24>=1130?"split":"overlay";
-}

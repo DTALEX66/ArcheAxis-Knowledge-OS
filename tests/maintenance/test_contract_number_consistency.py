@@ -114,11 +114,25 @@ def test_the_launch_shape_split_adds_up():
     assert base & runtime_set == set(), "runtime duplicate mount"
     assert runtime_set & wrapper == execute, "only the execution handler is replaced"
     assert "crate::projections_base(executor.store().clone(), false)" in runtime_source
-    control = pairs((REPO / "crates/archeaxis-api/src/session_shutdown.rs").read_text(encoding="utf-8"))
+    control_source = (REPO / "crates/archeaxis-api/src/session_shutdown.rs").read_text(encoding="utf-8")
+    ordinary_start = control_source.index("pub fn install(")
+    lease_start = control_source.index("pub fn install_with_local_lease(")
+    control_end = control_source.index("async fn admission(")
+    control = pairs(control_source[ordinary_start:lease_start])
+    lease_control = pairs(control_source[lease_start:control_end])
+    assert re.search(r"#\[cfg\(unix\)\]\s*pub fn install_with_local_lease\(", control_source)
+    assert lease_control == control, "lease and ordinary builders must mount the same control pair"
     assert control == {("POST", "/api/v1/system/shutdown")}
     assert not control & (base | runtime_set | wrapper)
     main = (REPO / "crates/archeaxis-api/src/main.rs").read_text(encoding="utf-8")
-    assert "session_shutdown::install" in main and "with_graceful_shutdown" in main
+    caller = re.sub(r"\s+", "", main)
+    assert (
+        '#[cfg(unix)]let(router,mutshutdown)=ifletSome(lease)=lifetime.as_ref(){'
+        'archeaxis_api::session_shutdown::install_with_local_lease(router,launch.session_id().to_owned(),lease.flag())}'
+        'else{archeaxis_api::session_shutdown::install(router,launch.session_id().to_owned())};'
+        '#[cfg(not(unix))]let(router,mutshutdown)=archeaxis_api::session_shutdown::install(router,launch.session_id().to_owned());'
+    ) in caller, "one mutually exclusive session-control installer per process"
+    assert "with_graceful_shutdown" in main
     assert len(base | runtime_set | control) == inventory
     contract = CONTRACT.read_text(encoding="utf-8")
     projection_row = re.search(r"\| \*\*no\*\* `text_worker` \| (\d+) addresses: (\d+) projection method/path pairs \((\d+) unconditional mounts", contract)
@@ -126,6 +140,10 @@ def test_the_launch_shape_split_adds_up():
     assert projection_row and worker_row, "§6 launch-shape counts must remain explicit"
     assert tuple(map(int, projection_row.groups())) == (len(base | wrapper | control), len(base | wrapper), projections)
     assert tuple(map(int, worker_row.groups())) == (len(base | runtime_set | control), len(base), len(runtime_set), runtime)
+    native, native_mounts = parser.native_probe_routes()
+    assert not native & (base | runtime_set | wrapper | control)
+    mac_row = re.search(r"\| \*\*with\*\* `text_worker`, macOS only \| (\d+) addresses \((\d+) common pairs \+ (\d+) native-host pairs on (\d+) private mounts\)", contract)
+    assert mac_row and tuple(map(int, mac_row.groups())) == (inventory + len(native), inventory, len(native), native_mounts)
     assert "manual legacy `/jobs/{id}/receipts` remains absent" in contract
 
 

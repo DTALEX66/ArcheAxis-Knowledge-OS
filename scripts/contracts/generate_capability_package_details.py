@@ -22,6 +22,8 @@ SOURCES = (
     "docs/current/OSS-ABSORPTION-SURFACE-CROSSWALK-20261008.json",
     "services/python-workers/routes.json",
     "crates/archeaxis-api/Cargo.toml",
+    "pyproject.toml",
+    "uv.lock",
 )
 MAX_PUBLIC_BYTES = 4194304
 
@@ -52,16 +54,10 @@ def build(root: Path):
     raw = read_public(root, BUILTIN_MANIFEST, 262144)
     identity = parse_manifest_bytes(raw, root)
     manifest = json.loads(raw)
-    catalog = json.loads(read_public(root, "docs/current/OSS-ABSORPTION-SURFACE-CROSSWALK-20261008.json"))["entries"]
-    by_key = {item["stable_key"]: item for item in catalog}
-    # 本切片只接受目录已明确联接的来源，不能用相似名/候选CAP建立新的吸收事实。
-    for key in manifest["resource_keys"]:
-        row = by_key[key]
-        if row.get("atlas_capability_id") not in manifest["capability_ids"]:
-            raise ManifestValidationError("MANIFEST_PROJECTION_CATALOG_JOIN_UNCONFIRMED")
-        route = row["route_binding"].get("named_route")
-        if route and route not in manifest["runtime_capabilities"]:
-            raise ManifestValidationError("MANIFEST_PROJECTION_ROUTE_JOIN_UNCONFIRMED")
+    # parse_manifest_bytes has verified the exact PDF lock, CAP, route and
+    # protocol digest. Never present the historical declaration as the current one.
+    if manifest["package_id"] != "archeaxis.pdf-extract" or manifest["version"] != "0.2.0":
+        raise ManifestValidationError("MANIFEST_PROJECTION_PROFILE_MISMATCH")
     paths = set(SOURCES) | {BUILTIN_MANIFEST}
     refs = manifest["compatibility"]["contract_refs"] + manifest["license"]["notice_refs"]
     refs += [item["contract"] for item in manifest["inputs"] + manifest["outputs"]]

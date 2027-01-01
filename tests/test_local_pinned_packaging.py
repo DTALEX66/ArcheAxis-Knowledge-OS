@@ -305,6 +305,21 @@ def test_owned_output_refuses_foreign_existing_and_link(tmp_path, monkeypatch):
         local.owned_path(tmp_path, runs, fresh=True)
 
 
+def test_linked_output_checks_ignored_paths_at_common_storage_owner(tmp_path, monkeypatch):
+    root = tmp_path / "linked"
+    root.mkdir()
+    runs = tmp_path / ".project-local/runs"
+    runs.mkdir(parents=True)
+    monkeypatch.setattr(local.candidate, "project_local_root", lambda root: runs.parent)
+    commands = []
+    monkeypatch.setattr(local.subprocess, "run",
+                        lambda args, **kw: commands.append(args) or SimpleNamespace(returncode=0))
+    assert local.owned_path(root, runs / "new", fresh=True) == runs / "new"
+    assert commands == [["git", "-C", str(tmp_path), "check-ignore", "-q", str(runs / "new")]]
+    with pytest.raises(ValueError, match="outside"):
+        local.owned_path(root, root / ".project-local/runs/new", fresh=True)
+
+
 def build_fixture(tmp_path, monkeypatch):
     monkeypatch.setattr(local, "owned_path", lambda root, path, **kw: path)
     source = {"source_commit": "a" * 40, "source_tree": "b" * 40, "source_patch_sha256": "c" * 64}
@@ -414,7 +429,7 @@ def test_overlay_removes_old_mutable_resource_keys(tmp_path):
 
 
 @pytest.mark.parametrize("failure", [None, "exit", "patch", "inputs", "resource", "overlay", "consumer", "precopy"])
-def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkeypatch, failure, storage_case=None):
+def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkeypatch, failure, storage_case=None, reuse=False):
     source = tmp_path / "candidate"
     row = put(source / "ArcheAxis.exe")
     put(source / "portable.flag", b"")
@@ -441,12 +456,15 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
     put(tmp_path / "src-tauri/tauri.conf.json", b'{"bundle":{"resources":{"old-runtime":"runtime"}}}')
     nsis_root = tmp_path / "source-nsis"
     nsis_row = put(nsis_root / "makensis.exe")
-    consumers = {"tool_trees": {"nsis": {"path": str(nsis_root), "files": {"makensis.exe": nsis_row}}}}
+    consumers = {"product": {"version": "0.1.0", "channel": "beta"},
+                 "tool_trees": {"nsis": {"path": str(nsis_root), "files": {"makensis.exe": nsis_row}}}}
     monkeypatch.setattr(local, "bundle_consumer_inventory", lambda *args:
                         {} if failure == "consumer" and calls else copy.deepcopy(consumers))
     output, context, report, measures, pointer, baseline = pinned_growth_fixture(tmp_path, monkeypatch)
     checkpoint_before = (pointer.read_bytes(), baseline.read_bytes())
     total = sum(row["bytes"] for row in identity["payload"]["files"].values()) + nsis_row["bytes"]
+    if reuse:
+        total = row["bytes"] + nsis_row["bytes"]
     generated = 127
     projected = total + generated
     if storage_case == "pre":
@@ -475,11 +493,14 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
         assert overlay["bundle"]["resources"]["old-runtime"] is None
         assert kwargs["env"]["CARGO_TARGET_DIR"] == str(output / "target")
         assert kwargs["cwd"] == tmp_path / "src-tauri"
-        put(output / "target/release/bundle/nsis/new.exe")
+        put(output / "target/release/bundle/nsis/ArcheAxis Knowledge_0.1.0_x64-setup.exe")
         if failure == "patch":
             put(output / "target/release/ArcheAxis.exe", b"patched")
+        if reuse:
+            assert overlay["bundle"]["resources"][str(source / "workers/worker.py")] == "workers/worker.py"
+            assert not (output / "target/release/workers").exists()
         if failure == "resource":
-            put(output / "target/release/workers/worker.py", b"tampered")
+            put((source if reuse else output / "target/release") / "workers/worker.py", b"tampered")
         if failure == "overlay":
             put(output / "bundle-config.json", b"{}")
         return SimpleNamespace(returncode=7 if failure == "exit" else 0)
@@ -514,10 +535,11 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
     if failure or storage_case in {"pre", "projected", "post", "checkpoint"}:
         with pytest.raises(ValueError) as caught:
             local.bundle(tmp_path, {"candidate": str(source)}, output, node, consumers, storage_context=context,
-                         storage_generated_bytes=generated)
+                         storage_generated_bytes=generated, reuse_candidate_resources=reuse)
     else:
         assert local.bundle(tmp_path, {"candidate": str(source)}, output, node, consumers,
-                            storage_context=context, storage_generated_bytes=generated)["status"] == "LOCAL_PACKAGING_PASS"
+                            storage_context=context, storage_generated_bytes=generated,
+                            reuse_candidate_resources=reuse)["status"] == "LOCAL_PACKAGING_PASS"
     if storage_case:
         if storage_case == "checkpoint":
             assert not measures and not output.exists()
@@ -565,6 +587,11 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
     receipt = json.loads((output / "packaging-receipt.json").read_text())
     assert receipt["installed_qualification"] == "NOT_RUN"
     assert receipt["status"] == ("FAIL" if failure else "LOCAL_PACKAGING_PASS")
+    if not failure:
+        expected_name = "ArcheAxis Knowledge_V0.1 BETA（内部测试版）_0.1.0_x64-setup.exe"
+        labelled = Path(receipt["installer"]["path"])
+        assert labelled.name == expected_name and list(labelled.parent.glob("*.exe")) == [labelled]
+        assert receipt["product"] == {"version": "0.1.0", "channel": "beta"}
     if failure in {"precopy", "growth", "short"}:
         assert calls == [] and receipt["cli_started"] is False and receipt["exit_code"] is None
         assert receipt["stage"] == "PAYLOAD_COPY" and receipt["error_type"] == "ValueError"
@@ -575,7 +602,16 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
     if failure not in {"growth", "short"}:
         assert local.file_row(source / "ArcheAxis.exe") == row
     if failure not in {"precopy", "growth", "short"}:
-        assert local.file_row(output / "target/release" / long_member) == long_row
+        assert local.file_row((source if reuse else output / "target/release") / long_member) == long_row
+        if reuse:
+            assert receipt["copy_plan"]["resource_mode"] == "VERIFIED_CANDIDATE_READ_ONLY"
+            assert receipt["copy_plan"]["referenced_payload_bytes"] >= resource["bytes"] + long_row["bytes"]
+
+
+@pytest.mark.parametrize("failure,review", [(None, None), ("resource", None), ("patch", None),
+                                             (None, "success"), (None, "projected"), (None, "post")])
+def test_read_only_resource_bundle_retains_full_verification(tmp_path, monkeypatch, failure, review):
+    test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkeypatch, failure, review, reuse=True)
 
 
 @pytest.mark.parametrize("failure", ["growth", "short", "large_missing"])
@@ -634,10 +670,15 @@ def test_windows_real_long_directory_payload_copy(tmp_path, monkeypatch):
     test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkeypatch, None)
 
 
-@pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external"])
+@pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external", "implicit", "downgrade", "version",
+                                     "missing_guard", "foreign_hook", "guard_byte", "template"])
 def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mutation):
-    config = {"build": {"frontendDist": "not-present"}, "bundle": {"icon": ["icons/icon.ico"],
-              "useLocalToolsDir": True, "windows": {"webviewInstallMode": {"type": "skip"}}}}
+    config = {"version": "0.1.0", "build": {"frontendDist": "not-present"}, "bundle": {"icon": ["icons/icon.ico"],
+              "useLocalToolsDir": True, "windows": {"allowDowngrades": False, "webviewInstallMode": {"type": "skip"}}}}
+    put(tmp_path / "app/release-manifest.json", json.dumps({
+        "product": {"version": "0.1.0"},
+        "release": {"channel": "beta", "public": False, "status": "unreleased"},
+    }).encode())
     config_path = tmp_path / "src-tauri/tauri.conf.json"
     icon = tmp_path / "src-tauri/icons/icon.ico"
     put(icon)
@@ -647,7 +688,14 @@ def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mu
                       ".project-local/build/tauri/.tauri/NSIS"):
         put(tmp_path / directory / "tool.bin")
     put(config_path, json.dumps(config).encode())
+    config["bundle"]["windows"]["nsis"] = {"installerHooks": local.NSIS_GUARD}
+    guard = tmp_path / "src-tauri" / local.NSIS_GUARD
+    original = (Path(__file__).resolve().parents[1] / "src-tauri" / local.NSIS_GUARD).read_bytes()
+    put(guard, original)
+    put(config_path, json.dumps(config).encode())
     expected = local.bundle_consumer_inventory(tmp_path, node)
+    assert expected["nsis_guard"] == {"path": local.NSIS_GUARD, "bytes": len(original),
+                                      "sha256": hashlib.sha256(original).hexdigest()}
     assert expected["frontendDist"] == "CONFIG_PATH_ONLY_NOT_REBUILT"
     if mutation == "icon":
         put(icon, b"changed")
@@ -657,7 +705,23 @@ def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mu
         config["build"]["beforeBundleCommand"] = "forbidden"
     elif mutation == "external":
         config["bundle"]["externalBin"] = ["unbound"]
-    if mutation in {"hook", "external"}:
+    elif mutation == "implicit":
+        del config["bundle"]["windows"]["allowDowngrades"]
+    elif mutation == "downgrade":
+        config["bundle"]["windows"]["allowDowngrades"] = True
+    elif mutation == "version":
+        config["version"] = "0.1.1"
+    elif mutation == "missing_guard":
+        del config["bundle"]["windows"]["nsis"]["installerHooks"]
+    elif mutation == "foreign_hook":
+        put(tmp_path / "src-tauri/other.nsh", original)
+        config["bundle"]["windows"]["nsis"]["installerHooks"] = "other.nsh"
+    elif mutation == "guard_byte":
+        put(guard, original + b" ")
+    elif mutation == "template":
+        config["bundle"]["windows"]["nsis"]["template"] = "other.nsi"
+    if mutation in {"hook", "external", "implicit", "downgrade", "version",
+                    "missing_guard", "foreign_hook", "guard_byte", "template"}:
         put(config_path, json.dumps(config).encode())
         with pytest.raises(ValueError):
             local.bundle_consumer_inventory(tmp_path, node)

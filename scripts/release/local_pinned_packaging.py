@@ -171,7 +171,7 @@ def owned_path(root: Path, path: Path, *, fresh=False) -> Path:
     local = candidate.project_local_root(root)
     require(path != local and path.is_relative_to(local / "runs"), "output outside owned runs")
     candidate.safe_bundle_path(path)
-    require(subprocess.run(["git", "-C", str(root), "check-ignore", "-q", str(path)],
+    require(subprocess.run(["git", "-C", str(local.parent), "check-ignore", "-q", str(path)],
                            check=False).returncode == 0, "output is not ignored")
     require(not fresh or not Path(portable.native(path)).exists(), "output already exists")
     return path
@@ -272,6 +272,10 @@ def tree_inventory(root: Path) -> dict:
     return result
 
 
+NSIS_GUARD = "installer-legacy-pdf.nsh"
+NSIS_GUARD_SHA256 = "40df222fcaa0ddf3fa2bef90af447c61362e0c58da4e9456398eefb20334031d"
+
+
 def bundle_consumer_inventory(root: Path, node: Path) -> dict:
     """Actual bundle-only inputs; frontendDist is not a bundler consumer.
 
@@ -287,15 +291,27 @@ def bundle_consumer_inventory(root: Path, node: Path) -> dict:
     require(not config.get("bundle", {}).get("externalBin"), "unbound external binaries")
     require(config.get("bundle", {}).get("useLocalToolsDir") is True, "project-local bundler tools required")
     windows = config.get("bundle", {}).get("windows", {})
+    require(windows.get("allowDowngrades") is False, "explicit Windows downgrade protection required")
+    manifest = json.loads((root / "app/release-manifest.json").read_text(encoding="utf-8"))
+    version, channel = manifest["product"]["version"], manifest["release"]["channel"]
+    require(config["version"] == version and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version),
+            "Tauri and packaged product versions must match")
+    require(manifest["release"]["status"] == "unreleased" and manifest["release"]["public"] is False,
+            "only private unreleased inputs are supported")
     require(windows.get("webviewInstallMode", {}).get("type") == "skip", "unexpected WebView downloader")
-    require(not windows.get("signCommand") and not windows.get("nsis", {}).get("template")
-            and not windows.get("nsis", {}).get("installerHooks"), "unbound signing/template/hooks")
+    nsis = windows.get("nsis", {})
+    require(not windows.get("signCommand") and not nsis.get("template")
+            and nsis.get("installerHooks") == NSIS_GUARD, "missing required PDF guard or unbound signing/template/hooks")
+    guard = file_row(source_path(root / "src-tauri", NSIS_GUARD))
+    require(guard["sha256"] == NSIS_GUARD_SHA256, "unrecognized NSIS guard bytes")
     icons = config.get("bundle", {}).get("icon", [])
     require(isinstance(icons, list) and icons, "missing icons")
     tools = {"cli": root / "frontend/node_modules/@tauri-apps/cli",
              "native_cli": root / "frontend/node_modules/@tauri-apps/cli-win32-x64-msvc",
-             "nsis": root / ".project-local/build/tauri/.tauri/NSIS"}
+             "nsis": candidate.project_local_root(root) / "build/tauri/.tauri/NSIS"}
     return {"schema": "local-pinned-bundle-consumers/v1", "config": file_row(config_path),
+            "nsis_guard": {"path": NSIS_GUARD, **guard},
+            "product": {"version": version, "channel": channel},
             "icons": {name: file_row(source_path(root / "src-tauri", name)) for name in icons},
             "node": {"path": str(node), **file_row(node)},
             "tool_trees": {name: {"path": str(path), "files": tree_inventory(path)} for name, path in tools.items()},
@@ -346,8 +362,8 @@ def copy_plan(source: Path, members: dict, nsis: dict) -> dict:
 
 
 def bundle(root: Path, request: dict, output: Path, node: Path, consumers: dict, *,
-           storage_context=None, storage_generated_bytes=None) -> dict:
-    """Bundle an exact copy; every post-mkdir failure leaves a failed receipt."""
+           storage_context=None, storage_generated_bytes=None, reuse_candidate_resources=False) -> dict:
+    """Bundle verified files and seal a receipt even on failure after mkdir."""
     require(type(storage_generated_bytes) is int and storage_generated_bytes > 0,
             "generated output requires an explicit positive byte estimate")
     root = Path(root).resolve()
@@ -360,6 +376,16 @@ def bundle(root: Path, request: dict, output: Path, node: Path, consumers: dict,
     members = identity["payload"]["files"]
     nsis = consumers["tool_trees"]["nsis"]
     plan = copy_plan(source, members, nsis)
+    copied = members
+    if reuse_candidate_resources:
+        # Absolute resource paths can be read directly by the NSIS bundler.
+        # Only the host belongs in the isolated release directory. Both integrity
+        # checks still cover every resource, including those already materialized.
+        copied = {"ArcheAxis.exe": members["ArcheAxis.exe"]}
+        plan["referenced_payload_bytes"] = plan["payload_bytes"] - copied["ArcheAxis.exe"]["bytes"]
+        plan["payload_bytes"] = copied["ArcheAxis.exe"]["bytes"]
+        plan["total_bytes"] = plan["payload_bytes"] + plan["nsis_bytes"]
+        plan["resource_mode"] = "VERIFIED_CANDIDATE_READ_ONLY"
     plan["generated_bytes_estimate"] = storage_generated_bytes
     plan["projected_bytes"] = plan["total_bytes"] + storage_generated_bytes
     plan["projection_scope"] = ("bounded payload and NSIS tool copies plus caller-declared installer, log and "
@@ -391,14 +417,15 @@ def bundle(root: Path, request: dict, output: Path, node: Path, consumers: dict,
             target_tool = payload_path(target / ".tauri/NSIS", name)
             copy_member(source_tool, target_tool, row)
         receipt["stage"] = "PAYLOAD_COPY"
-        for name, row in members.items():
+        for name, row in copied.items():
             incoming_path = payload_path(source, name)
             destination = payload_path(release, name)
             copy_member(incoming_path, destination, row)
         receipt["stage"] = "CONFIG"
         identity_path = output / "local-pinned-identity.json"
         Path(portable.native(identity_path)).write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
-        resources = {str(payload_path(release, name)): name for name in members
+        resource_root = source if reuse_candidate_resources else release
+        resources = {str(payload_path(resource_root, name)): name for name in members
                      if name not in {"ArcheAxis.exe", "portable.flag"}}
         overlay = output / "bundle-config.json"
         config = bundle_overlay(root, resources, build_frontend_dist(root, request))
@@ -424,12 +451,26 @@ def bundle(root: Path, request: dict, output: Path, node: Path, consumers: dict,
         require(file_row(overlay) == overlay_identity, "bundle config changed")
         require(file_row(identity_path) == receipt["identity"], "pinned identity changed")
         require(tree_inventory(target / ".tauri/NSIS") == nsis["files"], "copied NSIS tools changed")
-        require(all(file_row(payload_path(release, name)) == row for name, row in members.items()), "bundle patched payload")
+        require(all(file_row(payload_path(release, name)) == row for name, row in copied.items()), "bundle patched payload")
+        if reuse_candidate_resources:
+            require(all(file_row(payload_path(source, name)) == row for name, row in members.items()),
+                    "bundle changed a read-only candidate resource")
         installers = [candidate._plain_path(str(path)) for path in
                       Path(portable.native(release / "bundle/nsis")).glob("*.exe")]
         require(len(installers) == 1, "expected one new NSIS installer")
-        receipt.update(status="LOCAL_PACKAGING_PASS", stage="COMPLETE",
-                       installer={"path": str(installers[0]), **file_row(installers[0])})
+        installer = installers[0]
+        product = consumers["product"]
+        if product.get("channel") == "beta":
+            # Tauri keeps the registered app name and the numeric file version.
+            # Label the only new output before its path and hash are sealed.
+            version = product["version"]
+            require(installer.name == f"ArcheAxis Knowledge_{version}_x64-setup.exe", "unexpected beta output")
+            display = version.removesuffix(".0")
+            labelled = installer.with_name(f"ArcheAxis Knowledge_V{display} BETA（内部测试版）_{version}_x64-setup.exe")
+            require(not labelled.exists(), "beta output already exists")
+            installer = installer.rename(labelled)
+        receipt.update(status="LOCAL_PACKAGING_PASS", stage="COMPLETE", product=product,
+                       installer={"path": str(installer), **file_row(installer)})
         if state is not None:
             state["copy_outcome"] = "LOCAL_PACKAGING_PASS"
         return receipt
@@ -470,6 +511,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--node", type=Path)
     parser.add_argument("--execute-bundle", action="store_true")
+    parser.add_argument("--reuse-candidate-resources", action="store_true",
+                        help="read sealed resources in place, copy host and tools, reverify every member")
     parser.add_argument("--consumers", type=Path)
     parser.add_argument("--consumers-sha256")
     parser.add_argument("--run-id")
@@ -490,8 +533,9 @@ def main() -> int:
             context = {"paths": portable.dev.layout(root, args.run_id), "purpose": args.storage_purpose,
                        "sharing": args.storage_sharing, "retention_reason": args.storage_retention_reason}
         try:
+            resource_options = {"reuse_candidate_resources": True} if args.reuse_candidate_resources else {}
             bundle(root, request, args.output, args.node, consumers, storage_context=context,
-                   storage_generated_bytes=args.storage_generated_bytes)
+                   storage_generated_bytes=args.storage_generated_bytes, **resource_options)
         except portable.GrowthReviewRequiredError as error:
             print(str(error), file=sys.stderr)
             return 2

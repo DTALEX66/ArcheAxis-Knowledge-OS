@@ -69,6 +69,7 @@ describe("Recovery Shell", () => {
     render(<App />);
 
     const shell = await screen.findByRole("main", { name: "恢复工作台" });
+    expect(shell).toHaveTextContent("V0.1 BETA（内部测试版）");
     expect(within(shell).getByRole("button", { name: "重试启动" })).toBeInTheDocument();
     expect(within(shell).getByRole("button", { name: "安全诊断" })).toBeInTheDocument();
     expect(within(shell).getByRole("button", { name: "安全模式" })).toBeInTheDocument();

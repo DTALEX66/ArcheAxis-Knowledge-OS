@@ -79,7 +79,13 @@ def resolve_ffmpeg() -> str | None:
         if normalized in seen:
             continue
         seen.add(normalized)
-        if Path(candidate).is_file() and _is_usable_ffmpeg(candidate):
+        try:
+            present = Path(candidate).is_file()
+        except OSError:
+            # Windows untrusted mount points (WinError 448) make a candidate
+            # unusable; continue probing the remaining candidates.
+            continue
+        if present and _is_usable_ffmpeg(candidate):
             return candidate
     return None
 

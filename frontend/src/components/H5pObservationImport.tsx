@@ -105,9 +105,9 @@ export function H5pObservationImport({ onSaved }: { onSaved: (row: RecordView) =
       <button type="button" disabled={busy} aria-pressed={knowledge?.knowledge_id === row.knowledge_id}
         onClick={() => { setKnowledge(row); clearPreview(); }}>选择知识 · {row.head}{results.filter(item=>item.head===row.head).length>1? ` · 同名第${index+1}项` : ""}</button>
     </li>)}</ul>}
-    <label>选择待核对的 H5P 原课件<input type="file" accept=".h5p" disabled={busy}
+    <label className="exchange-choose-file" data-disabled={busy}><span>选择待核对的 H5P 原课件</span><input type="file" accept=".h5p" disabled={busy}
       onChange={event => { setOriginal(event.currentTarget.files?.[0]); clearPreview(); }} /></label>
-    <label>选择外部捕获 JSON<input type="file" accept=".json,application/json" disabled={busy}
+    <label className="exchange-choose-file" data-disabled={busy}><span>选择外部捕获 JSON</span><input type="file" accept=".json,application/json" disabled={busy}
       onChange={event => { setCapture(event.currentTarget.files?.[0]); clearPreview(); }} /></label>
     <button type="button" disabled={busy || !knowledge || !original || !capture} onClick={() => void check()}>预览外部观察</button>
     {preview && <section aria-label="固定 H5P 外部观察预览">

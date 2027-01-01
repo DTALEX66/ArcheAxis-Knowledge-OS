@@ -1,6 +1,7 @@
 """The documentation entrypoint must link only to existing authority records."""
 
 import contextlib
+import csv
 import hashlib
 import json
 import re
@@ -183,7 +184,7 @@ def test_current_ui_roadmap_and_contract_follow_fusion_theme_and_brand_authority
     selected = pointer["owner_scope_current"]["latest_execution_overlay"].split(".")[-1]
     assert projection["themePolicySource"] == f"{pointer_path}#/theme_policy"
     assert projection["layoutDecision"] == "SUP-037"
-    assert projection["defaultTheme"] == theme["default"] == "black"
+    assert projection["defaultTheme"] == theme["default"] == "white"
     assert projection["themes"] == theme["available"] == ["black", "white"]
     assert projection["brandAuthority"] == pointer["execution_control"][selected]["brand_source"]
     brand_doc, brand_anchor = projection["brandAuthority"].split("#")
@@ -286,3 +287,27 @@ def test_decision_supersession_ledger_matches_its_json_schema() -> None:
     Draft202012Validator(schema).validate(ledger)
     ids = [decision["id"] for decision in ledger["decisions"]]
     assert len(ids) == len(set(ids))
+
+def test_p23_supplemental_placement_preserves_the_original_authority() -> None:
+    current = ROOT / "docs/current"
+    original = json.loads((current / "AAOS-CAPABILITY-INTERFACE-PLACEMENT.json").read_text(encoding="utf-8"))["entries"]
+    owners = {row["id"]: row for row in original}
+    with (current / "AAOS-P23-CAPABILITY-DISPLAY-PROPOSAL.csv").open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert len(rows) == len(owners) == 535
+    assert {row["id"] for row in rows} == set(owners)
+    for row in rows:
+        old = owners[row["id"]]
+        assert (row["label"], row["source_category"]) == (old["label"], old["source"])
+        assert row["authoritative_primary_landing"] == row["professional_owner_retained"] == old["landingPage"]
+        assert row["p23_new_leaf_execution_claim"] == "False"
+    future = [row for row in rows if row["p23_role"] == "P23_FUTURE_INTERFACE_ONLY"]
+    assert len(future) == 26 and len({row["id"] for row in future}) == 26
+    for name, count, ids, pass_field in [
+        ("AAOS-P23-COMPONENT-REVIEW.csv", 83, ("id",), "p23_runtime_qualification_claim"),
+        ("AAOS-P23-COMPATIBILITY-REVIEW.csv", 185, ("platform", "direction"), "p23_new_pass_claim"),
+    ]:
+        with (current / name).open(encoding="utf-8-sig", newline="") as handle:
+            scope = list(csv.DictReader(handle))
+        assert len(scope) == len({tuple(row[key] for key in ids) for row in scope}) == count
+        assert all(row[pass_field] == "False" for row in scope)

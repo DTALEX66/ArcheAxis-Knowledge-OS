@@ -10,8 +10,9 @@
 
 | 要确认什么 | 现行内容与唯一落点 |
 | --- | --- |
-| 最新 Owner 分工、视觉及扩展规划、目录治理与条件性晋升 | [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)；通过活动指针选中，保 SUP-044、原 V3 与旧证据，不新增第二任务队列。 |
-| 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，沿 SUP-045 执行，资格仍按既有登记与验收。 |
+| 2026-12-28 18:51 版本与发布边界 | [Owner 决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-version-and-no-release-20261228)；未来 V0.1 规划；本轮不发布、不建发布标签、不改实际版本号，内部验证轮次不等于产品版。 |
+| 最新 Owner 分工、视觉与业务归位 | [SUP-054](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230) 决定三阶段次序和权限。[SUP-053](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 及 SUP-044、双向学习、修订横标与历史证据继续有效。 |
+| 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，保留 SUP-045 的复用条款。现行执行权限仅沿 SUP-054 解析。 |
 | 项目是什么 | **本地优先的个人知识、研究与 Human–AI 双向学习工作台**。同一知识底座上，人和 AI 两条学习闭环同等验收；正式定位读[产品身份V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)，名称读[命名合同](docs/truth/NAMING_CONTRACT_V2.md)。 |
 | 人类侧做什么 | 资料收集、阅读整理、多源比较、知识修订、学习表达、外部实践记录、反馈与复习；沿[唯一闭环V3](docs/truth/CLOSED_LOOP_DEFINITION.md)验收。 |
 | AI侧做什么 | **任何领域AI工作中可转化的内容、成果、问题、失败、方法、工作流、规范及更新，都可提炼为知识**，经治理、授权使用、反馈纠正、版本更新和独立复测；不限编程。原始会话归来源系统，会话助手是交互入口。见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)及[SUP-031来源](workspace/intake/20261101-ai-knowledge-conversion/README.md)。 |
@@ -23,11 +24,11 @@
 | 软件规则、内容规则与事实有什么区别 | 执行边界读[AGENTS.md](AGENTS.md)，普通保存/来源用途读[项目合同content_policy](PROJECT_CONTRACT.yaml)。软件规范的权威不代表资料陈述具有唯一事实权威。 |
 | 当前做什么、做到哪里 | 范围/顺序/暂停/权限只读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)；实际结果与未完成项只读其`active_progress`指向的[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)，接续读[当前交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)。历史“只审计”、PASS或旧暂停不冒充后继状态。 |
 | 2026-11-12审计后的执行选择 | Owner要求先归档再执行，随后明确完成现行闭环定义目标；持续补齐前后端与必要验收，不以局部切片代替完成。读[归档与来源](workspace/intake/20261112-local-audit/README.md)、[Owner决定第三十节](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#三十本地审计归档与首批实施2026-11-12)和SUP-035；保留身份V2.3、闭环V3、SUP-034及原稳定ID，具体进度仍归唯一执行记录。 |
-| 窗口验收 | [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 延续 SUP-039 的一套布局，只验默认非最大化窗口和全屏。历史尺寸记录只供查证。 |
+| 窗口验收 | [SUP-049](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228) 恢复 [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 的两档窗口。只验默认非最大化 1280×800 与全屏 1920×1080。一级导航现按 [SUP-055](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sidebar-shell-20261230) 独立左栏候选规则验收；保留 SUP-048 的正式页面与入口增量。历史尺寸与旧式表单仅供追溯。 |
 | 唯一 UI 设计与后续修改 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)。依 [SUP-044 决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225) 选择 Sideglass，正式 React/Tauri 承载业务实现；旧 Tide-Liquid 只用于[历史复原](docs/history/20261225-sideglass-supersession/README.md)。统一工作壳、状态中心、右检视与人/AI信息分层按[SUP-045 §40.7](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-shared-shell-and-inspector-20261226)。 |
 | 工作台与四库 | [业务分工和兼容范围](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)按 SUP-041 保留，界面以 SUP-044 为准。[Orbit V3.1](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)保留历史对照。 |
-| 正式客户端的标题栏标志 | SUP-038 选定[命名契约登记的 Owner 矢量源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)。此前 PNG 对应历史构建。 |
-| 首版窗口适配 | [Owner 原要求及澄清](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130)与 SUP-039 纠正了对旧显示基线的执行解释。验收沿[唯一闭环 V3 第 6 节](docs/truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)。 |
+| 正式客户端的标题栏标志 | [SUP-052 合流复核](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-joint-qualification-20261229)更新 SUP-038 的原件指纹。两端使用[新版矢量横标及其透明玻璃衍生图](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)。 |
+| 旧窗口要求 | [原要求与澄清](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130) 仅供溯源。现行尺寸按上方窗口验收行和[唯一闭环 V3 第 6 节](docs/truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)。 |
 
 **更新约定**：新的Owner定位或定义决定，须同步相应唯一规范、本页入口、活动指针、决定/替代关系与来源映射；不只追加一份交接摘要。接手与讨论项目方向时先读本节及所指规范，再按需查看包内原文。原包不改字节、不重复展开，历史证据不改签。
 
@@ -93,7 +94,7 @@
 
 > 2026-10-06 的 AAOS-01 接手纠错属于该阶段历史。10/09 用户选中 UI 优先队列和 G01；旧 R6/M0/AAOS-01 整包顺序冻结，有效约束继承。V01 仍暂停，FT01–04 保留未来意图。新布局适用于所有主题；当时的 blueprint 默认已由后续 UI 方向覆盖，现行主题策略读活动指针 theme_policy，同一主题全局一致。
 
-当前交接见 [`docs/current/AAOS-AGENT-HANDOFF-CURRENT.md`](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)；当前本地／云端接线、剩余资格与未发布边界，沿[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `current_execution.checkpoint` 和[唯一执行记录末段](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)核对。[10/09治理对齐记录](docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md)仅保留为历史来源。
+当前交接见 [`docs/current/AAOS-AGENT-HANDOFF-CURRENT.md`](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)；当前本地／云端接线、剩余资格与未发布边界，沿[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `owner_scope_current.execution_state_ref`、`execution_control.owner_ui_placement_20261229` 和 `active_progress` 所选[唯一执行记录当前段](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ui-placement-20261229)核对。`current_execution.checkpoint` 仅保留为历史快照。[10/09治理对齐记录](docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md)仅保留为历史来源。
 
 ## 7. 审计索引（可导航链：根入口 → 有效规则 → 来源 → 能力/任务 → 代码或证据 → 两端读回）
 

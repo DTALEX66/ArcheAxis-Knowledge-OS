@@ -32,6 +32,8 @@ function stop(run: Run) {
   run.notify("idle");
 }
 
+if(typeof window!=="undefined")window.addEventListener("archeaxis-model-configuration-saved",()=>{if(active)stop(active);});
+
 function play(run: Run, data: unknown) {
   if (!(data instanceof ArrayBuffer) || data.byteLength <= 44 || data.byteLength > 5760044) {
     throw new Error("invalid audio");
@@ -70,6 +72,10 @@ function message(error: unknown) {
       return "本机缺少知知语音组件，仍可阅读文字。";
     case "xiaoqi_unsupported_text":
       return "知知还不能完整朗读这段内容，请查看文字。";
+    case "xiaoqi_voice_disabled": return "设置中已禁用语音合成，仍可阅读文字。";
+    case "xiaoqi_voice_unbound": return "请先在设置中配置本机语音合成。";
+    case "xiaoqi_configuration_unavailable":
+    case "xiaoqi_configuration_changed": return "语音设置未能确认或已变化，请重新开始。";
     case "xiaoqi_busy": return "上一次朗读正在停止，请稍后重试。";
     case "xiaoqi_timeout": return "准备语音超时，请重试。";
     default: return "本次朗读未完成，文字已保留。";

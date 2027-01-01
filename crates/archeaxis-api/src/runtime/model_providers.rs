@@ -9,8 +9,8 @@
 use super::*;
 use archeaxis_domain::model_configuration::{self as config, Purpose as ConfigPurpose};
 use archeaxis_domain::model_provider::{
-    self, ExistingEmbeddingBinding, Lane as ProviderLane, LegacyBinding, LegacyGate,
-    LegacyPurpose, LegacySnapshot, Registry, ResolutionContext, ResolveRequest,
+    self, ExistingEmbeddingBinding, Lane as ProviderLane, LegacyBinding, LegacyGate, LegacyPurpose,
+    LegacySnapshot, Registry, ResolutionContext, ResolveRequest,
 };
 
 fn rejection(error: model_provider::Rejection, status: u16) -> Response {
@@ -110,8 +110,11 @@ pub async fn resolve(
                 )),
                 model_provider::Purpose::Embedding => Some((
                     "search.semantic",
-                    archeaxis_store_sqlite::capability_settings::is_enabled(conn, "search.semantic")
-                        .map_err(|_| LegacyReadFailure::Permission)?,
+                    archeaxis_store_sqlite::capability_settings::is_enabled(
+                        conn,
+                        "search.semantic",
+                    )
+                    .map_err(|_| LegacyReadFailure::Permission)?,
                 )),
                 _ => None,
             };

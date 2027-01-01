@@ -31,7 +31,7 @@
 
 本地核验入口：`python -B scripts/ci/check_h01_source_trace.py`。隔离评审可显式传入 `--repo <gov-ui checkout> --source-root <project owning root> --trace <scratch candidate JSON>`。回归 `tests/workflow/test_h01_source_trace.py` 使用实际登记 CSV/JSON/历史台账，不生成镜像 fixture 当独立来源；覆盖删源键、重复 namespace、伪哈希、错任务、漏页、漏细项、伪 PASS 和私人/越界路径。在缺少项目本地原来源字节的环境中，本地门禁应报告不可核实/FAIL，不把 required skip 当 PASS，也不自动恢复 V01 云 CI。
 
-H01 独立读回证据保存在项目 owning root 下 `.project-local/runs/f714401b40/ui-learning-stage-20261009/governance-assessment/` 的 H01-ASSESSMENT.md、assessment.json 与 file-evidence.json，机器投影绑定其 SHA。这些是**本地 ignored 产物，未核实云端公开可用**；仓库文档中的路径只是本地证据定位，不是云端链接或已公开证明。当前 UI/G01 文档也只按本地读取记录，远端文件可用性未由此核验。
+2026-10-09 三份独立评估输出已按[保留记录](../../reports/history/audit-20261024/reference-resolution.json)退役，原路径与摘要留在[机器投影](AAOS-H01-SOURCE-TRACE-20261009.json)。结构检查仍逐项核对真实来源，并对照两份登记和三个原摘要。历史输出存在时必须核验原字节，缺失时单列 UNVERIFIED。使用 `--require-historical-outputs` 严格复核旧输出，缺项即失败。
 
 ## 当前可见用户决定与未闭环事项
 

@@ -1,7 +1,16 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+vi.mock("../api/core", () => ({
+  coreCommand: bridge.call,
+  async readInitialScenePosition(document_id: string) {
+    try { return await bridge.call("document_get", { document_id }); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 404 && error.message === "位置不可用") return null;
+      throw error;
+    }
+  },
+}));
 import { ApiError } from "../api/client";
 import { ImportedCoursePosition, prepareCourseImport, saveCourseImport, reopenCourseImport, importedCourseEditor, CourseImportFailure } from "../presentation/importedCourseStorage";
 import { fixtureBytes } from "../test/fixtures/openmaic";
@@ -38,7 +47,10 @@ describe("external course custody → Core document → explicit readback", () =
       id=payload.document_id;
       throw new ApiError(404,"位置不可用","unavailable");
     });
+    bridge.call.mockRejectedValueOnce(new ApiError(404, "路由缺失"));
+    await expect(position.read()).rejects.toThrow("路由缺失");
     await expect(position.read()).resolves.toBe(2);
+    expect(position.hasSavedPosition).toBe(false);
     const pin={document_id:id,version:1,content_sha256:"d".repeat(64)};
     await expect(position.read(pin)).rejects.toMatchObject({status:404});
     await expect(position.read({...pin,document_id:"other"})).rejects.toThrow("工作区不匹配");
@@ -46,7 +58,8 @@ describe("external course custody → Core document → explicit readback", () =
       bridge.call.mockResolvedValueOnce({...pin,text_projection:"课堂",...changed});
       await expect(position.read(pin)).rejects.toThrow("课程位置已变化");
     }
-    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(Array(4).fill("document_get"));
+    await expect(position.read()).rejects.toMatchObject({status:404});
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(Array(6).fill("document_get"));
   });
   it("freezes identity, verifies CAS bytes, then saves and reads complete metadata; duplicate source name is allowed", async () => {
     const prepared = await setup();

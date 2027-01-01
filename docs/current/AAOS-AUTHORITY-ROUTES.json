@@ -131,6 +131,10 @@
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     },
     {
+      "path": "docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
       "path": "docs/current/AAOS-CLOUD-REPOSITORY.md",
       "role": "LIVE_NAVIGATION"
     },
@@ -149,6 +153,70 @@
     {
       "path": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json",
       "role": "CAPABILITY_PLACEMENT_PROJECTION_REQUIRES_UI_AUTHORITY_NOT_PRODUCT_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.md",
+      "role": "CAPABILITY_INTERFACE_REGISTRY_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv",
+      "role": "MACHINE_READABLE_CAPABILITY_INTERFACE_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-BACKEND-CAPABILITY-RECONCILIATION.md",
+      "role": "CAPABILITY_INTERFACE_REGISTRY_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv",
+      "role": "MACHINE_READABLE_CAPABILITY_INTERFACE_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-BACKEND-INTERFACE-CONTRACT.md",
+      "role": "BACKEND_CONTRACT_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-BACKEND-A-WIRING-HANDOFF.md",
+      "role": "BACKEND_WIRING_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-BACKEND-A-WIRING-HANDOFF.json",
+      "role": "MACHINE_READABLE_BACKEND_WIRING_PROJECTION_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-BACKEND-QUALIFICATION-DELIVERY-20261229.md",
+      "role": "HISTORICAL_LANE_RECEIPT"
+    },
+    {
+      "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.md",
+      "role": "FUTURE_EXTENSION_SLOT_CONTRACT_NOT_INTEGRATION"
+    },
+    {
+      "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
+      "role": "MACHINE_READABLE_FUTURE_EXTENSION_SLOT_CONTRACT_NOT_INTEGRATION"
+    },
+    {
+      "path": "docs/current/AAOS-COMPONENT-ADOPTION.md",
+      "role": "COMPONENT_ADOPTION_REGISTRY_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-COMPONENT-ADOPTION.csv",
+      "role": "MACHINE_READABLE_COMPONENT_ADOPTION_REGISTRY_NOT_RUNTIME_QUALIFICATION"
+    },
+    {
+      "path": "docs/current/AAOS-UPSTREAM-FUSION-GAPS.md",
+      "role": "UPSTREAM_FUSION_GAP_REGISTER_NOT_INTEGRATION"
+    },
+    {
+      "path": "docs/current/AAOS-OPEN-GAPS-20261227.md",
+      "role": "DATED_SCOPED_RECORD_NOT_AUTOMATIC_AUTHORITY"
+    },
+    {
+      "path": "docs/current/AAOS-FRONTEND-HANDOFF-20261227.md",
+      "role": "DATED_FRONTEND_HANDOFF_NOT_PRODUCT_ACCEPTANCE"
+    },
+    {
+      "path": "docs/current/AAOS-RESEARCH-132-MAPPING.csv",
+      "role": "MACHINE_READABLE_RESEARCH_MAPPING_NOT_INTEGRATION"
     },
     {
       "path": "docs/history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json",
@@ -396,6 +464,10 @@
     },
     {
       "path": "docs/current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json",
+      "role": "OWNER_SCOPE_OVERLAY_NOT_REPLACEMENT_TASKPACK"
+    },
+    {
+      "path": "docs/current/AAOS-OWNER-RESUME-20261230.json",
       "role": "OWNER_SCOPE_OVERLAY_NOT_REPLACEMENT_TASKPACK"
     },
     {

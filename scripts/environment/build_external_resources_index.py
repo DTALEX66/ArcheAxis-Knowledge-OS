@@ -87,9 +87,12 @@ def sibling_roots(root: Path, document: dict) -> dict[str, Path]:
         parts = Path(relative).parts
         if len(parts) != 2 or parts[0] != ".." or Path(relative).is_absolute():
             continue
-        candidate = (root / Path(relative)).resolve()
-        if candidate.is_dir():
-            resolved[name] = candidate
+        try:
+            candidate = (root / Path(relative)).resolve()
+            if candidate.is_dir():
+                resolved[name] = candidate
+        except OSError:
+            continue
     return resolved
 
 
@@ -100,8 +103,12 @@ def resolve(declared: str, base: Path | None) -> tuple[str, bool]:
     relative = Path(declared)
     if relative.is_absolute() or ".." in relative.parts:
         return "", False
-    candidate = (base / relative).resolve()
-    return str(candidate), candidate.exists()
+    candidate = base / relative
+    try:
+        resolved = candidate.resolve()
+        return str(resolved), resolved.exists()
+    except OSError:
+        return str(candidate), False
 
 
 def _ascii_reason(text: object) -> str:

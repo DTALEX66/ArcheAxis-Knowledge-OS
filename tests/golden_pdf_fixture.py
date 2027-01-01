@@ -31,6 +31,69 @@ def build_golden_pdf() -> bytes:
         b"<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray "
         b"/BitsPerComponent 8 /Length 1 >>\nstream\n\x80\nendstream",
     )
+    return _serialize_pdf(objects)
+
+
+def build_text_pdf(pages: list[str]) -> bytes:
+    """Project-authored test inputs, independent of either installed PDF engine."""
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Count {len(pages)} /Kids [{kids}] >>".encode("ascii"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for page in pages:
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 3 0 R >> >> /Contents "
+            + f"{len(objects) + 2} 0 R >>".encode("ascii")
+        )
+        content = b"\n".join(
+            f"BT /F1 12 Tf 72 {692 - i * 18} Td <{line.encode('ascii').hex()}> Tj ET".encode("ascii")
+            for i, line in enumerate(page.splitlines())
+        )
+        objects.append(
+            f"<< /Length {len(content)} >>\nstream\n".encode("ascii") + content + b"\nendstream"
+        )
+    return _serialize_pdf(objects)
+
+
+def build_scan_pdf(text: str, *, mixed: bool = False) -> bytes:
+    """Raster-only evidence, optionally between two different native text pages."""
+    import zlib
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("L", (900, 280), 255)
+    ImageDraw.Draw(img).text((54, 104), text, fill=0, font=ImageFont.load_default(size=50))
+    pixels = zlib.compress(img.tobytes())
+    order = ["Heading 1234", None, "Conclusion 9742"] if mixed else [None]
+    kids = " ".join(f"{5 + 2 * i} 0 R" for i in range(len(order)))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Count {len(order)} /Kids [{kids}] >>".encode("ascii"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Type /XObject /Subtype /Image /Width 900 /Height 280 /ColorSpace /DeviceGray "
+        b"/BitsPerComponent 8 /Filter /FlateDecode /Length "
+        + str(len(pixels)).encode("ascii") + b" >>\nstream\n" + pixels + b"\nendstream",
+    ]
+    for line in order:
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 432 240] "
+            b"/Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents "
+            + f"{len(objects) + 2} 0 R >>".encode("ascii")
+        )
+        content = (
+            b"q 432 0 0 134.4 0 52.8 cm /Im1 Do Q" if line is None
+            else f"BT /F1 14 Tf 36 144 Td ({line}) Tj ET".encode("ascii")
+        )
+        objects.append(
+            f"<< /Length {len(content)} >>\nstream\n".encode("ascii") + content + b"\nendstream"
+        )
+    return _serialize_pdf(objects)
+
+
+def _serialize_pdf(objects: list[bytes] | tuple[bytes, ...]) -> bytes:
     output = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = [0]
     for number, body in enumerate(objects, start=1):

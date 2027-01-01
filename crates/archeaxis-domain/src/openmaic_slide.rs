@@ -87,7 +87,9 @@ pub fn openmaic_slide_refusal(request: &Value) -> Option<Value> {
             "supported":[OPENMAIC_SLIDE_REQUEST_SCHEMA]}));
     }
     let grounded = object.get("ground_in_source");
-    if object.len() != OPENMAIC_SLIDE_REQUEST_FIELDS.len() + usize::from(grounded.is_some())
+    if object.len()
+        != OPENMAIC_SLIDE_REQUEST_FIELDS.len()
+            + usize::from(grounded.is_some())
             + usize::from(object.contains_key("local_profile"))
             + usize::from(object.contains_key("confirmed_review"))
         || grounded.is_some_and(|value| value != &json!(true))
@@ -207,7 +209,12 @@ pub fn matches_outline_review(
         Ok(doc) => doc,
         // Missing outlines are rejected by the ordinary selection path. A
         // later head without its first version cannot establish provenance.
-        Err(Error::NotFound) => return Ok(matches!(document::read_verified(conn, id, None), Err(Error::NotFound))),
+        Err(Error::NotFound) => {
+            return Ok(matches!(
+                document::read_verified(conn, id, None),
+                Err(Error::NotFound)
+            ));
+        }
         Err(e) => return Err(e),
     };
     let Some(saved) = outline_metadata(&original) else {
@@ -219,7 +226,8 @@ pub fn matches_outline_review(
     };
     Ok(outline_pin.is_some_and(|p| {
         p.document_id == id && p.version == 1 && original["content_sha256"] == p.content_sha256
-    }) && saved["generation_request_sha256"] == openmaic_outline::openmaic_outline_generate_request_sha256(frame)
+    }) && saved["generation_request_sha256"]
+        == openmaic_outline::openmaic_outline_generate_request_sha256(frame)
         && openmaic_outline::review_pin_refusal(frame).is_none()
         && request.get("confirmed_review") == Some(review)
         && request["source"] == frame["source"])

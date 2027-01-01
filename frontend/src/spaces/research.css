@@ -164,3 +164,6 @@
 .research-action-reason { font-size: var(--ax-text-caption); color: var(--ax-fg-secondary); margin: 6px 0 0; }
 
 .public-request-records { min-inline-size:0; overflow-wrap:anywhere; }
+
+/* A failed source is shown only on its own evidence row; it is not a manual check. */
+.orbit-research .orbit-source-failure {color:var(--ax-danger);font-size:var(--ax-text-caption);font-weight:600;}

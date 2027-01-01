@@ -304,10 +304,13 @@ async fn fixed_copy_window_beyond_first_sixty_four_positions() -> Result<()> {
         "locator_invalid"
     );
     assert_eq!(
-        cmd(&core, &["copy-window", op, "0", "1", "64", "another-result"])
-            .await
-            .unwrap_err()
-            .to_string(),
+        cmd(
+            &core,
+            &["copy-window", op, "0", "1", "64", "another-result"]
+        )
+        .await
+        .unwrap_err()
+        .to_string(),
         "version_unavailable"
     );
     cmd(&core, &["parse", op, "0"]).await?;
@@ -326,8 +329,16 @@ async fn reconcile_acknowledged_material_after_two_restore_points() -> Result<()
     let p = packet(&target);
     let op = string(&p, "operation_id")?;
     let workspace = string(&target["target"], "workspace_id")?;
-    let before = dir.path().join("before.sqlite").to_string_lossy().into_owned();
-    let after = dir.path().join("after.sqlite").to_string_lossy().into_owned();
+    let before = dir
+        .path()
+        .join("before.sqlite")
+        .to_string_lossy()
+        .into_owned();
+    let after = dir
+        .path()
+        .join("after.sqlite")
+        .to_string_lossy()
+        .into_owned();
     let path = before.clone();
     core.db(move |c| Ok(backup::backup(c, &path)?)).await?;
     let ack = send(&core, &p).await?;
@@ -336,9 +347,13 @@ async fn reconcile_acknowledged_material_after_two_restore_points() -> Result<()
     core.db(move |c| Ok(backup::backup(c, &path)?)).await?;
 
     // S0 predates receipt. No current destination is manufactured by reading.
-    core.db(move |c| Ok(backup::restore_authorized(&before, c)?)).await?;
+    core.db(move |c| Ok(backup::restore_authorized(&before, c)?))
+        .await?;
     assert_eq!(
-        cmd(&core, &["reconcile", op, workspace, digest]).await.unwrap_err().to_string(),
+        cmd(&core, &["reconcile", op, workspace, digest])
+            .await
+            .unwrap_err()
+            .to_string(),
         "no_active_ticket"
     );
     let target0 = cmd(&core, &["target"]).await?;
@@ -351,7 +366,8 @@ async fn reconcile_acknowledged_material_after_two_restore_points() -> Result<()
     assert_eq!(cmd(&core, &["list"]).await?, json!([]));
 
     // S1 retains the operation. Current readback keeps the immutable prior ACK.
-    core.db(move |c| Ok(backup::restore_authorized(&after, c)?)).await?;
+    core.db(move |c| Ok(backup::restore_authorized(&after, c)?))
+        .await?;
     let target1 = cmd(&core, &["target"]).await?;
     let present = cmd(&core, &["reconcile", op, workspace, digest]).await?;
     assert_eq!(
@@ -360,12 +376,18 @@ async fn reconcile_acknowledged_material_after_two_restore_points() -> Result<()
             "request_sha256":digest,"state":"present","receipt":ack})
     );
     assert_eq!(
-        cmd(&core, &["reconcile", op, "different-workspace", digest]).await.unwrap_err().to_string(),
+        cmd(&core, &["reconcile", op, "different-workspace", digest])
+            .await
+            .unwrap_err()
+            .to_string(),
         "workspace_mismatch"
     );
     let wrong_digest = "0".repeat(64);
     assert_eq!(
-        cmd(&core, &["reconcile", op, workspace, &wrong_digest]).await.unwrap_err().to_string(),
+        cmd(&core, &["reconcile", op, workspace, &wrong_digest])
+            .await
+            .unwrap_err()
+            .to_string(),
         "operation_conflict"
     );
     assert!(cmd(&core, &["receipt", op]).await.is_err());
@@ -373,7 +395,10 @@ async fn reconcile_acknowledged_material_after_two_restore_points() -> Result<()
     assert_eq!(core.current().await?["revision"], 0);
     cmd(&core, &["revoke"]).await?;
     assert_eq!(
-        cmd(&core, &["reconcile", op, workspace, digest]).await.unwrap_err().to_string(),
+        cmd(&core, &["reconcile", op, workspace, digest])
+            .await
+            .unwrap_err()
+            .to_string(),
         "no_active_ticket"
     );
     close(core).await

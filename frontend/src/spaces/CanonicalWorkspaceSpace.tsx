@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import type { DocumentSummaryDto, LearningItemsDto } from "../api/generated/core-contract";
+import type { DocumentsListDto, DocumentSummaryDto, LearningItemsDto } from "../api/generated/core-contract";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { SpaceId } from "./spaces";
@@ -27,11 +27,12 @@ function workbenchGreeting(clock:number) {
 }
 
 /** SUP-042. The local clock supplies the greeting. All tasks and materials come from Core. */
-export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
+export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenListedDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
   activationRevision?:number;
   onReadSource?: (target: SourceJourneyTarget) => boolean;
   onNavigate: (space: SpaceId) => void;
   onOpenDocument?: (id: string) => void;
+  onOpenListedDocument?: (row: DocumentSummaryDto) => void;
   onOpenReference?: (reference: ObjectReference, expectedDocumentSha: string) => void;
   onReviewItem?: (key: string) => void;
 }) {
@@ -42,6 +43,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [documents, setDocuments] = useState<DocumentSummaryDto[]>([]);
+  const [documentCount,setDocumentCount]=useState<number>();
   const [learning, setLearning] = useState<LearningItemsDto["items"]>([]);
   type Load = {state:"loading"|"ready"} | {state:"error"; cause:unknown};
   const [docsState,setDocsState] = useState<Load>({state:"loading"});
@@ -57,9 +59,17 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     setDocsState({state:"loading"});
     setStudyState({state:"loading"});
     // Reading a pinned original must never depend on an unrelated review or list query.
-    coreCommand<{documents:DocumentSummaryDto[]}>("documents_list").then(docs => {
+    coreCommand<DocumentsListDto>("documents_list").then(docs => {
       if (!Array.isArray(docs.documents)) throw new Error("文档列表结构不兼容");
-      if (alive) { setDocuments(docs.documents); setDocsState({state:"ready"}); }
+      if (!alive)return;
+      const count=docs.snapshot_count;
+      // A finite first page is never evidence that the snapshot ended.
+      // Older sources without a total can still show their loaded window.
+      const known=Number.isSafeInteger(count) && count>=docs.documents.length &&
+        (count>docs.documents.length)===Boolean(docs.next_cursor);
+      setDocumentCount(known?count:docs.next_cursor?undefined:docs.documents.length);
+      setDocuments(docs.documents);
+      setDocsState({state:"ready"});
     }).catch(cause => { if (alive) setDocsState({state:"error",cause}); });
     coreCommand<LearningItemsDto>("learning_items").then(items => {
       if (!Array.isArray(items.items)) throw new Error("复习列表结构不兼容");
@@ -113,8 +123,8 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <footer>{reviews.due.length > reviewPreview ? <span>先显示最早到期的 {reviewPreview} 个。</span> : null}<button type="button" onClick={() => onNavigate("learning")}>查看全部学习条目 →</button></footer>
       </section>)}
       {docsState.state==="ready"&&(!onReadSource||documents.length>0)&&(onReadSource
-        ? <details className="workbench-secondary-list"><summary>已保存文档 · {documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} /></details>
-        : <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />)}
+        ? <details className="workbench-secondary-list"><summary>{documentCount===undefined?"已加载文档":"已保存文档"} · {documentCount??documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onOpenListedDocument={onOpenListedDocument} onLibrary={() => onNavigate("library")} /></details>
+        : <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onOpenListedDocument={onOpenListedDocument} onLibrary={() => onNavigate("library")} />)}
     </div> : null;
   return <section ref={desk} className="stitch-workbench orbit-workbench" aria-label="今日工作台内容" data-tide-desk={!!onReadSource || undefined}>
     {onReadSource && <SecondaryRail className="desk-rail" title="工作台" label="工作台常用入口"
@@ -124,7 +134,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         ...WORKBENCH_ENTRIES.map(([label,id,Icon])=>({key:id,label,icon:Icon,onSelect:()=>onNavigate(id)})),
       ]}/>}
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      {onReadSource?<div className="sideglass-home-greeting"><span>{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
+      {onReadSource?<div className="sideglass-home-greeting"><span data-aaos-wall-readable="muted">{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
     </header>
     {!onReadSource && findPanel}
     {!onReadSource && (docsState.state === "error" || studyState.state === "error") &&

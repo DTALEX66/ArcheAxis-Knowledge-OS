@@ -11,6 +11,8 @@ html[data-aaos-theme] .aaos-dialog-content .aaos-choice > .aaos-choice-trigger {
  color:var(--commercial-fg,var(--aaos-text));font:500 14px/1.4 var(--commercial-text,inherit);
  background:var(--sideglass-control,var(--commercial-panel,var(--aaos-surface)));box-shadow:none;text-align:start;
 }
+/* Keep the Popper anchor at its layout size from pointerdown through release. */
+.aaos-choice > button.aaos-choice-trigger:active:not(:disabled) {transform:none}
 .aaos-choice-trigger > span:first-child {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aaos-choice-trigger > svg {flex:none;color:var(--commercial-muted,var(--aaos-muted))}
 .aaos-choice > .aaos-choice-trigger:focus-visible,

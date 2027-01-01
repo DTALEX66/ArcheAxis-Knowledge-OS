@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { productEdition } from "../presentation/productIdentity";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   exitRecoveryApplication,
   getRecoveryLogTail,
@@ -6,6 +7,8 @@ import {
 import type { RecoveryStatusDto } from "../runtime/recovery";
 import { stateLabel } from "../presentation/labels";
 import { AaosStatusBadge } from "./AaosStatusBadge";
+import { brandArtwork } from "../design-system/theme";
+import "./RecoveryShell.css";
 
 interface RecoveryShellProps {
   status: RecoveryStatusDto;
@@ -79,6 +82,10 @@ export function RecoveryShell({
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const confirmationId = useId();
+  const backupSelectRef = useRef<HTMLSelectElement>(null);
+  const restoreTriggerRef = useRef<HTMLButtonElement>(null);
+  const cancelRestoreRef = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
   const operationEpoch = useRef(0);
 
@@ -96,6 +103,22 @@ export function RecoveryShell({
       setConfirmRestore(false);
     }
   }, [selectedBackup, status.backups]);
+
+  // Explicitly opening the confirmation starts on the non-destructive choice.
+  // Only the open transition changes focus, not a background status update.
+  useEffect(() => {
+    const cancel = cancelRestoreRef.current;
+    if (confirmRestore && cancel && !cancel.disabled) cancel.focus();
+  }, [confirmRestore]);
+
+  const dismissRestoreConfirmation = () => {
+    setConfirmRestore(false);
+    const trigger = restoreTriggerRef.current;
+    const chooser = backupSelectRef.current;
+    if (trigger && !trigger.disabled) trigger.focus();
+    else if (chooser && !chooser.disabled) chooser.focus();
+    else feedbackRef.current?.focus();
+  };
 
   const finish = (epoch: number) => {
     if (!mounted.current || operationEpoch.current !== epoch) return;
@@ -137,6 +160,7 @@ export function RecoveryShell({
 
   const restore = async () => {
     if (restoreStarted.current) return;
+    if (status.backup_restore_available === false) {setError("当前宿主尚不支持安全恢复，资料未改变。");return;}
     if (hasUnsavedDrafts) {
       setError("草稿尚未保存，请先保存或保留文字后恢复备份。");
       return;
@@ -195,6 +219,7 @@ export function RecoveryShell({
   };
 
   const disabled = busy !== null || verificationPending;
+  const showRestoreConfirmation = confirmRestore && status.backup_restore_available !== false;
   const unverifiedReady = (restoreUnconfirmed || restoreNotStarted) && status.state === "ready";
   const primaryMessage = restoreStatusUnknown ? "本地核心状态无法确认。" : unverifiedReady
     ? "宿主报告本地核心可用；工作区尚未重新验证。"
@@ -210,14 +235,16 @@ export function RecoveryShell({
   return (
     <div className="recovery-page">
       <header className="recovery-header">
-        <span className="recovery-brand">星环知识系统</span>
+        <span className="recovery-brand"><img {...brandArtwork(false)} alt="星环知识系统" /></span>
+        <span className="recovery-header-caption">本地恢复与诊断</span>
         {status.external_dev ? <span className="dev-marker">开发</span> : null}
       </header>
       <main className="recovery-shell" role="main" aria-label="恢复工作台">
         <section className="recovery-card" aria-labelledby="recovery-title">
+          <section className="recovery-state-panel" aria-label="恢复状态">
           <div className="recovery-heading">
             <div>
-              <p className="recovery-kicker">本地桌面恢复</p>
+              <p className="recovery-kicker">本地桌面恢复 · {productEdition}</p>
               <h1 id="recovery-title">恢复工作台</h1>
             </div>
             <AaosStatusBadge tone={unverifiedReady || restoreStatusUnknown ? "warning" : status.state === "ready" ? "success" : status.state === "failed" ? "danger" : "warning"}>
@@ -226,19 +253,16 @@ export function RecoveryShell({
           </div>
           <p className="recovery-message" aria-live="polite">{primaryMessage}</p>
           {diagnostic ? <p className="recovery-diagnostic">诊断：{diagnostic}</p> : null}
-          {hasUnsavedDrafts ? <p role="alert">草稿尚未保存，请先保存或保留文字后恢复备份。</p> : null}
+          {hasUnsavedDrafts ? <p role="alert" className="recovery-unsaved">草稿尚未保存，请先保存或保留文字后恢复备份。</p> : null}
 
+          </section>
+          <section className="recovery-operation-panel" aria-labelledby="recovery-operations-title">
+          <h2 id="recovery-operations-title">本地核心与诊断</h2>
           <div className="recovery-actions" aria-label="恢复操作">
             <button type="button" className="primary" disabled={disabled || restoreUnconfirmed} onClick={() => void perform("retry", onRetry, "本地核心已就绪。")}>重试启动</button>
             <button type="button" disabled={disabled} onClick={() => void showLogs()}>安全诊断</button>
             <button type="button" disabled={disabled || restoreUnconfirmed || status.safe_mode} onClick={() => void enterSafeMode()}>安全模式</button>
-            <button
-              type="button"
-              disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts}
-              onClick={() => setConfirmRestore(true)}
-            >
-              恢复备份
-            </button>
+
             {status.external_dev ? (
               <button
                 type="button"
@@ -248,13 +272,18 @@ export function RecoveryShell({
                 重新加载当前核心
               </button>
             ) : null}
-            <button type="button" disabled={disabled} onClick={() => void perform("exit", exitRecoveryApplication, "正在退出…")}>退出</button>
+
           </div>
 
+          </section>
+          <section className="recovery-backup-panel" aria-labelledby="recovery-backup-title">
+          <h2 id="recovery-backup-title">历史备份</h2>
+          <p className="recovery-section-hint">恢复只采用明确选择的已验证备份；不会自动执行。</p>
           <div className="recovery-field">
             <label htmlFor="recovery-backup">可用备份</label>
             <select
               id="recovery-backup"
+              ref={backupSelectRef}
               value={selectedBackup}
               disabled={disabled || restoreLocked || status.backups.length === 0}
               onChange={(event) => {
@@ -262,18 +291,38 @@ export function RecoveryShell({
                 setConfirmRestore(false);
               }}
             >
-              {status.backups.length === 0 ? <option value="">没有已验证备份</option> : null}
+              {status.backups.length === 0 ? <option value="">{status.backups_listed === false ? "备份清单尚未读取" : "没有已验证备份"}</option> : null}
               {status.backups.map((name) => <option key={name} value={name}>{backupLabel(name)}</option>)}
             </select>
+            <button
+              type="button"
+              ref={restoreTriggerRef}
+              disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts || status.backup_restore_available === false}
+              aria-expanded={showRestoreConfirmation}
+              aria-controls={showRestoreConfirmation ? confirmationId : undefined}
+              onClick={() => showRestoreConfirmation ? dismissRestoreConfirmation() : setConfirmRestore(true)}
+            >
+              恢复备份
+            </button>
           </div>
 
-          {confirmRestore ? (
-            <div className="recovery-confirm" role="group" aria-label="确认恢复备份">
-              <p>在本地核心保持停止时恢复所选已验证备份？</p>
+          {status.backup_restore_available === false ? <p role="status">当前宿主尚不支持安全恢复；仅显示已核验的备份状态。</p> : null}
+          {showRestoreConfirmation ? (
+            <div id={confirmationId} className="recovery-confirm" role="group" aria-label="确认恢复备份"
+              aria-describedby={confirmationId + "-message"}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || disabled) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dismissRestoreConfirmation();
+              }}>
+              <p id={confirmationId + "-message"}>在本地核心保持停止时恢复所选已验证备份？</p>
               <button type="button" className="danger" disabled={disabled || restoreLocked || hasUnsavedDrafts} onClick={() => void restore()}>确认恢复</button>
-              <button type="button" disabled={disabled} onClick={() => setConfirmRestore(false)}>取消</button>
+              <button ref={cancelRestoreRef} type="button" disabled={disabled} onClick={dismissRestoreConfirmation}>取消</button>
             </div>
           ) : null}
+
+          </section>
 
           {busy ? <p className="recovery-progress" role="status" aria-live="polite">{PROGRESS[busy]}</p> : null}
           <div ref={feedbackRef} tabIndex={-1} className="recovery-feedback">
@@ -289,6 +338,7 @@ export function RecoveryShell({
               )}
             </section>
           ) : null}
+          <footer className="recovery-footer"><p>本地恢复 · 操作由用户确认</p>            <button type="button" disabled={disabled} onClick={() => void perform("exit", exitRecoveryApplication, "正在退出…")}>退出</button></footer>
         </section>
       </main>
     </div>

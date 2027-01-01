@@ -8,7 +8,10 @@ use axum::{body::Body, http::Request};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{io::Read, path::Path};
+use std::{
+    io::Read,
+    path::{Path, PathBuf},
+};
 use tower::ServiceExt;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -39,11 +42,23 @@ impl Core {
             .and_then(Path::parent)
             .ok_or("invalid_repo")?;
         let workers = repo.join("services/python-workers");
-        let python = repo.join(if cfg!(windows) {
-            ".project-local/py/Scripts/python.exe"
-        } else {
-            ".project-local/py/bin/python"
-        });
+        let python = match std::env::var_os("AAOS_MOBILE_PYTHON")
+            .or_else(|| std::env::var_os("ARCHEAXIS_PYTHON"))
+        {
+            Some(value) => {
+                let path = PathBuf::from(value);
+                check(
+                    path.is_absolute() && path.is_file(),
+                    "invalid_mobile_python",
+                )?;
+                path
+            }
+            None => repo.join(if cfg!(windows) {
+                ".project-local/py/Scripts/python.exe"
+            } else {
+                ".project-local/py/bin/python"
+            }),
+        };
         let executor = Executor::open_routes(
             &dir.join("mobile.sqlite"),
             &dir.join("stage"),
@@ -176,9 +191,15 @@ async fn main() -> Result<()> {
         .parent()
         .and_then(Path::parent)
         .ok_or("invalid_repo")?;
-    let dir = repo
-        .join(".project-local/mobile-labs")
-        .join(format!("lab-{name}"));
+    let local = repo.join(".project-local");
+    let lab = format!("lab-{name}");
+    // Keep existing manual labs readable. New isolated examples live with test data.
+    let legacy = local.join("mobile-labs").join(&lab);
+    let dir = if legacy.try_exists()? {
+        legacy
+    } else {
+        local.join("task-runtime/mobile/labs").join(lab)
+    };
     let core = Core::open(&dir).await?;
     let result = core.run(&args[1..]).await;
     let store = core.store().clone();

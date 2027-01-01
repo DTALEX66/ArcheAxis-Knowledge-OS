@@ -1,7 +1,7 @@
 """Media extraction adapters — adapted from Obsidian-Assistance v6.
 
 PDF page snapshots + video keyframe extraction.
-Requires optional dependencies: PyMuPDF (for PDF) and ffmpeg (for video).
+Independent PDFium geometry candidate (for PDF page snapshots only); existing ffmpeg/media routes unchanged.
 Gracefully falls back when not installed.
 
 Adapted from: scripts/v6/pdf_page_snapshot.py + video_keyframe_extract.py
@@ -25,23 +25,17 @@ def extract_pdf_pages(
     dpi: int = 150,
     approved_roots: ApprovedRoots | None = None,
 ) -> dict[str, Any]:
-    """Extract pages from a PDF as PNG images.
+    """Independent complete-page raster snapshot, NOT embedded-media export.
 
-    Requires: pip install PyMuPDF
-
-    Args:
-        pdf_path: path to PDF file.
-        output_dir: directory for output images (default: PDF dir).
-        pages: specific page numbers (1-indexed). None = first 5.
-        dpi: resolution.
-
-    Returns:
-        {pdf, pages_extracted, output_files: [...]}.
+    The actual legacy caller contract was zero-based (including input 0), while
+    the legacy filename suffix was one-based; correct the misleading docstring,
+    not the valid selection semantics. None means at most the first five.
+    The new output is a distinct immutable snapshot, not a rewrite of historical
+    MuPDF PNGs. Existing approval roots are still the only source/output policy.
     """
-    try:
-        import fitz  # PyMuPDF
-    except ImportError:
-        return {"error": "PyMuPDF not installed. Run: pip install PyMuPDF", "pdf": pdf_path}
+    import hashlib
+    import struct
+    import tempfile
 
     policy = approved_roots or _APPROVED_ROOTS
     try:
@@ -49,33 +43,80 @@ def extract_pdf_pages(
         out_dir = policy.resolve_output(output_dir or "data/media")
     except ApprovedRootsError as exc:
         return {"error": str(exc), "pdf": pdf_path}
-    if not pdf_file.exists():
+    if not pdf_file.is_file():
         return {"error": "PDF not found", "pdf": pdf_path}
+    if not isinstance(dpi,int) or isinstance(dpi,bool) or dpi<1:
+        return {"error":"invalid integer DPI","pdf":pdf_path}
+    try:
+        from app.ingestion.pdf_ocr_projection import Document, _identity
+        dep = {"version": _identity()}
+        raw = pdf_file.read_bytes()
+        source_sha = hashlib.sha256(raw).hexdigest()
+        doc = Document(raw)
+    except Exception as exc:
+        return {"error":f"PDF snapshot candidate unavailable: {exc}","pdf":pdf_path}
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    doc = fitz.open(str(pdf_file))
-    if pages is None:
-        pages = list(range(min(5, len(doc))))
-
-    output_files = []
-    for page_num in pages:
-        if page_num >= len(doc):
-            continue
-        page = doc[page_num]
-        pix = page.get_pixmap(dpi=dpi)
-        out_path = out_dir / f"{pdf_file.stem}_p{page_num + 1:03d}.png"
-        pix.save(str(out_path))
-        output_files.append(str(out_path))
-
-    doc.close()
-
-    return {
-        "pdf": pdf_path,
-        "total_pages": len(doc) if "doc" in dir() else 0,
-        "pages_extracted": len(output_files),
-        "output_files": output_files,
-    }
+    created_dir = None
+    created = []
+    result = {"pdf":pdf_path,"source_sha256":source_sha,"snapshot_kind":"rendered-full-page-not-embedded-object",
+              "engine":"pdfium-geometry-page-snapshot-candidate","engine_version":dep["version"],
+              "projection_identity_policy":"NEW_FIXED_REVISION_ONLY; HISTORICAL_RESULTS_UNCHANGED"}
+    try:
+        # Read actual count while the native document is open. Legacy code
+        # closed it before len(doc), leaving files then raising.
+        total = len(doc.pages)
+        if total<1:raise ValueError("PDF exposes no pages")
+        requested = list(range(min(5,total))) if pages is None else list(pages)
+        if any(not isinstance(i,int) or isinstance(i,bool) or i<0 for i in requested):
+            raise ValueError("page indices must be zero-based nonnegative integers")
+        if len(set(requested))!=len(requested):
+            raise ValueError("duplicate page index")
+        valid = [i for i in requested if i<total]
+        missing = [i for i in requested if i>=total]
+        result.update(total_pages=total,requested_page_indices=requested,missing_page_indices=missing)
+        if not valid:
+            return {**result,"status":"NO_PAGES_SELECTED","pages_extracted":0,"output_files":[],"page_snapshots":[]}
+        out_dir.mkdir(parents=True,exist_ok=True)
+        # Fresh invocation-owned directory and exclusive file creates protect
+        # old named outputs. A caller may select a versioned output root.
+        created_dir = Path(tempfile.mkdtemp(prefix="pdfium-geometry-v1-",dir=out_dir))
+        created_dir = policy.resolve_output(created_dir)
+        page_snapshots=[]
+        for i in valid:
+            page=doc[i]
+            pix=page.get_pixmap(dpi)
+            png=pix.tobytes("png")
+            if png[:8]!=b"\x89PNG\r\n\x1a\n" or png[12:16]!=b"IHDR":
+                raise ValueError("native page renderer did not return PNG")
+            width,height=struct.unpack(">II",png[16:24])
+            if (width,height)!=(pix.geometry["width_px"],pix.geometry["height_px"]):
+                raise ValueError("raster dimensions do not match actual receipt")
+            target=policy.resolve_output(created_dir/f"{pdf_file.stem}_p{i+1:03d}.png")
+            with target.open("xb") as f:
+                created.append(target)
+                f.write(png)
+            if target.read_bytes()!=png:
+                raise ValueError("page snapshot readback mismatch")
+            page_snapshots.append({"page_index":i,"page_number":i+1,"file":str(target),
+                "sha256":hashlib.sha256(png).hexdigest(),"bytes":len(png),
+                "raster_geometry":pix.geometry,"page_geometry":page.page_geometry.receipt(),
+                "observed_embedded_image_occurrences":len(page.get_images(full=True)),
+                "content_claim":"page raster only; no embedded-object export or OCR claim"})
+        return {**result,"status":"RENDERED_PAGES","pages_extracted":len(created),
+                "output_files":[str(p) for p in created],"page_snapshots":page_snapshots}
+    except Exception as exc:
+        # Clean only files created exclusively by this invocation; never remove
+        # a prior result, source, or an unowned output directory.
+        cleanup_errors=[]
+        for target in reversed(created):
+            try:target.unlink()
+            except OSError as cleanup:cleanup_errors.append(str(cleanup))
+        if created_dir is not None:
+            try:created_dir.rmdir()
+            except OSError as cleanup:cleanup_errors.append(str(cleanup))
+        return {**result,"error":f"PDF snapshot candidate failed: {exc}","cleanup_errors":cleanup_errors}
+    finally:
+        doc.close()
 
 
 def extract_video_keyframes(

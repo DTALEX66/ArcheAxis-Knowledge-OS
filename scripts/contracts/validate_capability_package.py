@@ -37,6 +37,70 @@ def _range(value):
     return low, high
 
 
+def _bounded_bytes(root, parts):
+    # 在读取或resolve之前逐级拒绝链接/Windows junction，不追踪到其他盘或private对象。
+    current = root
+    try:
+        for part in parts:
+            current = current / part
+            info = current.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(
+                stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400
+            ):
+                _fail("MANIFEST_SOURCE_LINK_REJECTED")
+        info = current.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SOURCE_BYTES:
+            _fail("MANIFEST_SOURCE_SIZE_REJECTED")
+        # Bounded read even if a source grows between stat and read.
+        with current.open("rb") as handle:
+            raw = handle.read(MAX_SOURCE_BYTES + 1)
+        if len(raw) > MAX_SOURCE_BYTES:
+            _fail("MANIFEST_SOURCE_SIZE_REJECTED")
+    except OSError:
+        _fail("MANIFEST_SOURCE_UNAVAILABLE")
+    return raw
+
+
+# This is an explicit production dependency binding, not a retrospective entry
+# in the historical OSS absorption catalog. Older declarations keep their join.
+PDF_COMPONENTS = {"pypdfium2": "5.12.1", "pdfplumber": "0.11.10", "pdfminer-six": "20260107"}
+PDF_CONTRACT = "packages/contracts/v1/worker-protocol.schema.json"
+
+
+def _check_pdf_binding(value, root):
+    if value["capability_ids"] != ["CAP-0020"]:
+        _fail("MANIFEST_PROJECTION_CATALOG_JOIN_UNCONFIRMED")
+    if value["runtime_capabilities"] != ["pdf.extract"]:
+        _fail("MANIFEST_PROJECTION_ROUTE_JOIN_UNCONFIRMED")
+    if value["resource_keys"] != list(PDF_COMPONENTS) or value["dependencies"] != [
+        {"resource_key": key, "requirement": "required", "version_range": None}
+        for key in PDF_COMPONENTS
+    ]:
+        _fail("MANIFEST_DEPENDENCY_REFERENCE_INVALID")
+    if PDF_CONTRACT not in {item["path"] for item in value["compatibility"]["contract_refs"]}:
+        _fail("MANIFEST_PDF_PROTOCOL_REQUIRED")
+    try:
+        # Date-based pdfminer-six pins cannot be represented by the SemVer
+        # interval in v1. Check exact direct pins against both owning sources.
+        project = tomllib.loads(_bounded_bytes(root, ["pyproject.toml"]).decode())["project"]
+        lock = tomllib.loads(_bounded_bytes(root, ["uv.lock"]).decode())["package"]
+        [owner] = [item for item in lock if item["name"] == project["name"]
+                   and item["source"] == {"editable": "."}]
+        direct = {item["name"] for item in owner["dependencies"]}
+        if direct.intersection({"pymupdf", "fitz", "mupdf"}):
+            _fail("MANIFEST_PDF_LOCK_DRIFT")
+        for key, expected in PDF_COMPONENTS.items():
+            [package] = [item for item in lock if item["name"] == key]
+            if (key not in direct or f"{key}=={expected}" not in project["dependencies"]
+                    or package["version"] != expected
+                    or package["source"] != {"registry": "https://pypi.org/simple"}):
+                _fail("MANIFEST_PDF_LOCK_DRIFT")
+    except ManifestValidationError:
+        raise
+    except (ValueError, KeyError, TypeError):
+        _fail("MANIFEST_PDF_LOCK_DRIFT")
+
+
 def _source(root, reference, contracts_only=False):
     name = reference["path"]
     pure = PurePosixPath(name)
@@ -71,26 +135,7 @@ def _source(root, reference, contracts_only=False):
         name.startswith("packages/contracts/") and name.endswith(".schema.json")
     ):
         _fail("MANIFEST_IO_CONTRACT_REQUIRED")
-    # 在读取或resolve之前逐级拒绝链接/Windows junction，不追踪到其他盘或private对象。
-    current = root
-    try:
-        for part in parts:
-            current = current / part
-            info = current.lstat()
-            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(
-                stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400
-            ):
-                _fail("MANIFEST_SOURCE_LINK_REJECTED")
-        info = current.stat()
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SOURCE_BYTES:
-            _fail("MANIFEST_SOURCE_SIZE_REJECTED")
-        # Bounded read even if a source grows between stat and read.
-        with current.open("rb") as handle:
-            raw = handle.read(MAX_SOURCE_BYTES + 1)
-        if len(raw) > MAX_SOURCE_BYTES:
-            _fail("MANIFEST_SOURCE_SIZE_REJECTED")
-    except OSError:
-        _fail("MANIFEST_SOURCE_UNAVAILABLE")
+    raw = _bounded_bytes(root, parts)
     if hashlib.sha256(raw).hexdigest() != reference["sha256"]:
         _fail("MANIFEST_SOURCE_DRIFT")
 
@@ -109,8 +154,13 @@ def validate_manifest(value, root: Path, schema=None):
     routes = _read_json(root / "services/python-workers/routes.json")["routes"]
     ids = {x["capability_id"] for x in mapping}
     keys = {x["stable_key"] for x in catalog}
+    pdf_v2 = value["package_id"] == "archeaxis.pdf-extract" and value["version"] == "0.2.0"
+    if pdf_v2:
+        keys.update(PDF_COMPONENTS)
     if not set(value["capability_ids"]) <= ids or not set(value["resource_keys"]) <= keys:
         _fail("MANIFEST_CATALOG_REFERENCE_UNKNOWN")
+    if pdf_v2:
+        _check_pdf_binding(value, root)
     allowed = {
         route
         for item in mapping

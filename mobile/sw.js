@@ -1,5 +1,5 @@
 const version='aaos-mobile-v1'
-const cacheFiles=['/','/app.css','/app.js','/exchange.js','/app.webmanifest','/brand.svg','/night.webp','/sea.webp','/arch.webp','/leaf.webp','/city.webp','/wave.webp','/pdf.mjs','/pdf.worker.mjs']
+const cacheFiles=['/','/app.css','/app.js','/exchange.js','/app.webmanifest','/brand-icon.png','/brand-glass.png','/arch.webp','/leaf.webp','/city.webp','/wave.webp','/pdf.mjs','/pdf.worker.mjs','/NOTICE.txt']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(cacheFiles)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('aaos-mobile-')&&key!==version)await caches.delete(key)

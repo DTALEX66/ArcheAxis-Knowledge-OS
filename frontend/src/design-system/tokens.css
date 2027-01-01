@@ -5,6 +5,7 @@
 :root {
   color-scheme: dark;
   --ax-on-accent: #101010;
+  --aaos-reference-width: clamp(320px, 31vw, 480px);
 
   /* Product baseline: offline, high-contrast black and white. */
   --ax-canvas: #050505;

@@ -17,6 +17,8 @@ async fn dormant_material_cloud_is_refused_before_worker_or_local_discovery() {
     .await
     .unwrap();
     let configuration = Resolved {
+        provider: None,
+        options: None,
         workspace_id: "a".repeat(32),
         restore_epoch: "initial".into(),
         schema: "archeaxis.resolved-model/v1".into(),
@@ -91,6 +93,10 @@ async fn configured_deep_executes_exact_destination_and_rejects_changed_revision
         restore_epoch: String::new(),
         schema: "archeaxis.model-configuration/v1".into(),
         revision: 0,
+        providers: Default::default(),
+        options: Default::default(),
+        speech: None,
+        routing: None,
         profiles: BTreeMap::from([(
             "deep".into(),
             Profile {

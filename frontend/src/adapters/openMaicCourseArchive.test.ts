@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { hasOpenMaicInteractiveScene, parseOpenMaicArchiveV2, parseOpenMaicCourseV2,
   parseOpenMaicPngArchive, parseOpenMaicPosterArchive, parseOpenMaicSliderArchive } from "./openmaicCourseV2";
 import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
-import donorSliderSource from "../../../services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/e2e/fixtures/interactive-state.ts?raw";
+import { readRepositoryFixture } from "../test/repositoryFixture";
+
+const donorSliderSource = readRepositoryFixture("openMaicInteractive");
 
 const path = "media/asset-1.png";
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));

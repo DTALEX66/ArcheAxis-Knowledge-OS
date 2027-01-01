@@ -18,11 +18,37 @@ class ResizeObserverStub{
  constructor(readonly callback:ResizeObserverCallback){observers.add(this);}
  observe(target:Element){this.targets.add(target);}unobserve(target:Element){this.targets.delete(target);}disconnect(){this.targets.clear();}
 }
-function resizeSurface(width:number,height:number){for(const observer of observers)for(const target of observer.targets)if(target.classList.contains("dock-surface"))observer.callback([{target,contentRect:{width,height}} as ResizeObserverEntry],observer as unknown as ResizeObserver);}
+function resizeSurface(width:number,height:number){
+ for(const observer of observers)for(const target of observer.targets)if(target.classList.contains("dock-surface")){
+  Object.defineProperties(target,{clientWidth:{configurable:true,value:width},clientHeight:{configurable:true,value:height}});
+  observer.callback([{target,contentRect:{width,height}} as ResizeObserverEntry],observer as unknown as ResizeObserver);
+ }
+}
 beforeEach(()=>{observers.clear();vi.stubGlobal("ResizeObserver",ResizeObserverStub);counters.mounts=0;counters.working=null;counters.inspect.clear();resetDiagnostics();});
 afterEach(()=>{vi.unstubAllGlobals();delete window.__TAURI__;});
 const props={spaceId:"library" as const,uiPageId:"03",onInspect:vi.fn(),onNavigate:vi.fn(),onOpenPage:vi.fn()};
 describe("actual Dockview retained business consumer",()=>{
+ it("measures the current retained host gutter, including an overlay scrollbar, without displacing its draft",async()=>{
+  const view=render(<DockWorkspace {...props}/>);const draft=await screen.findByLabelText("draft-03");
+  const host=draft.closest<HTMLElement>(".dock-business-host")!;
+  expect(host).not.toBeNull();let clientWidth=1265,clientHeight=723;
+  Object.defineProperty(host,"clientHeight",{configurable:true,get:()=>clientHeight});
+  Object.defineProperty(host,"offsetWidth",{configurable:true,get:()=>1280});
+  Object.defineProperty(host,"clientWidth",{configurable:true,get:()=>clientWidth});
+  const measured=[...observers].find(observer=>observer.targets.has(host))!;
+  expect(measured).toBeDefined();
+  const update=async()=>act(async()=>{measured.callback([{target:host,contentRect:host.getBoundingClientRect(),borderBoxSize:[],contentBoxSize:[],devicePixelContentBoxSize:[]}],measured as unknown as ResizeObserver);await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));});
+  await update();expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("15px");
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("723px");
+  fireEvent.change(draft,{target:{value:"same retained draft"}});clientWidth=1280;clientHeight=0;await update();
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("");
+  clientHeight=1003;await update();
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("1003px");
+  expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("0px");
+  expect(screen.getByLabelText("draft-03")).toBe(draft);expect(draft).toHaveValue("same retained draft");
+  view.unmount();expect(measured.targets.has(host)).toBe(false);
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("");
+ });
  it("shows the actual object title and unsaved status in the searchable opened-view list without recreating its writer",async()=>{
   counters.working={server:{workspace_id:"unverified",restore_epoch:"initial"},state:{active_document:null,drafts:{"doc-a":{}}}};
   const view=render(<DockWorkspace {...props} initialDocumentId="doc-a"/>);const draft=await screen.findByLabelText("draft-03:doc-a");
@@ -131,6 +157,28 @@ describe("actual Dockview retained business consumer",()=>{
   fireEvent.click(screen.getByRole("button",{name:"上下分栏"}));
   expect(view.container.querySelectorAll(".dv-groupview")).toHaveLength(2);
   expect(screen.getByLabelText("draft-03")).toBe(draft);expect(draft).toHaveValue("split retained draft");expect(counters.mounts).toBe(2);
+ });
+ it("coalesces intermediate sizes without overriding a newer rail layout or writing during observation",async()=>{
+  const view=render(<DockWorkspace {...props}/>);const draft=await screen.findByLabelText("draft-03");
+  fireEvent.click(screen.getByText("布局与面板"));fireEvent.click(screen.getByRole("button",{name:"左右分栏"}));await screen.findByLabelText("draft-17");
+  const groups=()=>view.container.querySelectorAll(".dv-groupview").length;
+  const surface=view.container.querySelector<HTMLElement>(".dock-surface")!;
+  expect(groups()).toBe(2);
+  const callbacks:FrameRequestCallback[]=[];
+  const cancel=vi.fn();
+  vi.stubGlobal("requestAnimationFrame",(fn:FrameRequestCallback)=>callbacks.push(fn));
+  vi.stubGlobal("cancelAnimationFrame",cancel);
+  act(()=>{resizeSurface(550,210);resizeSurface(560,215);});
+  expect(groups()).toBe(2);
+  expect(callbacks).toHaveLength(1);
+  // A React rail commit precedes the deferred callback for the smaller box.
+  Object.defineProperties(surface,{clientWidth:{configurable:true,value:1200},clientHeight:{configurable:true,value:700}});
+  view.rerender(<DockWorkspace {...props} shellRailCollapsed/>);
+  act(()=>callbacks[0](performance.now()));
+  expect(groups()).toBe(2);expect(screen.getByLabelText("draft-03")).toBe(draft);
+  act(()=>resizeSurface(550,210));
+  const pending=callbacks.length;
+  view.unmount();expect(cancel).toHaveBeenCalledWith(pending);
  });
  it("uses the actual dock surface to fold a split into tabs, then restores it without losing drafts",async()=>{
   const view=render(<DockWorkspace {...props}/>);const draft=await screen.findByLabelText("draft-03");fireEvent.change(draft,{target:{value:"narrow retained draft"}});

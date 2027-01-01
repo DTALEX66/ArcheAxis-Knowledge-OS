@@ -125,8 +125,10 @@ fn locate(conn: &Connection, pin: &Pin) -> ResultOf<Value> {
         return Err("quote_not_located");
     }
     let position = crate::reading_place::locator(&pos).ok_or("invalid_locator")?;
-    Ok(json!({"source_id":pin.source_id,"source_revision":pin.source_revision,
-        "anchor_id":pin.anchor_id,"position":position,"quote":pin.quote}))
+    Ok(
+        json!({"source_id":pin.source_id,"source_revision":pin.source_revision,
+        "anchor_id":pin.anchor_id,"position":position,"quote":pin.quote}),
+    )
 }
 fn normalized(s: &str) -> String {
     s.chars()

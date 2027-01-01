@@ -29,7 +29,9 @@ describe("OpenMAIC 1.3.0 manifest -> AAOS v2 candidate", () => {
     const prepared = await prepareCourseImport(bytes(fallback), "manifest.json");
     expect(prepared.adapter).toBe("openmaic-1.3.0-manifest/v2");
     expect(prepared.draft.scenes[0].kind).toBe("slide");
-    expect(prepared.draft.report.join(" ")).toContain("不证明课件来源");
+    // The version-declaration boundary is stated in plain language, not appVersion/adapter jargon.
+    expect(prepared.draft.report.join(" ")).toContain("版本号只是原文件自带的说明，不代表来源或内容已经核实");
+    expect(prepared.draft.report.join(" ")).not.toMatch(/appVersion|适配器版本/);
     const future = { ...fallback, appVersion: "1.4.0" };
     expect(() => parseOpenMaicCourseV2(bytes(future))).toThrow("appVersion");
     await expect(prepareCourseImport(bytes(future), "manifest.json")).rejects.toThrow("appVersion");

@@ -31,49 +31,24 @@ fn repo() -> PathBuf {
         .unwrap()
 }
 
-fn pdf_bytes(text: &str) -> Vec<u8> {
-    match std::process::Command::new(python())
-        .arg("-c")
-        .arg("import fitz,sys;d=fitz.open();d.new_page().insert_text((72,100),sys.argv[1]);sys.stdout.buffer.write(d.tobytes())")
-        .arg(text)
-        .output()
-    {
-        Ok(out) if out.status.success() => out.stdout,
-        _ => Vec::new(),
-    }
-}
-
-/// A two-page PDF whose pages have different line counts, so a page-local line counter
-/// and a global one diverge from the second page onward.
-fn multi_page_pdf_bytes() -> Vec<u8> {
-    let script = "\
-import fitz, sys
-doc = fitz.open()
-first = doc.new_page()
-for index in range(6):
-    first.insert_text((72, 100 + index * 18), f'page one line {index + 1}')
-second = doc.new_page()
-for index in range(3):
-    second.insert_text((72, 100 + index * 18), f'page two line {index + 1}')
-sys.stdout.buffer.write(doc.tobytes())
-";
-    match std::process::Command::new(python())
-        .arg("-c")
-        .arg(script)
-        .output()
-    {
-        Ok(out) if out.status.success() => out.stdout,
-        _ => Vec::new(),
-    }
+fn pdf_bytes(pages: &[&str]) -> Vec<u8> {
+    let out = std::process::Command::new(python())
+        .current_dir(repo())
+        .args(["-B","-c","import json,sys; from tests.golden_pdf_fixture import build_text_pdf; sys.stdout.buffer.write(build_text_pdf(json.loads(sys.argv[1])))"])
+        .arg(serde_json::to_string(pages).unwrap())
+        .output().unwrap();
+    assert!(
+        out.status.success(),
+        "fixture: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.stdout.starts_with(b"%PDF"));
+    out.stdout
 }
 
 #[tokio::test]
 async fn pdf_job_is_dispatched_to_the_pdf_worker_and_its_text_is_stored() {
-    let pdf = pdf_bytes("pdf job 6371 km");
-    if pdf.is_empty() {
-        eprintln!("skipping: native PDF engine unavailable for building a sample");
-        return;
-    }
+    let pdf = pdf_bytes(&["pdf job 6371 km"]);
     let dir = tempfile::tempdir().unwrap();
     let text_worker = repo().join("services/python-workers/transport/text_ndjson.py");
     let pdf_worker = repo().join("services/python-workers/document/worker_pdf.py");
@@ -154,7 +129,7 @@ async fn pdf_job_is_dispatched_to_the_pdf_worker_and_its_text_is_stored() {
                 })
                 .unwrap();
             assert_eq!(
-                engine, "pymupdf-native-pdf",
+                engine, "pdfium-pdfplumber-geometry-v2",
                 "the route engine must be recorded, not the text engine"
             );
         })
@@ -239,11 +214,10 @@ async fn registering_a_route_makes_its_capability_dispatchable() {
 /// page-local == global, which is why the single-page fixtures never caught this.
 #[tokio::test]
 async fn a_multi_page_pdf_number_anchors_globally_not_per_page() {
-    let pdf = multi_page_pdf_bytes();
-    if pdf.is_empty() {
-        eprintln!("skipping: native PDF engine unavailable for building a sample");
-        return;
-    }
+    let pdf = pdf_bytes(&[
+        "one 1\none 2\none 3\none 4\none 5\none 6",
+        "two 1\ntwo 2\ntwo 3",
+    ]);
     let dir = tempfile::tempdir().unwrap();
     let text_worker = repo().join("services/python-workers/transport/text_ndjson.py");
     let pdf_worker = repo().join("services/python-workers/document/worker_pdf.py");
@@ -296,6 +270,7 @@ async fn a_multi_page_pdf_number_anchors_globally_not_per_page() {
                 !lines.is_empty(),
                 "the receipt must carry anchors: {structure}"
             );
+            assert!(lines.iter().any(|line| line["path"][0] == "page-2"));
             for (index, line) in lines.iter().enumerate() {
                 let path = line.get("path").and_then(|p| p.as_array()).unwrap();
                 let last = path.last().and_then(|s| s.as_str()).unwrap();

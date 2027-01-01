@@ -44,7 +44,7 @@ export async function readStudyRecord(record:DocumentDto,scope:Identity):Promise
   return {doc,purpose:value.purpose,status};
 }
 
-export function StudyRecordReader({record,scope,onDirtyChange,readOnly,classroom,hidden}:{hidden?:boolean;classroom?:(material:DocumentDto)=>React.ReactNode;record:DocumentDto;scope?:Identity;onDirtyChange:(dirty:boolean)=>void;readOnly:boolean}){
+export function StudyRecordReader({record,scope,onDirtyChange,readOnly,classroom,hidden,navigation}:{navigation?:React.ReactNode;hidden?:boolean;classroom?:(material:DocumentDto)=>React.ReactNode;record:DocumentDto;scope?:Identity;onDirtyChange:(dirty:boolean)=>void;readOnly:boolean}){
   const [read,setRead]=useState<Read|null>();
   const [retry,refresh]=useState(0);
   const workspace_id=scope?.workspace_id,restore_epoch=scope?.restore_epoch;
@@ -56,6 +56,7 @@ export function StudyRecordReader({record,scope,onDirtyChange,readOnly,classroom
     return ()=>{live=false;};
   },[record,workspace_id,restore_epoch,retry]);
   return <section hidden={hidden} className="stitch-reader-page study-resume" aria-label="继续学习记录">
+    {navigation}
     <h2>学习记录 · 第 {record.version} 版</h2>
     {!scope||read===null?<p role="alert">无法核对学习记录和原材料的固定版本。记录已保留。<button onClick={()=>refresh(n=>n+1)}>重新核对</button></p>
       :!read?<p role="status">正在找回学习材料…</p>:<>

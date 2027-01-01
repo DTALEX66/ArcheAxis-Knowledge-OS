@@ -22,6 +22,7 @@ REPO = Path(__file__).resolve().parents[2]
 CONTRACT = REPO / "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md"
 API_SRC = REPO / "crates/archeaxis-api/src"
 OPENAPI = REPO / "packages/contracts/v1/openapi-outline.yaml"
+NATIVE_PROBE_SOURCE = API_SRC / "runtime/native_probe.rs"
 
 # Mounted only under a condition, or deliberately excluded from the production surface. Each
 # entry says why, so removing the condition without revisiting this list fails the test.
@@ -51,11 +52,47 @@ def balanced_call(text: str, open_index: int) -> str:
     return text[open_index + 1 :]
 
 
+def native_probe_routes() -> tuple[set, int]:
+    """The separate, macOS-only runtime mount is not an unconditional UI surface."""
+    runtime = (API_SRC / "runtime/mod.rs").read_text(encoding="utf-8")
+    assert len(re.findall(r'(?m)^#\[cfg\(target_os = "macos"\)\]\s*\nmod native_probe;', runtime)) == 1
+    assert len(re.findall(r'(?m)^\s*#\[cfg\(target_os = "macos"\)\]\s*\n\s*let router = native_probe::mount\(router\);', runtime)) == 1
+    assert runtime.count("native_probe::mount(") == 1
+    builder = runtime[runtime.index("pub fn router_with_semantic_classifier("):runtime.index(".merge(projections)")]
+    assert "native_probe::mount(router)" in builder
+    source = NATIVE_PROBE_SOURCE.read_text(encoding="utf-8")
+    entries = []
+    mounts = list(re.finditer(r"\.route\s*\(", source))
+    for match in mounts:
+        args = balanced_call(source, match.end() - 1)
+        path = re.search(r'"([^"]+)"', args)
+        assert path and path.group(1).startswith("/api/v1/native-host/model-probe/")
+        entries.extend((method.upper(), normalise(path.group(1)))
+                       for method in re.findall(r"\b(get|post|put|patch|delete)\s*\(", args))
+    assert entries and len(entries) == len(set(entries)), "duplicate private native mount"
+    return set(entries), len(mounts)
+
+
+def documented_native_routes() -> set:
+    """N-numbered rows are private compiled-target inventory, never common UI routes."""
+    entries = []
+    for line in CONTRACT.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"\|\s*N\d+\s*\|\s*`([A-Z]+)\s+([^`]+)`\s*\|", line)
+        if match:
+            entries.append((match.group(1), normalise(match.group(2))))
+    assert entries and len(entries) == len(set(entries)), "duplicate private inventory row"
+    return set(entries)
+
+
 def served_routes() -> tuple[set, set]:
     """(unconditional, conditional) sets of (method, normalised path)."""
     unconditional: set = set()
     conditional: set = set()
     for source in sorted(API_SRC.rglob("*.rs")):
+        if source == NATIVE_PROBE_SOURCE:
+            # Count and check this cfg-gated builder separately, not as all-platform routes.
+            native_probe_routes()
+            continue
         text = source.read_text(encoding="utf-8", errors="replace")
         for match in re.finditer(r"\.route\s*\(", text):
             args = balanced_call(text, match.end() - 1)
@@ -114,6 +151,21 @@ def test_the_conditional_exceptions_are_still_conditional():
     assert reason  # the reason is part of the record, not decoration
 
 
+def test_private_native_inventory_matches_only_the_macos_runtime_builder():
+    common, conditional = served_routes()
+    native, mounts = native_probe_routes()
+    assert native == documented_native_routes()
+    assert native == {("POST", f"/api/v1/native-host/model-probe/{phase}")
+                      for phase in ("begin", "check", "status", "finish")}
+    assert len(native) == mounts
+    assert not native & (common | conditional | documented_routes())
+    # These implementation-only routes are deliberately not reference UI operations.
+    import yaml
+    outline = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
+    assert not {path for _, path in native} & set(outline["paths"])
+    assert "macOS-only private native-host" in outline["info"]["description"]
+
+
 def test_the_inventory_is_the_size_the_contract_claims():
     """The heading, route table and unconditional source surface share one derived count."""
     unconditional, _conditional = served_routes()
@@ -123,6 +175,9 @@ def test_the_inventory_is_the_size_the_contract_claims():
     assert heading, "§3's route-pair count is missing"
     assert len(documented_routes()) == len(production)
     assert int(heading.group(1)) == len(production)
+    native, _ = native_probe_routes()
+    private_count = re.search(r"macOS-private pairs: (\d+); all-platform source union: (\d+)", contract)
+    assert private_count and tuple(map(int, private_count.groups())) == (len(native), len(production | native))
 
 
 def test_handoff_reads_openapi_bind_strict_context_and_exact_response_schemas():
@@ -290,3 +345,75 @@ def test_problem_history_openapi_preserves_strict_scope_optional_metadata_and_re
         assert {"400", "401", "403", "409", "413", "422", "503"} <= set(operation["responses"])
         assert "syntax" in operation["responses"]["400"]["description"]
         assert "unknown fields" in operation["responses"]["422"]["description"]
+
+
+def test_personal_resources_bind_human_context_fixed_identity_and_explicit_writes():
+    """A new resource route must advertise exactly the human DTO its handler consumes."""
+    import json
+
+    import yaml
+    from jsonschema import Draft202012Validator
+
+    outline = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
+    schema_path = OPENAPI.with_name("core-document.schema.json")
+    definitions = json.loads(schema_path.read_text(encoding="utf-8"))["$defs"]
+    unconditional, _ = served_routes()
+    scope = {"workspace_id": "a" * 32, "restore_epoch": "initial"}
+    pin = {"kind": "document", "id": "doc-1", "revision": "1:" + "a" * 64}
+    query = {**scope, "view": "all", "limit": 100}
+    preview = {**scope, "pin": pin}
+    write = {**preview, "expected_revision": 0, "action": "favorite_add"}
+    validators = {}
+    for suffix, request_name, response_name, example in (
+        ("query", "Query", "Page", query),
+        ("preview", "Preview", "Detail", preview),
+        ("organize", "Organize", "Receipt", write),
+    ):
+        path = f"/api/v1/personal-resources/{suffix}"
+        assert ("POST", path) in unconditional
+        operation = outline["paths"][path]["post"]
+        assert operation.get("security", outline["security"]) == [{"launchToken": []}]
+        assert operation["x-allowed-actor"] == "human"
+        assert operation["x-max-request-bytes"] == 65536
+        assert operation["requestBody"]["required"] is True
+        responses = operation["responses"]
+        assert {"200", "400", "401", "403", "404", "409", "413", "422", "503"} <= set(responses)
+        for node, name in ((operation["requestBody"], request_name), (responses["200"], response_name)):
+            reference = f"#/$defs/PersonalResource{name}"
+            assert node["content"]["application/json"]["schema"] == {
+                "$ref": f"./core-document.schema.json{reference}"
+            }
+            definition = definitions[f"PersonalResource{name}"]
+            Draft202012Validator.check_schema(definition)
+            validators[name] = Draft202012Validator({"$defs": definitions, "$ref": reference})
+        validator = validators[request_name]
+        assert validator.is_valid(example)
+        assert not validator.is_valid({**example, "unknown": True})
+        for field in scope:
+            assert not validator.is_valid({k: v for k, v in example.items() if k != field})
+
+    for invalid in ({"limit": 0}, {"limit": 101}, {"filter": {"library": "other"}}):
+        assert not validators["Query"].is_valid({**query, **invalid})
+    check_query = validators["Query"].is_valid
+    assert check_query({**scope, "view": "collection", "collection": "lab"})
+    assert not check_query({**scope, "view": "collection"})
+    assert not check_query({**scope, "collection": "lab"})
+    assert not check_query({**query, "collection": "lab"})
+    pair = {"source_id": "source-a", "source_revision": "a" * 64}
+    assert check_query({**query, "filter": pair})
+    assert check_query({**query, "filter": {"source_id": "", "source_revision": ""}})
+    for key, value in pair.items():
+        assert not check_query({**query, "filter": {key: value}})
+        assert not check_query({**query, "filter": {**pair, key: ""}})
+    for name, sample in (("Preview", preview), ("Organize", write)):
+        for field in pin:
+            incomplete = {k: v for k, v in pin.items() if k != field}
+            assert not validators[name].is_valid({**sample, "pin": incomplete})
+    for invalid in ({"action": "collection_add"}, {"expected_revision": -1}, {"name": "extra"}):
+        assert not validators["Organize"].is_valid({**write, **invalid})
+    save = {**scope, "expected_revision": 0, "action": "view_save", "name": "lab", "filter": {}}
+    assert validators["Organize"].is_valid(save)
+    assert not validators["Organize"].is_valid({**save, "pin": pin})
+    receipt = {**scope, "schema": "archeaxis.personal-resources/v1", "revision": 1}
+    assert validators["Receipt"].is_valid(receipt)
+    assert not validators["Receipt"].is_valid({**receipt, "search_text": "private"})

@@ -192,3 +192,19 @@ it("does not cancel on silent media play, but stops if the original is unmuted",
   expect(pause).toHaveBeenCalledTimes(1);
   expect(button()).toBeEnabled();
 });
+
+it("stops a pending voice when model settings change and explains the native disabled response",async()=>{
+ let done!: (bytes:ArrayBuffer)=>void;
+ invoke.mockImplementationOnce(()=>new Promise(resolve=>{done=resolve;}));
+ render(<XiaoqiVoiceButton text="当前文字" scope="lesson"/>);
+ fireEvent.click(button());
+ await waitFor(()=>expect(invoke).toHaveBeenCalledTimes(1));
+ fireEvent(window,new Event("archeaxis-model-configuration-saved"));
+ expect(invoke).toHaveBeenLastCalledWith("stop_xiaoqi_voice",{id:invoke.mock.calls[0][1].id});
+ await act(async()=>{done(bytes());});
+ expect(play).not.toHaveBeenCalled();
+ invoke.mockRejectedValueOnce("xiaoqi_voice_disabled");
+ fireEvent.click(button());
+ await screen.findByText(/设置中已禁用语音合成/);
+ expect(play).not.toHaveBeenCalled();
+});

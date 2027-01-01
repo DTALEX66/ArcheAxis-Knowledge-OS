@@ -231,6 +231,7 @@ def _convert_file_for_intake(
             attempted_engines=(f"plugin:{plugin_id}", *trace.attempted_engines),
             fallback_used=True,
             fallback_reason=f"plugin {plugin_id} failed; built-in chain used",
+            pdf_ocr_receipt=trace.pdf_ocr_receipt,
         )
 
     converted = (markdown, engine, trace)
@@ -384,6 +385,7 @@ def ingest_local_file(*, source_path: str | Path, db_path: str | Path) -> dict[s
             attempted_engines=list(trace.attempted_engines),
             fallback_reason=trace.fallback_reason,
             plugin_provenance=plugin_provenance,
+            pdf_ocr_receipt=trace.pdf_ocr_receipt,
         )
         anchor = build_evidence_anchor(
             raw_sha256=raw.sha256,
@@ -470,6 +472,7 @@ def intake_upload(*, file_name: str, content: bytes, db_path: str | Path) -> dic
             attempted_engines=list(trace.attempted_engines),
             fallback_reason=trace.fallback_reason,
             plugin_provenance=plugin_provenance,
+            pdf_ocr_receipt=trace.pdf_ocr_receipt,
         )
         conversion_anchor = build_evidence_anchor(
             raw_sha256=original.sha256,

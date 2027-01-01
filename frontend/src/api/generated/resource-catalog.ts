@@ -15,7 +15,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
     },
     {
       "path": "docs/current/AAOS-RESOURCE-QUALIFICATION-20261010.json",
-      "sha256": "f3560dde97e568ccc16aa310520b63854bb75ea90fddb08fe921b211754428ed"
+      "sha256": "d55a1ed56ecdc17fadcf22d72a9cbe7c735a77a8ff624a9c11b7e6321533a8a1"
     },
     {
       "path": "docs/truth/SUPPLY_CHAIN_LEDGER.json",
@@ -208,7 +208,6 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       "jsoncanvas",
       "jsonschemaspec",
       "prosemirror",
-      "pymupdf",
       "tiptap",
       "trafilatura"
     ],
@@ -227,7 +226,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "uv.lock",
-        "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+        "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261018/original-references/frontend/package-lock.json",
@@ -239,7 +238,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       },
       {
         "path": "src-tauri/Cargo.lock",
-        "sha256": "d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6"
+        "sha256": "b3034e60649231738b5031957fb29535165281729ec3abd87f65be6c6c123f46"
       },
       {
         "path": "docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md",
@@ -730,6 +729,150 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       ],
       "basis": "Compared parsed lockfiles against 8fbd908b. All third-party package records are identical. Only the local project now declares the already-locked protobuf dependency in runtime and CI groups. The four referenced donor versions and upstream distributions are unchanged.",
       "scope": "Source binding only. Runtime, permissions and qualification states are unchanged."
+    },
+    "source_binding_reconciliation_20270101": {
+      "observed_source_commit": "e4d9898c353e1656c080169f5b0f40440f0606ed",
+      "scope": "Exact current version and declared scope only; not runtime/installed/professional/release or license requalification. Existing original crosswalk and all conflicts preserved.",
+      "prior_identifiers": [
+        {
+          "source_path": "pyproject.toml",
+          "previous_sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e",
+          "occurrences": 3,
+          "current_sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94",
+          "note": "Historical identity retained; old bytes not re-read by this reconciliation."
+        },
+        {
+          "source_path": "src-tauri/Cargo.lock",
+          "previous_sha256": "d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6",
+          "occurrences": 1,
+          "current_sha256": "b3034e60649231738b5031957fb29535165281729ec3abd87f65be6c6c123f46",
+          "note": "Historical identity retained; old bytes not re-read by this reconciliation."
+        },
+        {
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "occurrences": 8,
+          "current_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47",
+          "note": "Historical identity retained; old bytes not re-read by this reconciliation."
+        }
+      ],
+      "axis_rebinds": [
+        {
+          "resource": "fsrs",
+          "axis": "version",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "current_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
+        },
+        {
+          "resource": "fsrs",
+          "axis": "version",
+          "source_path": "pyproject.toml",
+          "previous_sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e",
+          "current_sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
+        },
+        {
+          "resource": "trafilatura",
+          "axis": "version",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "current_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
+        },
+        {
+          "resource": "trafilatura",
+          "axis": "version",
+          "source_path": "pyproject.toml",
+          "previous_sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e",
+          "current_sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
+        },
+        {
+          "resource": "jsonschemaspec",
+          "axis": "version",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "current_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
+        },
+        {
+          "resource": "fsrs",
+          "axis": "license",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "disposition": "HISTORICAL_IDENTITY_ONLY; current lock does not prove license bytes"
+        },
+        {
+          "resource": "trafilatura",
+          "axis": "license",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "disposition": "HISTORICAL_IDENTITY_ONLY; current lock does not prove license bytes"
+        },
+        {
+          "resource": "pymupdf",
+          "axis": "license",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "disposition": "HISTORICAL_IDENTITY_ONLY; current lock does not prove license bytes"
+        },
+        {
+          "resource": "pymupdf",
+          "axis": "version",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "disposition": "HISTORICAL_IDENTITY; current source establishes dev-only scope"
+        },
+        {
+          "resource": "pymupdf",
+          "axis": "version",
+          "source_path": "pyproject.toml",
+          "previous_sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e",
+          "disposition": "HISTORICAL_IDENTITY; current source establishes dev-only scope"
+        },
+        {
+          "resource": "TOP_LEVEL_SOURCE_INDEX",
+          "axis": "source_index",
+          "source_path": "uv.lock",
+          "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+          "current_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
+        },
+        {
+          "resource": "TOP_LEVEL_SOURCE_INDEX",
+          "axis": "source_index",
+          "source_path": "src-tauri/Cargo.lock",
+          "previous_sha256": "d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6",
+          "current_sha256": "b3034e60649231738b5031957fb29535165281729ec3abd87f65be6c6c123f46"
+        }
+      ],
+      "prior_selected_scope": [
+        "archeaxiscoreknowledge",
+        "capcoreknowledge",
+        "fsrs",
+        "jsoncanvas",
+        "jsonschemaspec",
+        "prosemirror",
+        "pymupdf",
+        "tiptap",
+        "trafilatura"
+      ],
+      "retired_donor": {
+        "stable_key": "pymupdf",
+        "prior_disposition": "CURRENT_PAGE_SELECTED",
+        "prior_activation": {
+          "state": "CURRENT_PAGE_REFERENCE_ONLY",
+          "conditions": [
+            "Exact capability handshake/readback required before presenting live availability",
+            "No install/upgrade/release or remote activation authorization",
+            "Retain original conflicts; resolving a name mismatch does not prove installed qualification",
+            "AGPL/commercial combination obligations unresolved for release; no personal/non-profit exemption inferred"
+          ],
+          "scope": "UF10/O01 current page"
+        },
+        "prior_route": "pdf.extract",
+        "development_groups": [
+          "browser",
+          "ci-adapters"
+        ],
+        "note": "Historical donor and obligations remain. Current product resource declaration names PDFium/pdfplumber/PDFMiner; no qualification transferred."
+      }
     }
   },
   "freeze_register": {
@@ -5353,16 +5496,16 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+                "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+                "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
               }
             ]
           },
           "license": {
-            "state": "LOCAL_DECLARATION_WITH_OFFICIAL_READBACK",
+            "state": "DECLARED_NOT_REQUALIFIED",
             "value": {
               "code": "MIT",
               "weights": "NOT_APPLICABLE",
@@ -5370,16 +5513,14 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               "official_sources": [
                 "https://github.com/open-spaced-repetition/py-fsrs/blob/main/LICENSE"
               ],
-              "official_head_is_not_locked_license_hash": true
+              "official_head_is_not_locked_license_hash": true,
+              "historical_evidence_state": "LOCAL_DECLARATION_WITH_OFFICIAL_READBACK",
+              "current_locked_artifact_license_reverified": false
             },
             "source_refs": [
               {
                 "path": "docs/history/repository-consolidation-20261019/current/OSS-REUSE-VERIFICATION-20261008.json",
                 "sha256": "67c25efebac6d42ab4a20e82c27b4f771acaffeafff0a5d913cab38b45ae2cf0"
-              },
-              {
-                "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },
@@ -6912,7 +7053,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               },
               {
                 "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+                "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
               }
             ]
           },
@@ -12251,7 +12392,7 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       "surface_class": "absorbed_algorithm",
       "absorption_mode": "DIRECT_DEPENDENCY",
       "classification_reason": "verification tier None is not one of ['A', 'B']",
-      "declared_runtime_route": "pdf.extract",
+      "declared_runtime_route": null,
       "original_surface": {
         "stable_key": "pymupdf",
         "display_names": [
@@ -12348,42 +12489,55 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
       "ledger": null,
       "qualification": {
         "stable_key": "pymupdf",
-        "disposition": "CURRENT_PAGE_SELECTED",
-        "reason": "Existing local PDF route and locked package do not confer redistribution/commercial or packaged desktop qualification. PyMuPDF4LLM is a different REVIEW-BLOCK row.",
+        "disposition": "RETIRED_HISTORICAL_ONLY",
+        "reason": "Historical donor retained; PyMuPDF is no longer a product-runtime dependency or provider of the current PDF route. The exact lock and declarations retain PyMuPDF only for browser and ci-adapters development groups. Their license obligations and previous historical evidence remain; no current capability or redistribution qualification is transferred to or from the replacement.",
         "activation": {
-          "state": "CURRENT_PAGE_REFERENCE_ONLY",
+          "state": "RETIRED_HISTORICAL_ONLY",
           "conditions": [
             "Exact capability handshake/readback required before presenting live availability",
             "No install/upgrade/release or remote activation authorization",
             "Retain original conflicts; resolving a name mismatch does not prove installed qualification",
-            "AGPL/commercial combination obligations unresolved for release; no personal/non-profit exemption inferred"
+            "AGPL/commercial combination obligations unresolved for release; no personal/non-profit exemption inferred",
+            "A current PDF route or runtime handshake does not qualify this retired donor; no activation, commercial or redistribution authorization."
           ],
-          "scope": "UF10/O01 current page"
+          "scope": "Historical retired donor; current product PDF route not associated. Development tooling terms remain separate."
         },
         "evidence": {
           "version": {
-            "state": "LOCK_PINNED",
+            "state": "HISTORICAL_SOURCE_NOT_CURRENT",
             "value": {
               "package": "pymupdf",
               "version": "1.28.2",
               "source": {
                 "registry": "https://pypi.org/simple"
               },
-              "pyproject_range_is_not_version": true
+              "pyproject_range_is_not_version": true,
+              "historical_evidence_state": "LOCK_PINNED",
+              "current_product_runtime_dependency": false,
+              "current_locked_development_groups": [
+                "browser",
+                "ci-adapters"
+              ],
+              "current_locked_development_version": "1.28.2",
+              "current_route_qualification": "NOT_GRANTED"
             },
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+                "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+                "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
+              },
+              {
+                "path": "config/capability-packages/pdf-extract.manifest.json",
+                "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
               }
             ]
           },
           "license": {
-            "state": "LOCAL_DECLARATION_WITH_OFFICIAL_READBACK",
+            "state": "DECLARED_NOT_REQUALIFIED",
             "value": {
               "code": "AGPL-3.0 or Artifex commercial (installed metadata)",
               "weights": "NOT_APPLICABLE",
@@ -12391,36 +12545,41 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               "official_sources": [
                 "https://pymupdf.readthedocs.io/en/latest/about.html#license"
               ],
-              "official_head_is_not_locked_license_hash": true
+              "official_head_is_not_locked_license_hash": true,
+              "historical_evidence_state": "LOCAL_DECLARATION_WITH_OFFICIAL_READBACK",
+              "current_locked_artifact_license_reverified": false,
+              "development_group_license_obligations": "RETAINED; no redistribution permission inferred"
             },
             "source_refs": [
               {
                 "path": "docs/history/repository-consolidation-20261019/current/OSS-REUSE-VERIFICATION-20261008.json",
                 "sha256": "67c25efebac6d42ab4a20e82c27b4f771acaffeafff0a5d913cab38b45ae2cf0"
-              },
-              {
-                "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },
           "permissions": {
-            "state": "DECLARED_INHERITED",
+            "state": "HISTORICAL_SOURCE_NOT_CURRENT",
             "value": {
               "absorption_mode": "DIRECT_DEPENDENCY",
-              "route": "pdf.extract",
+              "route": null,
               "enableable_inherited": false,
               "network": "NOT_GRANTED",
               "installation": "NOT_GRANTED",
               "machine_weights": "SEPARATE_TERMS_REQUIRED",
               "local_saved_input_only": true,
               "knowledge_writer": "Core only",
-              "no_new_network_fetch": true
+              "no_new_network_fetch": true,
+              "historical_route": "pdf.extract",
+              "current_product_runtime_dependency": false
             },
             "source_refs": [
               {
                 "path": "docs/history/oss-absorption-evidence/20261018/before-production-scope-repair.json",
                 "sha256": "013ed5b614ee69e78ec89835570efe11035047cdb83a75d53bde43937c3b53e1"
+              },
+              {
+                "path": "config/capability-packages/pdf-extract.manifest.json",
+                "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
               }
             ]
           },
@@ -12429,22 +12588,28 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "value": {
               "live_handshake": "NOT_READ",
               "installed_desktop": "NOT_RUN",
-              "release": "NOT_RUN"
+              "release": "NOT_RUN",
+              "current_donor_route": "RETIRED_NOT_CURRENT"
             },
             "source_refs": [
               {
                 "path": "docs/history/oss-absorption-evidence/20261018/before-production-scope-repair.json",
                 "sha256": "013ed5b614ee69e78ec89835570efe11035047cdb83a75d53bde43937c3b53e1"
+              },
+              {
+                "path": "config/capability-packages/pdf-extract.manifest.json",
+                "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
               }
             ]
           },
           "qualification": {
-            "state": "INHERITED_ONLY",
+            "state": "HISTORICAL_SOURCE_NOT_CURRENT",
             "value": {
               "tier": null,
               "currently_usable": false,
               "ledger": null,
-              "this_assessment": "READ_ONLY_SOURCE_AND_LOCK"
+              "this_assessment": "HISTORICAL_REFERENCE_ONLY_SOURCE_RECONCILIATION",
+              "prior_assessment": "READ_ONLY_SOURCE_AND_LOCK"
             },
             "source_refs": [
               {
@@ -12454,6 +12619,10 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               {
                 "path": "docs/history/repository-consolidation-20261019/source-identities/docs/truth/SUPPLY_CHAIN_LEDGER.json",
                 "sha256": "91e3da2c2c3771a5fffb1eba8e82fde973308821e0b1d9fd55b0068992642169"
+              },
+              {
+                "path": "config/capability-packages/pdf-extract.manifest.json",
+                "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
               }
             ]
           },
@@ -16188,16 +16357,16 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
             "source_refs": [
               {
                 "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+                "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
               },
               {
                 "path": "pyproject.toml",
-                "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+                "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
               }
             ]
           },
           "license": {
-            "state": "LOCAL_DECLARATION_WITH_OFFICIAL_READBACK",
+            "state": "DECLARED_NOT_REQUALIFIED",
             "value": {
               "code": "Apache-2.0",
               "weights": "NOT_APPLICABLE",
@@ -16205,16 +16374,14 @@ export const RESOURCE_CATALOG: ResourceCatalog = {
               "official_sources": [
                 "https://github.com/adbar/trafilatura/blob/master/LICENSE"
               ],
-              "official_head_is_not_locked_license_hash": true
+              "official_head_is_not_locked_license_hash": true,
+              "historical_evidence_state": "LOCAL_DECLARATION_WITH_OFFICIAL_READBACK",
+              "current_locked_artifact_license_reverified": false
             },
             "source_refs": [
               {
                 "path": "docs/history/repository-consolidation-20261019/current/OSS-REUSE-VERIFICATION-20261008.json",
                 "sha256": "67c25efebac6d42ab4a20e82c27b4f771acaffeafff0a5d913cab38b45ae2cf0"
-              },
-              {
-                "path": "uv.lock",
-                "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
               }
             ]
           },

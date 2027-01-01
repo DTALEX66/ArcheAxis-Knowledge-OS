@@ -171,6 +171,7 @@ export function coreFailureReason(error: unknown): string | null {
   if (value.execution?.execution_state === "EXECUTED_BUT_WITHHELD" && value.execution.answer_published === false) return "AI 已处理这次请求，但回答未能提供。请查看原任务的记录，再决定下一步，避免重复执行。";
   if (value.machineFailure?.execution_state === "UNVERIFIED" && value.machineFailure.answer_published === false) {
     const reasons: Record<string, string> = {
+      PROVIDER_INVALID_DESTINATION:"模型推理目的地无法核对，请检查保存的连接；原请求保留，没有自动重试。",
       MODEL_CALL_FAILED: "暂时没有取得 AI 回答，请检查模型服务是否可用。",
       MODEL_CALL_TIMEOUT: "等待 AI 回答的时间过长，请先查询这次任务的状态。",
       NO_FINAL_ANSWER: "AI 没有提供最终回答，请查看这次任务的处理状态。",

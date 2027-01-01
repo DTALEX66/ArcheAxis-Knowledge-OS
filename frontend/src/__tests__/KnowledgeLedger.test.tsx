@@ -3,7 +3,7 @@ import { Profiler } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { KnowledgeLedgerDto } from "../api/core";
-import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 import { SpaceView } from "../spaces/SpaceView";
 import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
 
@@ -222,3 +222,61 @@ it("opens the ledger directly from production page 02 without remounting the lib
   expect(viewport.scrollTop).toBe(460);
   expect(api.listKnowledgeLedger).toHaveBeenCalledTimes(1);
 });
+
+it.each(["current","historical","changed","mismatched","retry"] as const)(
+  "knowledge reading offers only a verified direct exercise: %s", async mode=>{
+    const source={knowledge_id:"version-1",version:"fixed-hash",body:"独立学习资料",status:"accepted",source_id:"source-1",anchor_id:"anchor-1"};
+    const current={knowledge_id:source.knowledge_id,exists:true,status:"accepted",currentness:"current",active:true,superseded_by:null,successor_count:0,valid_to:null};
+    const historic={...current,currentness:"superseded",active:false,superseded_by:"version-2",successor_count:1};
+    let qualificationReads=0,attempts=0;
+    api.listKnowledgeLedger.mockResolvedValue(page(1,null,50));
+    api.coreCommand.mockImplementation(async (op:string,body:Record<string,unknown>)=>{
+      if(op==="knowledge_get")return source;
+      if(op==="knowledge_qualification"){
+        qualificationReads++;
+        return mode==="historical"||mode==="changed"&&qualificationReads>1?historic:current;
+      }
+      if(op==="learning_reference")return {item_key:body.item_key,knowledge_id:source.knowledge_id};
+      if(op==="assessment_create"){
+        attempts++;
+        if(mode==="retry"&&attempts===1)throw Error("readback interrupted");
+        return {item_key:body.item_key,knowledge_id:source.knowledge_id,knowledge_version:source.knowledge_id,
+          assessment_id:"fixed-assessment",question:"解释固定知识",source_id:mode==="mismatched"?"other":source.source_id,anchor_id:source.anchor_id};
+      }
+      throw Error(op);
+    });
+    const navigate=vi.fn();
+    render(<LearningLibraryTabs active page="06" onPractice={navigate}><textarea aria-label="保留的编辑" defaultValue="未提交正文"/></LearningLibraryTabs>);
+    fireEvent.click(screen.getByRole("tab",{name:"知识"}));
+    fireEvent.click(await screen.findByRole("button",{name:"知识 1"}));
+    expect(await screen.findByText(source.body)).toBeVisible();
+    if(mode==="historical"){
+      expect(await screen.findByText("历史知识版本，已有后续修订。")).toBeVisible();
+      expect(screen.queryByRole("button",{name:"由此知识建立独立练习"})).toBeNull();
+    }else{
+      const action=await screen.findByRole("button",{name:"由此知识建立独立练习"});
+      expect(api.coreCommand.mock.calls.some(([op])=>["learning_reference","assessment_create"].includes(op))).toBe(false);
+      fireEvent.click(action);
+      if(mode==="changed")expect(await screen.findByText("此知识的有效状态或固定版本已变化，请返回核对；未建立练习。")).toBeVisible();
+      else if(mode==="mismatched")expect(await screen.findByText(/练习创建未完整核对/)).toBeVisible();
+      else{
+        if(mode==="retry"){
+          expect(await screen.findByText(/练习创建未完整核对/)).toBeVisible();
+          fireEvent.click(screen.getByRole("button",{name:"由此知识建立独立练习"}));
+        }
+        const open=await screen.findByRole("button",{name:"打开本次练习"});
+        expect(navigate).not.toHaveBeenCalled();
+        fireEvent.click(open);
+        const writes=api.coreCommand.mock.calls.filter(([op])=>["learning_reference","assessment_create"].includes(op));
+        expect(writes).toHaveLength(mode==="retry"?4:2);
+        const key=writes[0][1].item_key;
+        expect(writes.every(([,payload])=>payload.item_key===key&&payload.body.knowledge_id===source.knowledge_id)).toBe(true);
+        expect(navigate).toHaveBeenCalledWith(key);
+      }
+    }
+    if(mode==="historical"||mode==="changed")expect(api.coreCommand.mock.calls.some(([op])=>["learning_reference","assessment_create"].includes(op))).toBe(false);
+    if(mode==="mismatched")expect(screen.queryByRole("button",{name:"打开本次练习"})).toBeNull();
+    expect(api.coreCommand.mock.calls.some(([op])=>["course_from_knowledge","knowledge_review","learning_review","machine_answer","teaching_create"].includes(op))).toBe(false);
+    fireEvent.click(screen.getByRole("tab",{name:"继续学习"}));
+    expect(screen.getByRole("textbox",{name:"保留的编辑"})).toHaveValue("未提交正文");
+  });

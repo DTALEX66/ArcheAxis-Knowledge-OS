@@ -40,10 +40,21 @@ pub(super) fn usable_receipt(meta: &Value, wire: &str) -> Option<Value> {
     }
     // Historical PDF receipts used the package name as a fabricated version.
     // Preserve stored execution/output evidence while withholding version-bound qualification.
-    if receipt["engine"] == "pymupdf-native-pdf"
-        && !receipt["engine_version"]
-            .as_str()
-            .is_some_and(|s| archeaxis_application::attempts::pdf_engine_version(s))
+    let engine = receipt["engine"].as_str()?;
+    let version = receipt["engine_version"].as_str()?;
+    if engine == "pymupdf-native-pdf"
+        && !archeaxis_application::attempts::legacy_pdf_receipt(version, &receipt["params"])
+    {
+        return None;
+    }
+    if engine == "pdfium-pdfplumber-geometry-v1-feasibility-candidate"
+        || (archeaxis_application::attempts::is_pdfium_engine(engine)
+            && !archeaxis_application::attempts::pdfium_receipt_identity(
+                engine,
+                version,
+                &receipt["params"],
+                None,
+            ))
     {
         return None;
     }
@@ -104,7 +115,25 @@ fn project(conn: &Connection, source: &str, job: &str) -> rusqlite::Result<Optio
             let meta: Value = serde_json::from_str(&metadata).unwrap_or(Value::Null);
             text |= output_kind == "text" && valid_metadata(&meta, "text", "archeaxis.text/v1");
             outputs.push(json!({"kind":output_kind,"sha256":meta["sha256"],"byte_length":meta["byte_length"],"schema":meta["schema"]}));
-            if let Some(receipt) = loss.as_deref().and_then(|wire| usable_receipt(&meta, wire)) {
+            if let Some(receipt) = loss
+                .as_deref()
+                .and_then(|wire| usable_receipt(&meta, wire))
+                .filter(|receipt| {
+                    let engine = receipt["engine"].as_str().unwrap_or_default();
+                    let pdf = archeaxis_application::attempts::route_for_kind(&kind)
+                        .is_some_and(|route| route.0 == "pdf.extract");
+                    if archeaxis_application::attempts::is_pdfium_engine(engine) {
+                        pdf && archeaxis_application::attempts::pdfium_receipt_identity(
+                            engine,
+                            receipt["engine_version"].as_str().unwrap_or_default(),
+                            &receipt["params"],
+                            Some(sha.as_str()),
+                        )
+                    } else {
+                        !pdf || engine == "pymupdf-native-pdf"
+                    }
+                })
+            {
                 usable_loss = true;
                 engine = receipt["engine"].clone();
                 engine_version = receipt["engine_version"].clone();
@@ -155,4 +184,37 @@ fn project(conn: &Connection, source: &str, job: &str) -> rusqlite::Result<Optio
         "original_ref":format!("/api/v1/sources/{source}/original"),
         "evidence_scope":"PERSISTED_CORE_EXECUTION; no corpus-wide, installed, visual or Owner qualification"
     })))
+}
+
+#[cfg(test)]
+mod pdf_profile_tests {
+    use super::*;
+
+    fn meta(wire: &str) -> Value {
+        json!({
+            "kind":"loss_report", "schema":"archeaxis.loss-receipt/v1",
+            "byte_length":wire.len(), "sha256":format!("{:x}", Sha256::digest(wire.as_bytes()))
+        })
+    }
+
+    #[test]
+    fn legacy_version_cannot_carry_pdfium_identity() {
+        let mixed=json!({"engine":"pymupdf-native-pdf","engine_version":"5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"}).to_string();
+        assert!(usable_receipt(&meta(&mixed), &mixed).is_none());
+        let mixed_dependency=json!({"engine":"pymupdf-native-pdf","engine_version":"1.28.2",
+            "params":{"runtime_dependency":{"name":"pypdfium2+pdfplumber+pdfminer-six","status":"AVAILABLE","version":"1.28.2"}}}).to_string();
+        assert!(usable_receipt(&meta(&mixed_dependency), &mixed_dependency).is_none());
+    }
+    #[test]
+    fn legacy_and_new_projections_are_not_silently_requalified() {
+        let legacy = json!({"engine":"pymupdf-native-pdf","engine_version":"1.28.2"}).to_string();
+        assert!(usable_receipt(&meta(&legacy), &legacy).is_some());
+        let historic_unknown =
+            json!({"engine":"pymupdf-native-pdf","engine_version":"pymupdf"}).to_string();
+        assert!(usable_receipt(&meta(&historic_unknown), &historic_unknown).is_none());
+        let trial = json!({"engine":"pdfium-pdfplumber-geometry-v1-feasibility-candidate","engine_version":"5.12.1+152.0.7947.0+geometry.1"}).to_string();
+        assert!(usable_receipt(&meta(&trial), &trial).is_none());
+        let incomplete = json!({"engine":"pdfium-pdfplumber-geometry-v2","engine_version":"5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"}).to_string();
+        assert!(usable_receipt(&meta(&incomplete), &incomplete).is_none());
+    }
 }

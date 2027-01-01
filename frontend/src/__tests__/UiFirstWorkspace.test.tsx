@@ -165,6 +165,17 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(within(tasks[7]).getByRole("button"));
     expect(review).toHaveBeenCalledWith("due_7");
   });
+  it("separates the saved snapshot total from the filter's loaded document count",async()=>{
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[{document_id:"first_doc",title:"首篇文档",version:1}],snapshot_count:508,next_cursor:"more"},
+      learning_items:{items:[]},sources_list:{sources:[]}
+    }[op]));
+    render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onReadSource={()=>true} onOpenDocument={vi.fn()}/>);
+    const plan=within(screen.getByLabelText("今天接着做"));
+    fireEvent.click(await plan.findByText("已保存文档 · 508 篇"));
+    expect(plan.getByText("已加载 1 篇 · 匹配 1 篇")).toBeVisible();
+    expect(plan.getByRole("button",{name:"全部资料 →"})).toBeEnabled();
+  });
   it("keeps the real desktop review visible and discloses the saved documents without a duplicate route", async()=>{
     bridge.call.mockImplementation(async(op:string)=>({
       documents_list:{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]},
@@ -177,13 +188,13 @@ describe("UI-first real object entry",()=>{
     expect(disclosure.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(disclosure);expect(disclosure.closest("details")).toHaveAttribute("open");
-    fireEvent.click(plan.getByRole("button",{name:"保留文档 未关联原件 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+    fireEvent.click(plan.getByRole("button",{name:"保留文档 独立文档 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
   });
   it("SIMULATED: Stitch workbench preserves real object callbacks and uses the shared companion without a home conversation request", async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[{item_key:"due_item",next_review:"2020-01-01T00:00:00Z"}]});
     const navigate=vi.fn(),open=vi.fn(),review=vi.fn();
     render(<div className="cabin-shell" data-navigation-appearance="top"><CanonicalWorkspaceSpace onNavigate={navigate} onOpenDocument={open} onReviewItem={review}/></div>);
-    fireEvent.click(await screen.findByRole("button",{name:"保留文档 未关联原件 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+    fireEvent.click(await screen.findByRole("button",{name:"保留文档 独立文档 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
     expect(getLearningItemButton("due_item")).toHaveTextContent("学习项目");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(screen.getByRole("button",{name:"导入资料"}));expect(navigate).toHaveBeenLastCalledWith("intake");
@@ -237,7 +248,7 @@ describe("UI-first real object entry",()=>{
   it("SIMULATED: opens the returned stable document ID without a save or model call",async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"doc_actual",title:"中文笔记",version:4,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[]});
     const open=vi.fn();render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={open}/>);
-    fireEvent.click(await screen.findByRole("button",{name:"中文笔记 未关联原件 第 4 版"}));
+    fireEvent.click(await screen.findByRole("button",{name:"中文笔记 独立文档 第 4 版"}));
     expect(open).toHaveBeenCalledWith("doc_actual");
     expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["documents_list","learning_items"]);
   });
@@ -261,8 +272,8 @@ describe("UI-first real object entry",()=>{
     expect(onNavigate).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });  it("keeps old hash identities while resolving every new semantic page",()=>{
-    expect(resolveNavigationHash("#space=library")).toEqual({spaceId:"library",capabilityId:null});
-    expect(resolveNavigationHash("#home")).toEqual({spaceId:"workspace",capabilityId:null});
+    expect(resolveNavigationHash("#space=library")).toEqual({spaceId:"library",pageId:"02",capabilityId:null});
+    expect(resolveNavigationHash("#home")).toEqual({spaceId:"workspace",pageId:"01",capabilityId:null});
     for(const page of UI_PAGES)expect(resolveNavigationHash(`#page=${page.id}`)).toEqual({spaceId:page.space,capabilityId:null,pageId:page.id});
     expect(resolveNavigationHash("#page=99")).toBeNull();
   });

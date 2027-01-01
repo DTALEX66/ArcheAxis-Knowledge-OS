@@ -123,7 +123,7 @@ export function parseOpenMaic17CourseManifest(bytes: Uint8Array): CourseImportDr
   delete compatible.pblProjects;
   const draft = parseTextManifest(compatible, "latest");
   return { ...draft, report: [
-    "已采用 OpenMAIC 1.7.1 格式 1 文本幻灯片及测验的受控 JSON 子集；不是完整课包、PBL 或多角色课堂。",
+    "本页只读取 OpenMAIC 1.7.1 课件中的文本幻灯片与测验；不是完整课包、PBL 或多角色课堂。",
     ...draft.report,
   ] };
 }
@@ -166,9 +166,9 @@ function parseTextManifest(root: Record<string, unknown>, route: "legacy" | "lat
   if (new Set(converted.map(scene => scene.order)).size !== converted.length) fail("$.scenes.order", "场景顺序重复");
   return { title: base.title, scenes: converted, report: [
     "参考答案由外部课件提供，尚未核验；作答记录不代表掌握或复习成绩。",
-    "文本幻灯片仅按画布位置呈现纯文本；字体、富文本格式、链接、转场及讲稿不执行，原始画布保存在原件和候选中。",
-    "媒体、图形、互动、动画、讲解动作及非纯色背景尚未接入；遇到时可单独保全原件。",
-    "课件所填 appVersion 是输入声明；适配器版本不证明课件来源或内容真实性。",
+    "文本幻灯片只按原位置显示文字；字体、富文本、链接、转场和讲稿不显示，原始课件保留在原件中。",
+    "媒体、图形、互动、动画、讲解动作和非纯色背景暂不显示；遇到时可单独保存原件。",
+    "课件里写的版本号只是原文件自带的说明，不代表来源或内容已经核实。",
   ] };
 }
 

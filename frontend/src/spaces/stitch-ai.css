@@ -7,9 +7,6 @@
 .stitch-ai-object-switcher.aaos-toolbar { display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center; gap:8px; padding:0; min-width:0; border:0; background:transparent; box-shadow:none; }
 .stitch-ai-object-switcher h3 { margin:0 0 6px; font-size:var(--ax-text-body); }
 .stitch-ai-object-switcher p { margin:0; color:var(--ax-fg-secondary); }
-.stitch-ai-object-switcher [role="group"] { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
-.stitch-ai-object-switcher .aaos-button { min-height:40px; padding:8px 12px; white-space:normal; }
-.stitch-ai-object-switcher button[aria-pressed="true"] { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
 .stitch-ai-object-pane { min-width:0; }
 .ai-grant-actions,.ai-grant-rows > li,.context-library-actions,.asset-operation-slots,
 .context-grant-options,.context-grant-status,.context-grant-actions {
@@ -30,7 +27,7 @@
 }
 .context-grant-options input[type="checkbox"] { flex:none; width:auto; margin:0; }
 .context-grant-actions { margin-block:8px; }
-.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(190px,.65fr) minmax(0,2fr); }
+.stitch-ai-object-pane > .ui-content-main-side,.tide-context-scroll > .ui-content-main-side { grid-template-columns:minmax(190px,.65fr) minmax(0,2fr); }
 .stitch-ai-card,.stitch-ai-context-layout > section { min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); overflow-wrap:anywhere; }
 .stitch-ai-card > section { margin:0; padding:0; border:0; background:transparent; }
 .stitch-ai-card :is(h2,h3),.stitch-ai-context-layout > section h2 { margin:0 0 10px; font-size:var(--ax-text-body); }
@@ -38,13 +35,14 @@
 .stitch-ai-space summary { cursor:pointer; min-height:32px; color:var(--ax-accent); }
 .stitch-ai-space :is(input,select,textarea) { max-width:100%; box-sizing:border-box; }
 .stitch-ai-space :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
-@container content (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
-@media (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
+@container content (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side,.tide-context-scroll > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side,.tide-context-scroll > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
 @media (forced-colors:active) { .stitch-ai-card,.stitch-ai-context-layout > section { background:Canvas; color:CanvasText; border-color:CanvasText; } .stitch-ai-space .stitch-ai-nav button[aria-current] { color:Highlight; border-color:Highlight; } }
 
 .stitch-ai-space [data-section=ai-journey] {
   display:grid;gap:16px;min-width:0;
   & .journey-current {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  & .journey-progress-caption {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--sideglass-readable-muted);font-size:13px}
   & .journey-progress {
     display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;
     padding:0;margin:0 0 8px;list-style:none;color:var(--sideglass-readable-muted);
@@ -81,6 +79,22 @@
     white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;
     padding:0;margin-block:20px 0;background:transparent;border:0;
   }
+  /* Counts derive from actual human judgments only; no computed model score. */
+  & .journey-judgment-summary {
+    display:flex;flex-wrap:wrap;gap:8px;margin-block:8px 12px;min-width:0;
+  }
+  & .journey-judgment-state {
+    display:inline-flex;align-items:center;gap:6px;min-width:0;
+    color:var(--commercial-fg);font-size:13px;line-height:1.5;
+    background:var(--commercial-subtle);border:1px solid var(--commercial-edge);
+    border-radius:999px;padding:4px 9px;
+  }
+  & .journey-judgment-state > svg {flex:none}
+  & .journey-judgment-state > strong {font-variant-numeric:tabular-nums}
+  & .journey-judgment-records {list-style:none;margin:0;padding:0}
+  & .journey-judgment-records > li {border-block-start:1px solid var(--commercial-edge);padding-block:10px;min-width:0}
+  & .journey-judgment-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  & .journey-judgment-records > li > p {margin:5px 0 0;overflow-wrap:anywhere}
   & .journey-review .ai-grant-actions {margin:0}
   & .journey-pair {
     display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));
@@ -97,4 +111,84 @@
   & .ui-machine-answer ul:has(> li[data-task-id]) {padding:0;list-style:none}
   & .ui-machine-answer li[data-task-id] {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:8px;border-block-end:1px solid var(--commercial-edge)}
   & .ui-machine-answer li[data-task-id] p {flex:1 1 16em;margin:0}
+}
+
+/* Explicit authorization actions follow the knowledge, terms and expiry fields. */
+.stitch-ai-object-pane .context-grant-actions {margin-block:16px 0;padding-block-start:14px;border-block-start:1px solid var(--commercial-edge)}
+
+/* One genuine recovery affordance: keep exactly one retry and the original
+ * diagnostic adjacent to their own alert, preserving the theme's semantic
+ * alert color instead of painting an unrelated full-width warning strip. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.stitch-ai-space,.stitch-teaching-history:where(.space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching-history)) {
+  & .aaos-read-recovery {
+    display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+    gap:8px;min-inline-size:0;max-inline-size:100%;
+  }
+  & .aaos-read-recovery > [role=alert] {
+    flex:0 1 auto;inline-size:fit-content;max-inline-size:100%;min-inline-size:0;
+    margin:0;padding:6px 10px;overflow-wrap:anywhere;
+  }
+  & .aaos-read-recovery > button {flex:none;max-inline-size:100%;}
+  & :is(.tide-queue-toolbar,.context-library-actions) > .aaos-read-recovery[data-read-failed] {flex-basis:100%;}
+  & .journey-workspace-content:has(> .journey-step[data-list-unavailable="true"]) {
+    gap:10px;
+    & > .journey-option:not([open]) {padding-block:4px;}
+    & > .journey-option:not([open]) > summary {min-block-size:40px;box-sizing:border-box;padding-block:8px;}
+  }
+}
+
+/* Keep the context identity, scope and explicit permission separate. */
+html[data-aaos-theme] .app-shell.fusion-workspace .stitch-ai-space {
+  & .context-lookup, & .context-lookup-row, & .context-selected-source,
+  & .machine-local-filter, & .bounded-job-picker {
+    display:flex; flex-wrap:wrap; min-width:0; align-items:end; gap:8px 12px;
+  }
+  & .context-lookup-row, & .context-selected-source { align-items:center; margin-block:10px; }
+  & .context-lookup > label, & .context-lookup-row > button:first-child,
+  & .bounded-job-picker > label, & .machine-local-filter > label:first-child {
+    flex:1 1 15rem; min-width:0; margin:0;
+  }
+  & .context-lookup-row > button:first-child {
+    justify-content:start; text-align:start; height:auto; white-space:normal;
+    min-height:40px; padding:9px 12px; overflow-wrap:anywhere; line-height:1.6;
+  }
+  & .context-lookup-row > button[aria-pressed="true"] {
+    background:var(--ax-accent-soft); border-color:var(--ax-accent);
+  }
+  & .context-selected-source > span { flex:1 1 14rem; overflow-wrap:anywhere; line-height:1.65; }
+  & .context-grant-options { gap:8px 18px; }
+  & .context-grant-options label { min-height:40px; }
+  & .context-grant-actions { padding-block-end:10px; }
+  & .tide-asset-expiry {
+    background:transparent; border:0; box-shadow:none; padding:0;
+    display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px;
+  }
+  & .tide-asset-expiry > label { min-width:0; flex:1 1 14rem; }
+  & .tide-asset-expiry > p { align-self:flex-end; padding-block:7px; }
+  & .ai-grant-toolbar {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+    & > :is(.ai-grant-actions,.aaos-read-recovery) { margin:0; }
+    & > .aaos-read-recovery[data-read-failed] { flex-basis:100%; }
+    & > .ai-grant-actions:empty { display:none; }
+  }
+  & .tide-context-scroll .ui-content-main-side:has(.tide-context-detail > div:not([hidden])) > div:first-child:has(.action-list:empty) {
+    position:sticky; inset-block-start:0; align-self:start;
+  }
+  @container content (max-width:960px) {
+    & .tide-context-scroll .ui-content-main-side:has(.tide-context-detail > div:not([hidden])) > div:first-child:has(.action-list:empty) {
+      position:static;
+    }
+  }
+  & .ai-grant-rows > li { gap:10px; line-height:1.6; }
+  & .machine-local-filter { margin-block:12px; }
+  & .machine-local-filter > label, & .bounded-job-picker > label {
+    display:grid; gap:5px; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption);
+  }
+  & .machine-local-filter :is(input,select,button), & .bounded-job-picker select {
+    min-width:0; min-height:40px; font-size:var(--ax-text-ui); max-width:100%;
+  }
+  & .machine-local-filter :is(input,select), & .bounded-job-picker select { width:100%; }
+  & .bounded-job-actions[hidden] {display:none}
+  & .bounded-job-picker { margin-block:12px; }
+  & .bounded-job-next { line-height:1.65; margin-block:14px; }
 }

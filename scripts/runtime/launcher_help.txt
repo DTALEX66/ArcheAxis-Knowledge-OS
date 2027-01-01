@@ -7,6 +7,8 @@ Formal development builds (from the repository root with dependencies ready):
   See src-tauri/README.md for prerequisites. Neither command installs the app.
 
 Legacy compatibility only (Python HTTP service, no desktop):
-  bash run_all.sh / run_all.bat    Activate .venv, migrate, then serve.
-  run_windows.bat / run_windows.ps1    Prepare .venv with uv, then serve.
+  bash scripts/launch/run_all.sh / scripts/launch/run_all.bat
+    Activate .venv, migrate, then serve.
+  scripts/launch/run_windows.bat / scripts/launch/run_windows.ps1
+    Prepare .venv with uv, then serve.
   Pass --help to any of these scripts to show this message without changes.

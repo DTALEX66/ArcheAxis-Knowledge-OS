@@ -1,3 +1,4 @@
+import { productEdition, productVersion } from "../presentation/productIdentity";
 import { useEffect, useState } from "react";
 import { DataError, Loading } from "../components/RealData";
 import { getHome, type ActivityItemDto } from "../api/workspace";
@@ -141,7 +142,7 @@ export function WorkspaceSpace({ onNavigate }: { onNavigate: (id: SpaceId) => vo
       <div className="ws-header">
         <h1 id="ws-title">工作台</h1>
         <p className="ws-subtitle">
-          {version ? `星环知识系统 · 版本 ${version}` : "星环知识系统"}
+          {version && version !== productVersion ? `星环知识系统 · 版本 ${version}` : `星环知识系统 · ${productEdition}`}
         </p>
       </div>
 

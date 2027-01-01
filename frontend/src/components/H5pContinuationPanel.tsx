@@ -105,7 +105,7 @@ function H5pHistory() {
     {selected && <article aria-label="所选 H5P 外部观察">
       <p>固定知识版本 {selected.record.knowledge_version} · 外部观察 · 不计分</p>
       {selected.withdrawn ? <p>记录已撤回，仅供历史查阅。</p> : <>
-        <label>选择原始 H5P 课件<input type="file" accept=".h5p" disabled={busy}
+        <label className="exchange-choose-file" data-disabled={busy}><span>选择原始 H5P 课件</span><input type="file" accept=".h5p" disabled={busy}
           onChange={event => { setFile(event.target.files?.[0]); setError(""); setMessage(""); event.target.value = ""; }} /></label>
         {file && <p>{file.name}</p>}
         <button type="button" disabled={!file || busy} onClick={() => void downloadContinuation()}>核对原件并下载续做配置</button>

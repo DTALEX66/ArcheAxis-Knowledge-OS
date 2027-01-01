@@ -148,6 +148,65 @@ def test_run_lifecycle_and_confirmed_exact_scratch_reclaim(tmp_path):
     assert project_storage.status(repo)["runs"][0]["retention"] == "RUN_SCRATCH_RECLAIMED"
 
 
+def test_nested_scratch_removes_each_directory_once(tmp_path):
+    scratch = tmp_path / "scratch"
+    leaf = scratch / "node-compile-cache" / "v24" / "nested"
+    leaf.mkdir(parents=True)
+    (leaf / "chunk").write_bytes(b"regenerable")
+    (scratch / "empty").mkdir()
+    keep = tmp_path / "evidence"
+    keep.write_bytes(b"retained")
+    project_storage._remove_plain_tree(scratch)
+    assert not scratch.exists()
+    assert keep.read_bytes() == b"retained"
+
+
+@pytest.mark.parametrize("blocked", ["logs", "tmp"])
+def test_blocked_scratch_requires_reassessment_before_retry(tmp_path, monkeypatch, blocked):
+    repo = make_repo(tmp_path / "repo")
+    assert run_dev(repo, "partial").returncode == 0
+    run = run_directory(repo, "partial")
+    key = run_key(repo, "partial")
+    leaf = run / blocked / "nested"
+    leaf.mkdir()
+    (leaf / "busy").write_bytes(b"locked")
+    receipt = (run / "artifacts/execution.json").read_bytes()
+    plan = project_storage.build_plan(repo, grace_seconds=0)
+    path = repo / ".project-local/task-runtime/partial-plan.json"
+    dev.atomic_write_json(path, plan)
+    unlink = os.unlink
+
+    def block_file(target, *args, **kwargs):
+        if Path(target).name == "busy":
+            raise PermissionError("busy fixture")
+        return unlink(target, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "unlink", block_file)
+        with pytest.raises(PermissionError, match="busy fixture"):
+            project_storage.execute_reclaim(repo, path, [key], plan["plan_id"])
+    assert (leaf / "busy").read_bytes() == b"locked"
+    meta = metadata(run)
+    assert meta["scratch"]["state"] == "partial"
+    remaining = ["logs", "tmp"] if blocked == "logs" else ["tmp"]
+    assert meta["scratch"]["remaining"] == remaining
+    assert meta["retention"] == "REGENERABLE_RUN_SCRATCH"
+    ledger = json.loads((repo / ".project-local/task-runtime/run-ledger.json").read_bytes())
+    assert ledger["runs"][key]["scratch"] == meta["scratch"]
+    fresh = project_storage.build_plan(repo, grace_seconds=0)
+    assert sorted(fresh["candidates"][0]["paths"]) == remaining
+    if blocked == "tmp":
+        assert fresh["plan_id"] != plan["plan_id"]
+        with pytest.raises(ValueError, match="stale reclaim plan"):
+            project_storage.execute_reclaim(repo, path, [key], plan["plan_id"])
+    dev.atomic_write_json(path, fresh)
+    project_storage.execute_reclaim(repo, path, [key], fresh["plan_id"])
+    assert not (run / "logs").exists() and not (run / "tmp").exists()
+    assert metadata(run)["scratch"]["state"] == "reclaimed"
+    assert metadata(run)["scratch"]["removed"] == ["logs", "tmp"]
+    assert (run / "artifacts/execution.json").read_bytes() == receipt
+
+
 def test_reclaim_preserves_failed_pinned_referenced_unknown_and_non_regenerable(tmp_path):
     repo = make_repo(tmp_path / "repo")
     for run_id, code in (("ok-a", 0), ("ok-b", 0), ("bad", 7)):

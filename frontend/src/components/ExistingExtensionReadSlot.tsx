@@ -8,12 +8,12 @@ export const WORKSPACE_SETTING_LABEL:Record<WorkspaceSettingObservation,string>=
 };
 
 const observations:Record<Exclude<ResourceReadSlot["state"],"observed">,string>={
-  "not-read":"本轮尚未读取运行状态。",
-  "reading":"正在读取运行状态。",
-  "read-failed":"读取失败，当前运行状态未知。",
-  "unregistered":"未登记唯一运行路径，不能按相似名称判断。",
-  "not-observed":"返回列表没有对应运行路径，连接尚未确认。",
-  "ambiguous":"对应运行路径存在重复，拒绝推断连接状态。",
+  "not-read":"尚未核对当前状态。",
+  "reading":"正在核对当前状态。",
+  "read-failed":"读取失败，当前状态待确认。",
+  "unregistered":"没有独立操作入口；此来源可能仅用于内部组件或参考，不表示可直接使用。",
+  "not-observed":"当前连接尚未确认。",
+  "ambiguous":"收到不一致的连接信息，暂不能确认或变更。",
 };
 
 /** Reuses the resource detail area. No new action, permission grant or entry. */
@@ -23,7 +23,7 @@ export function ExistingResourceReadSlot({slot,healthLabel}:{slot:ResourceReadSl
     {slot.state==="observed"?<p>{WORKSPACE_SETTING_LABEL[slot.setting]}；连接状态{healthLabel(slot.health)}。</p>:<p>{observations[slot.state]}</p>}
     <details><summary>查看说明</summary>
       {slot.route?<RawReceiptButton label="资源连接详细信息" category="runtime" payload={{route:slot.route,state:slot.state,setting:slot.setting,health:slot.health}}/>:null}
-      <p>版本、许可与权限依据见历史登记。运行状态与工作区开关不能授予具体任务的执行权限。</p>
+      <p>版本、许可与权限历史依据可在下方查看。运行状态与工作区开关不能授予具体任务的执行权限。</p>
       <p>依赖是否齐备、当前任务是否获准、实际结果质量均尚未核实。</p>
     </details>
   </section>;

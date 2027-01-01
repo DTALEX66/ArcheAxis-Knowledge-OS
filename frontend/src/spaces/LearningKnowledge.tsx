@@ -1,38 +1,31 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { coreCommand, listKnowledgeLedger } from "../api/core";
 import { ApiError } from "../api/client";
-import type { DocumentsListDto, DocumentSummaryDto, DocumentSearchDto, KnowledgeLedgerDto, SearchDto } from "../api/generated/core-contract";
+import type { DocumentsListDto, DocumentSummaryDto, DocumentSearchDto, KnowledgeLedgerDto, SearchDto, KnowledgeDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { KnowledgeLedger } from "./CanonicalKnowledgeSpace";
-import { KNOWLEDGE_FILTERS, createKnowledgeReadGate, filterKnowledge, knowledgeBrowseOutcome, knowledgeRetryKind, mergeKnowledgeLedger, type KnowledgeFilter, type KnowledgeHit } from "./learningKnowledgeBrowse";
+import { readCurrentness } from "../components/KnowledgeCurrentnessNotice";
+import { createFixedKnowledgeAssessment } from "../presentation/knowledgeAssessment";
+import { AaosButton } from "../design-system/AaosPrimitives";
+import { KNOWLEDGE_FILTERS, createKnowledgeReadGate, filterKnowledge, knowledgeBrowseOutcome, knowledgeRetryKind, mergeKnowledgeLedger, type KnowledgeFilter, describeKnowledge } from "./learningKnowledgeBrowse";
 
 type Reading = { reference: ObjectReference; sha?: string };
 type BrowseRead = { key: string; pending: boolean; failed: boolean; retry?: "page" | "restart"; search?: SearchDto; ledger?: KnowledgeLedgerDto };
 
-const knowledgeStatus: Record<string, string> = { accepted: "已接受", candidate: "待审核", rejected: "已拒绝",
-  deprecated: "已弃用", superseded: "历史版本" };
-function describeKnowledge(row: KnowledgeHit) {
-  const label = knowledgeStatus[row.status] ?? "状态待核对";
-  if (row.currentness === "unavailable") return label + " · 有效状态待核对";
-  if (row.currentness === "superseded") return label + " · 已被后继版本替代";
-  if (row.status === "accepted") return label + (row.active && (row.currentness === undefined || row.currentness === "current") ? " · 当前有效" : " · 非当前");
-  return label;
-}
-
 /** The shelf contains identities only. Each visit, including Back, reads the
  * exact object again. A changed workspace must not retain the previous stack. */
-export default function LearningKnowledge({ openLibrary }: { openLibrary?: () => void }) {
+export default function LearningKnowledge({ openLibrary, onPractice }: { openLibrary?: () => void; onPractice?: (key:string)=>void }) {
   const working = useOptionalCoreWorkingState();
   if (working && (!working.server || working.server.recovery_requires_confirmation || working.status === "blocked")) {
     return <p role="status">请先核对工作区，再读取知识。</p>;
   }
   return <Shelf key={JSON.stringify([working?.server?.workspace_id, working?.server?.restore_epoch])}
-    openLibrary={openLibrary}/>;
+    openLibrary={openLibrary} onPractice={onPractice}/>;
 }
 
-function Shelf({ openLibrary }: { openLibrary?: () => void }) {
+function Shelf({ openLibrary, onPractice }: { openLibrary?: () => void; onPractice?: (key:string)=>void }) {
   const [stack, setStack] = useState<Reading[]>([]);
   const [notes, setNotes] = useState<DocumentsListDto>();
   const [busy, setBusy] = useState(false);
@@ -205,6 +198,61 @@ function Shelf({ openLibrary }: { openLibrary?: () => void }) {
     </div>
     {item && <PinnedReferencePanel key={stack.length} reference={item.reference} expectedDocumentSha={item.sha}
       learningBack={stack.length === 1 ? "返回知识列表" : "返回上一处"} onClose={back}
+      learningKnowledgeActions={onPractice?(knowledge,view)=>knowledge.status==="accepted"&&view.status==="accepted"&&view.currentness==="current"&&view.active?
+        <DirectKnowledgePractice knowledge={knowledge} onPractice={onPractice}/>:null:undefined}
       onOpenReference={reference => setStack(previous => [...previous, { reference }])}/>}
   </section>;
+}
+
+/** A reader is free to leave without any mutation. Only the explicit practice
+ * action uses the same Core route as the knowledge ledger, and it does not
+ * dispatch a course build, model, acceptance, review or mastery event. */
+function DirectKnowledgePractice({knowledge,onPractice}:{knowledge:KnowledgeDto;onPractice:(key:string)=>void}) {
+  const working=useOptionalCoreWorkingState();
+  const scope=working?.server;
+  const session=working?.session;
+  const life=useRef(false), lock=useRef(false), itemKey=useRef<string>();
+  const [busy,setBusy]=useState(false);
+  const [created,setCreated]=useState<string>();
+  const [message,setMessage]=useState("");
+  useEffect(()=>{life.current=true;return()=>{life.current=false;};},[]);
+  function current(){
+    if(!life.current)return false;
+    if(!working)return true;
+    const latest=session?.getSnapshot()??working;
+    return !!scope&&!!latest.server&&latest.server.workspace_id===scope.workspace_id&&
+      latest.server.restore_epoch===scope.restore_epoch&&!latest.server.recovery_requires_confirmation&&
+      latest.status!=="blocked"&&latest.status!=="recovery";
+  }
+  async function prepare(){
+    if(lock.current||created||!current())return;
+    lock.current=true;setBusy(true);setMessage("");
+    let writing=false;
+    try{
+      const fresh=await coreCommand<KnowledgeDto>("knowledge_get",{id:knowledge.knowledge_id});
+      if(!current())return;
+      const proof=readCurrentness(await coreCommand("knowledge_qualification",{id:knowledge.knowledge_id}),knowledge.knowledge_id);
+      if(!current())return;
+      if(fresh.knowledge_id!==knowledge.knowledge_id||!fresh.version||fresh.version!==knowledge.version||
+        fresh.body!==knowledge.body||fresh.status!=="accepted"||fresh.source_id!==knowledge.source_id||
+        fresh.anchor_id!==knowledge.anchor_id||proof.status!=="accepted"||proof.currentness!=="current"||!proof.active){
+        setMessage("此知识的有效状态或固定版本已变化，请返回核对；未建立练习。");return;
+      }
+      const key=itemKey.current??(itemKey.current="assessment_"+crypto.randomUUID());
+      writing=true;
+      if(!await createFixedKnowledgeAssessment(key,knowledge.knowledge_id,knowledge.source_id??null,knowledge.anchor_id??null,current))return;
+      setCreated(key);setMessage("已建立这版知识的独立练习，尚未作答或记录掌握。");
+    }catch{
+      if(current())setMessage(writing?"练习创建未完整核对，原知识已保留。重试只核对同一练习，不会另建题目。":"暂时无法核对此知识的有效状态；未建立练习。");
+    }finally{
+      lock.current=false;
+      if(current())setBusy(false);
+    }
+  }
+  return <div className="learning-path-context" aria-label="从当前知识练习">
+    {!created?<AaosButton disabled={busy} onClick={()=>void prepare()}>{busy?"正在核对…":"由此知识建立独立练习"}</AaosButton>
+      :<AaosButton onClick={()=>{if(current())onPractice(created);}}>打开本次练习</AaosButton>}
+    <p>可直接练习，不需要创建课程，也不调用 AI。</p>
+    {message&&<p role="status">{message}</p>}
+  </div>;
 }

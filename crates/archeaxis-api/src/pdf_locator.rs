@@ -98,3 +98,40 @@ pub(super) fn verify(
             && format!("{:x}", Sha256::digest(excerpt.as_bytes())) == checksum,
     )
 }
+
+/// Full page inventory from the latest succeeded native PDFium projection
+/// for this immutable original. No source_pages/OCR-child count, client claim
+/// or historical engine is accepted. A newer incompatible receipt fails closed.
+pub(super) fn page_count(conn: &Connection, source: &str, revision: &str) -> Option<u32> {
+    let (job, attempt, wire, metadata, loss): (String, i64, String, String, String) =
+        conn.query_row(
+            "SELECT j.job_id,a.attempt,a.request_json,o.metadata_json,o.content
+             FROM jobs j
+             JOIN job_attempts a ON a.job_id=j.job_id
+             JOIN job_outputs o ON o.job_id=a.job_id AND o.attempt=a.attempt AND o.kind='loss_report'
+             WHERE j.job_id=(SELECT newest.job_id FROM jobs newest
+                   WHERE newest.input_ref=?1 AND newest.kind='pdf' AND newest.state='succeeded'
+                   ORDER BY newest.rowid DESC LIMIT 1)
+               AND a.state='succeeded' AND a.attempt=(SELECT MAX(latest.attempt)
+                   FROM job_attempts latest WHERE latest.job_id=j.job_id)",
+            [source],
+            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
+        ).ok()?;
+    let request: Value = serde_json::from_str(&wire).ok()?;
+    let inputs = request["inputs"].as_array()?;
+    if attempt < 1 || request["job_id"] != job || request["attempt"] != attempt
+        || request["capability"] != "pdf.extract" || inputs.len() != 1
+        || inputs[0]["sha256"] != revision || inputs[0]["media_type"] != "application/pdf"
+        || verified_output(&metadata, &loss, "loss_report") != Some(true)
+    {
+        return None;
+    }
+    let receipt: Value = serde_json::from_str(&loss).ok()?;
+    let params = &receipt["params"];
+    if !archeaxis_application::attempts::pdfium_receipt_identity(
+        receipt["engine"].as_str()?, receipt["engine_version"].as_str()?, params, Some(revision),
+    ) {
+        return None;
+    }
+    u32::try_from(params["pages"].as_u64()?).ok().filter(|n| *n > 0)
+}

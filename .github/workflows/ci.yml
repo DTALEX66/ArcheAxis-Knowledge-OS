@@ -343,8 +343,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked compatibility dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Compile and import compatibility surface
         run: |
           python -m compileall -q app shared knowledge_base scripts
@@ -378,8 +380,10 @@ jobs:
 
       - name: Install locked minimal lint dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
 
       - name: Validate repository naming and encoding conventions
         run: python scripts/check_repository_conventions.py --source head
@@ -434,8 +438,10 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
       - name: Build wheel from locked backend
         run: |
-          uv export --frozen --only-group build --no-emit-project --format requirements-txt --output-file locked-build.txt
-          python -m pip install --require-hashes -r locked-build.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group build --no-emit-project --format requirements-txt --output-file "$artifacts/locked-build.txt"
+          python -m pip install --require-hashes -r "$artifacts/locked-build.txt"
           uv build --python "$(command -v python)" --wheel --no-build-isolation --out-dir .project-local/task-runtime/wheel-smoke/dist
           python - <<'PY'
           from pathlib import Path
@@ -502,8 +508,10 @@ jobs:
           # so a stale or shadowing distribution can never silently win again.
           PYTHONPATH: ""
         run: |
-          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file locked-runtime.txt
-          python -m pip install --require-hashes -r locked-runtime.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file "$artifacts/locked-runtime.txt"
+          python -m pip install --require-hashes -r "$artifacts/locked-runtime.txt"
           python -m pip install --no-deps --force-reinstall .project-local/task-runtime/wheel-smoke/dist/*.whl
           python -m pip check
           python -m pip uninstall --yes setuptools wheel jaraco.context
@@ -739,10 +747,12 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked browser test dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
-          uv export --frozen --only-group browser --no-emit-project --format requirements-txt --output-file locked-browser.txt
-          uv pip install --system --require-hashes -r locked-browser.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
+          uv export --frozen --only-group browser --no-emit-project --format requirements-txt --output-file "$artifacts/locked-browser.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-browser.txt"
       - name: Prepare preinstalled Chromium in the project cache
         run: |
           python - <<'PY'
@@ -804,8 +814,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked minimal runtime smoke dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          $artifacts = Join-Path $env:ARCHEAXIS_RUN_ROOT 'artifacts'
+          New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Migrate fresh Windows runtime
         env:
           ARCHEAXIS_DATA_DIR: ${{ runner.temp }}\cognitive-windows-runtime
@@ -841,10 +853,12 @@ jobs:
       - name: Install locked scheduler runtime
         shell: bash
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
-          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file locked-ci-adapters.txt
-          uv pip install --system --require-hashes -r locked-ci-adapters.txt
+          artifacts="$(cygpath -u "$ARCHEAXIS_RUN_ROOT")/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
+          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci-adapters.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci-adapters.txt"
           # Bind worker tests to the interpreter that received the locked adapters,
           # after setup-python rather than the runner's initial Python.
           python -B scripts/runtime/dev.py --github-env
@@ -940,7 +954,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Initialize project development paths
-        run: python -B scripts/runtime/dev.py --github-env
+        run: python -B scripts/runtime/dev.py --github-env --reserve-ci-runtime
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
@@ -951,6 +965,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          # Use the same project cache for the initial sync and the isolated runtime install.
+          cache-local-path: ${{ env.UV_CACHE_DIR }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Publish self-contained Avalonia desktop
         shell: pwsh
@@ -963,6 +979,10 @@ jobs:
       - name: Stage locked Python runtime
         shell: pwsh
         run: |
+          # Keep the exact commands in one actual producer process; do not
+          # treat the earlier runner environment export as an active PID.
+          $runtimeProducer = @'
+          $ErrorActionPreference = 'stop'
           uv sync --frozen --no-install-project
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $runtimeRunId = Split-Path -Leaf $env:ARCHEAXIS_RUN_ROOT
@@ -970,6 +990,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $runtimeCheckpoint = Join-Path $env:ARCHEAXIS_RUN_ROOT 'artifacts/ci-runtime-checkpoint.json'
           python -B -m desktop.scripts.prepare_bundle --repository . --destination .project-local/rt --run-id "$runtimeRunId" --ci-runtime-checkpoint "$runtimeCheckpoint" --storage-purpose "Locked runtime qualification" --storage-sharing "Shared cache and isolated runtime" --storage-retention-reason "Current job qualification evidence"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }
+          '@
+          $runtimeEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($runtimeProducer))
+          python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --claim-ci-runtime -- pwsh -NoProfile -NonInteractive -EncodedCommand "$runtimeEncoded"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Close unstarted CI runtime reservation
+        if: ${{ always() && env.ARCHEAXIS_RUN_ID != '' }}
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --cancel-ci-runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload fixed runtime checkpoint diagnostics
         if: ${{ always() }}
@@ -1034,8 +1066,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked contract check dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Run vNext contract structural gate
         run: python scripts/ci/check_vnext_contracts.py
       - name: Reject generated vocabulary drift
@@ -1068,12 +1102,16 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked worker regression dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Install locked adapter dependencies for worker regressions
         run: |
-          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file locked-ci-adapters.txt
-          uv pip install --system --require-hashes -r locked-ci-adapters.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci-adapters.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci-adapters.txt"
       - name: Run byte-faithful worker regressions and actual report schema
         run: python -B -m unittest discover -s tests/workers -p "test_*.py"
 
@@ -1091,7 +1129,7 @@ jobs:
       - name: Initialize project development paths
         working-directory: ${{ github.workspace }}
         run: |
-          python -B scripts/runtime/dev.py --github-env
+          python -B scripts/runtime/dev.py --github-env --reserve-ci-runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -1114,6 +1152,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          # Use the same project cache for the initial sync and the isolated runtime install.
+          cache-local-path: ${{ env.UV_CACHE_DIR }}
       - name: Resolve effective Cargo cache inputs
         id: cargo_cache
         run: python -B -m scripts.runtime.cargo_cache --profile fast --github-output
@@ -1156,7 +1196,12 @@ jobs:
       - name: Prepare the installed Python runtime
         id: desktop_runtime
         working-directory: ${{ github.workspace }}
+        shell: pwsh
         run: |
+          # Keep the exact commands in one actual producer process; do not
+          # treat the earlier runner environment export as an active PID.
+          $runtimeProducer = @'
+          $ErrorActionPreference = 'stop'
           $runtimeRunId = Split-Path -Leaf $env:ARCHEAXIS_RUN_ROOT
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --reserve
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -1178,6 +1223,18 @@ jobs:
             throw "the build runner's Node distribution has no LICENSE file"
           }
           python -m desktop.scripts.prepare_bundle --backend-candidate --repository . --destination .project-local/rt --core "$env:CARGO_TARGET_DIR/release/archeaxis-api.exe" --asr-model .project-local/cache/asr-models/faster-whisper-base --openmaic-node-dir "$nodeDir" --run-id "$runtimeRunId" --ci-runtime-checkpoint "$runtimeCheckpoint" --storage-purpose "Locked runtime qualification" --storage-sharing "Shared cache and isolated runtime" --storage-retention-reason "Current job qualification evidence"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }
+          '@
+          $runtimeEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($runtimeProducer))
+          python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --claim-ci-runtime -- pwsh -NoProfile -NonInteractive -EncodedCommand "$runtimeEncoded"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Close unstarted CI runtime reservation
+        if: ${{ always() && env.ARCHEAXIS_RUN_ID != '' }}
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --cancel-ci-runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload fixed runtime checkpoint diagnostics
         if: ${{ always() }}
@@ -1400,7 +1457,7 @@ jobs:
       - name: Initialize project development paths
         working-directory: ${{ github.workspace }}
         run: |
-          python -B scripts/runtime/dev.py --github-env
+          python -B scripts/runtime/dev.py --github-env --reserve-ci-runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Create short build path junction (NSIS MAX_PATH)
@@ -1417,6 +1474,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          # Use the same project cache for the initial sync and the isolated runtime install.
+          cache-local-path: ${{ env.UV_CACHE_DIR }}
       - uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
         with:
           node-version: "22"
@@ -1484,7 +1543,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prepare the installed Python runtime
         working-directory: ${{ github.workspace }}
+        shell: pwsh
         run: |
+          # Keep the exact commands in one actual producer process; do not
+          # treat the earlier runner environment export as an active PID.
+          $runtimeProducer = @'
+          $ErrorActionPreference = 'stop'
           $runtimeRunId = Split-Path -Leaf $env:ARCHEAXIS_RUN_ROOT
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --reserve
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -1501,6 +1565,18 @@ jobs:
             throw "the build runner's Node distribution has no LICENSE file"
           }
           python -m desktop.scripts.prepare_bundle --backend-candidate --repository . --destination .project-local/rt --core "$env:CARGO_TARGET_DIR/release/archeaxis-api.exe" --asr-model .project-local/cache/asr-models/faster-whisper-base --openmaic-node-dir "$nodeDir" --run-id "$runtimeRunId" --ci-runtime-checkpoint "$runtimeCheckpoint" --storage-purpose "Locked runtime qualification" --storage-sharing "Shared cache and isolated runtime" --storage-retention-reason "Current job qualification evidence"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }
+          '@
+          $runtimeEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($runtimeProducer))
+          python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --claim-ci-runtime -- pwsh -NoProfile -NonInteractive -EncodedCommand "$runtimeEncoded"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Close unstarted CI runtime reservation
+        if: ${{ always() && env.ARCHEAXIS_RUN_ID != '' }}
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --cancel-ci-runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload fixed runtime checkpoint diagnostics
         if: ${{ always() }}
@@ -1666,6 +1742,54 @@ jobs:
           if (-not $sevenzip) { $sevenzip = 'C:/Program Files/7-Zip/7z.exe' }
           python -B scripts/ci/prepare_windows_ocr.py --project-root . --root .project-local/task-runtime/aaos01-ocr-tools --sevenzip $sevenzip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare actual hosted Windows display for the native default viewport
+        shell: powershell
+        run: |
+          # This changes only the disposable GitHub-hosted runner's display.
+          # Do not force the app window past the physical work area or emulate CSS viewport.
+          $receiptPath = '.project-local/task-runtime/aaos01-webdriver/display-preflight/receipt.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $receiptPath) -Force | Out-Null
+          $receipt = [ordered]@{schema='archeaxis/native-display-preflight/v1'; status='WAITING'; required_startup_work_area=@{width=1344;height=896}; scope='HOSTED_DISPLAY_PRECONDITION_ONLY'}
+          try {
+            if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+              throw 'Real Windows display preparation is limited to disposable GitHub-hosted runners'
+            }
+            Add-Type -AssemblyName System.Windows.Forms
+            function Get-PrimaryDisplayObservation {
+              $screen = [System.Windows.Forms.Screen]::PrimaryScreen
+              if ($null -eq $screen) { throw 'No primary Windows display available' }
+              return [ordered]@{device=$screen.DeviceName; bounds_width=$screen.Bounds.Width; bounds_height=$screen.Bounds.Height; work_width=$screen.WorkingArea.Width; work_height=$screen.WorkingArea.Height}
+            }
+            $receipt.before = Get-PrimaryDisplayObservation
+            $receipt.after = $receipt.before
+            if ($receipt.before.work_width -lt 1344 -or $receipt.before.work_height -lt 896) {
+              $displayCommand = Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue
+              $receipt.supported_command = ($null -ne $displayCommand)
+              if ($null -eq $displayCommand) {
+                throw 'Required native work area unavailable; Windows Set-DisplayResolution is not supported on this runner'
+              }
+              $receipt.requested_physical_mode = @{width=1920;height=1080}
+              Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+              $deadline = [DateTime]::UtcNow.AddSeconds(10)
+              do {
+                $receipt.after = Get-PrimaryDisplayObservation
+                if ($receipt.after.work_width -ge 1344 -and $receipt.after.work_height -ge 896) { break }
+                Start-Sleep -Milliseconds 250
+              } while ([DateTime]::UtcNow -lt $deadline)
+            }
+            if ($receipt.after.work_width -lt 1344 -or $receipt.after.work_height -lt 896) {
+              throw 'Required native work area unavailable after real Windows display preparation'
+            }
+            # Still require measured logical WebView 1280x800 on each installed launch.
+            $receipt.status = 'PASS_DISPLAY_PRECONDITION'
+          } catch {
+            $receipt.status = 'ENVIRONMENT_VIEWPORT_UNAVAILABLE'
+            $receipt.error = $_.Exception.Message
+            throw
+          } finally {
+            $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $receiptPath -Encoding utf8
+            $receipt | ConvertTo-Json -Depth 6 -Compress | Write-Output
+          }
       - name: Verify the installed NSIS lifecycle
         shell: pwsh
         env:

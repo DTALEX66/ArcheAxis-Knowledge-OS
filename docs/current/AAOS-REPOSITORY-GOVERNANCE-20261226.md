@@ -2,7 +2,9 @@
 
 > 本文是 DSH 治理线与最终收尾的工程记录，不是产品能力或发布声明；现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史批次原样保留供追溯；**最终冻结身份、同版验收结果、主线关系和旧本地库退役以 §12 与唯一执行记录为准**。
 
-> **最终状态（2026-12-26）**：唯一新权威候选分支为 `release/aaos-authority-20261226`，从 `integration/aaos-current@0c23b377` 继续，包含 CODEX 最终前端 `c34c7924`（运行时 `e6edbaba`）、DSH R4.1 后端/合同 `438b3f1f`（代码 `c94f4436`）、治理 `a986936a` 与本轮修复。候选在冻结合同树完成同版验收后，以正常受保护快进替换 `main`；旧 `main` `e094837a…` 与全部有效历史保存在 `archive/aaos-history`。旧本地仓库 `D:\All projects\ArcheAxis-Knowledge-OS` 只在四道退役硬门全部通过后删除。精确 commit/tree、验证计数与最终归档 SHA 见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)与附注标签 `authority-aaos-20261226`。
+> **2026-12-27 复核**　以下保留各批记录。主线已快进，封存的工程结果包含失败项。历史恢复改用 [226 项原字节修复提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/838f683e43c1e601d8c9c3ed3692b95c7df627d7)。最新资格及标签身份读[接续入口](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)。
+
+> **原计划（2026-12-26）**：唯一新权威候选分支为 `release/aaos-authority-20261226`，从 `integration/aaos-current@0c23b377` 继续，包含 CODEX 最终前端 `c34c7924`（运行时 `e6edbaba`）、DSH R4.1 后端/合同 `438b3f1f`（代码 `c94f4436`）、治理 `a986936a` 与本轮修复。候选在冻结合同树完成同版验收后，以正常受保护快进替换 `main`；旧 `main` `e094837a…` 与全部有效历史保存在 `archive/aaos-history`。旧本地仓库 `ArcheAxis-Knowledge-OS` 只在四道退役硬门全部通过后删除。精确 commit/tree、验证计数与最终归档 SHA 见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)与附注标签 `authority-aaos-20261226`。
 
 ## 1. 分工与边界
 
@@ -203,7 +205,8 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 | `docs/taskpacks/` | **CURRENT 活动任务包** | `docs/taskpacks/aaos-ui-first-20261009/**` 是 `active_taskpack`、冻结登记、H01 与能力目录的门禁输入；不得移出。 |
 | `reports/` | **CURRENT 证据/待治理** | `reports/current/README.md` 是现行证据入口；`reports/history/**` 仍被模型供应商许可证证据、审计引用等读取，待与对应消费者迁移；不是运行许可。 |
 | `workspace/` | **待后续治理** | `workspace/intake` 中有当前门禁/合同测试输入（例如 local pinned packaging、Sideglass authority 输入）；本轮未动，不对其做安全删除。 |
-| `.github/`、`.project/`、`.worklab/`、`.cargo/`、`.gitattributes`、`.gitignore`、`.gitleaks.toml`、`.ignore`、`.pre-commit-config.yaml`、`pyproject.toml`、`uv.lock`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`Directory.Build.props`、`ecosystem.config.cjs`、`conftest.py`、`requirements.txt`、`run_all.*`、`run_windows.*` | **CURRENT 构建/治理配置** | CI、锁文件、工具链与仓库门禁的真实输入；`.gitleaks.toml` 是安全配置，治理未放宽。 |
+| [scripts/launch/](../../scripts/launch/) | 兼容启动器 | 原根目录四个脚本和 PM2 配置按 [现行目录索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230) 迁移。 |
+| `.github/`、`.project/`、`.worklab/`、`.cargo/`、`.gitattributes`、`.gitignore`、`.gitleaks.toml`、`.ignore`、`.pre-commit-config.yaml`、`pyproject.toml`、`uv.lock`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`Directory.Build.props`、`conftest.py`、`requirements.txt` | **CURRENT 构建/治理配置** | CI、锁文件、工具链与仓库门禁的真实输入；`.gitleaks.toml` 是安全配置，治理未放宽。 |
 | `README.md`、`AUTHORITY.md`、`PROJECT_CURRENT.md`、`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`DECISION_SUPERSESSION_LEDGER.yaml`、`DIRECTORY_AUTHORITY.yaml`、`PROJECT_CONTRACT.yaml`、`LEGACY_MANIFEST.yaml`、`THIRD_PARTY_NOTICES.md`、`SECURITY.md`、`LICENSE`、`CHANGELOG.md`、`AAOS-资料索引.md` | **CURRENT 入口/合同/许可/导航** | 入口与合同单一权威；`LEGACY_MANIFEST.yaml` 当前是六根门禁视图（见 §4.5），不是全量历史库存的替代；`AAOS-资料索引.md` 指向本地归档与外部原件。 |
 
 - 已从顶层移除的只有 `assets/`（其唯一内容 `assets/astryn-full/**` 已按 §4.1 退役）；正式前端与陪伴素材继续在 `frontend/src/assets/`、`frontend/src/companion/assets/` 的唯一位置，不能因资产根消失而丢失。
@@ -212,7 +215,7 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 ## 11. 2026-12-26 合流候选与独立云端检出
 
 - 单一合流结果：`integration/aaos-current` 从 `785c523b…` 快进到 **`1b9cb530089e47c9348e4862985d6bc07c2d1c76`**（tree `343e186aacafdec4d3dc2044955d782853642ff8`），合并治理 `a38a20c7…` 与 CODEX `c34c7924…`。`main` 仍为 `e094837a…`。
-- 独立云端检出：在 `D:\All projects\_AAOS-Governance-Verify-20261226` 用 `git clone --filter=blob:none --no-checkout --depth 1 --single-branch --branch integration/aaos-current` 从 GitHub 实际检出；`--is-shallow-repository` 为 true。核对 HEAD/tree 与远端一致、tracked 6,713、`PROJECT_CURRENT.md` 可读、治理记录与 manifest 存在、全部已退役前缀不在树中。
+- 独立云端检出：在 `_AAOS-Governance-Verify-20261226` 用 `git clone --filter=blob:none --no-checkout --depth 1 --single-branch --branch integration/aaos-current` 从 GitHub 实际检出；`--is-shallow-repository` 为 true。核对 HEAD/tree 与远端一致、tracked 6,713、`PROJECT_CURRENT.md` 可读、治理记录与 manifest 存在、全部已退役前缀不在树中。
 - 同一最小克隆抓取 `archive/aaos-history`（blobless、depth 1）：tip `57dcba58…`；snapshots 含 `main-e094837a`、`dsh-r41-afbfb9e0`、`candidate-53429a6a`、`local-stash-03eed166`；`main-e094837a` 子树 SHA 实测为 `5f10361c13c45f85a9ee5e1ad8a5fea440d24e96`，等于旧 main tree；可从快照读出 `PROJECT_CURRENT.md`。这证明历史恢复不依赖本地旧对象。
 - 闭包回归：`tests/integrations/test_openmaic_slide_actions_replay.py`、DeepTutor worker/response recovery、SBOM 范围内 154 passed / 8 skipped；`tests/test_release_sbom_coverage.py` 的 33 项失败在 CODEX 基线 `c34c7924` 上同样存在（如 `vendor/classroom-1.7.1/ORIGINALS.json` 的 source-only identity mismatch），不是治理裁剪引入。
 - 本次独立检出只是对 `integration/aaos-current@1b9cb530` 与归档分支的云端可检出/可恢复核验；不替代 Owner 视觉签收、同版完整业务验收或 main 晋升授权。四硬门与旧仓库删除仍未完成。
@@ -238,5 +241,5 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 
 ### 12.4 最终验收、换代与退役
 
-- 源码候选 `C1 = 9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）；证据封存提交 `C2` 是本页所在提交的纯文档子提交，最终 `main`/`release/aaos-authority-20261226` 与附注标签 `authority-aaos-20261226` 指向它。历史归档最终 `a1f82c29a22dc3053663cdf4a55663996eec990c`（tree `5eb20460cfbae2b346bda66df9d33fd9e9972118`，标签 `archive-local-retirement-20261226`）包含 227 文件本地退役保全载荷；私有恢复根 `D:\All projects\AAOS-Retirement-Recovery-20261226` 保存 34 区/1,664,579 文件与 231 文件恢复套件校验 PASS。精确同版验收计数、残留失败、四硬门、删后新浅克隆读数统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节及附注标签；本页不重复滚动状态，避免第二份互漂记录。
+- 源码候选 `C1 = 9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）；证据封存提交 `C2` 是 C1 的纯文档子提交，最终 `main`/`release/aaos-authority-20261226` 与附注标签 `authority-aaos-20261226` 指向它。历史归档最终 `a1f82c29a22dc3053663cdf4a55663996eec990c`（tree `5eb20460cfbae2b346bda66df9d33fd9e9972118`，标签 `archive-local-retirement-20261226`）包含 227 文件本地退役保全载荷；私有恢复根 `AAOS-Retirement-Recovery-20261226` 保存 34 区/1,664,579 文件与 231 文件恢复套件校验 PASS。精确同版验收计数、残留失败、四硬门、删后新浅克隆读数统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节及附注标签；本页不重复滚动状态，避免第二份互漂记录。
 - 保留边界：剩余 `docs/history`/`docs/authority`/`workspace/intake` 仍承担现行门禁/合同测试输入，不按目录名盲删；移动端 6 视觉槽与真机、真实模型/SDK/公网、安装包签名/发布、Owner 逐页视觉签收等仍未完成，不能写成已实现或已验收。

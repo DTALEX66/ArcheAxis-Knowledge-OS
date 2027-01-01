@@ -1,6 +1,6 @@
 # Directory Authority Index
 
-> **现行入口**：任务与授权按[活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度按其指定的唯一执行记录。UI 原稿、索引与归档仅沿[唯一 UI 设计入口](current/AAOS-UI-AUTHORITY.json)（SUP-042）。正式宿主实现和品牌沿 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。文件身份及旧路径按[路径身份路由](current/AAOS-AUTHORITY-ROUTES.json)分类。
+> **现行入口**：任务与授权按[活动指针](current/AAOS-ACTIVE-EXECUTION.json)，实际进度按其指定的唯一执行记录。UI 原稿、索引与归档仅沿[唯一 UI 设计入口](current/AAOS-UI-AUTHORITY.json)（SUP-044；SUP-042 为历史）。正式宿主实现和品牌沿 [SUP-037 融合工作区](current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128)与 [SUP-038 品牌规范](truth/NAMING_CONTRACT_V2.md#active-vector-brand)。文件身份及旧路径按[路径身份路由](current/AAOS-AUTHORITY-ROUTES.json)分类。
 
 > **2026-10 历史快照**：当时选择了 [UI 优先 TaskPack](taskpacks/aaos-ui-first-20261009/TASKPACK.md)和 G01，仓库收敛记录见[当时接续](history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md)。旧布局、五主题和任务暂停状态按原日期保存在历次决定中。
 > 平台指令优先；平台范围内用户当前明确决定优先于项目旧描述。此文档同步不授予 commit、push、merge、发布、私人账户/会话访问或恢复暂停的云端任务权限；本机资源索引不是云端权限。
@@ -10,6 +10,26 @@
 > It names what a path is; it does not authorize a move, cleanup or deletion.
 
 本机具体资源根以 [共享资源路径索引](SHARED_RESOURCE_PATH_INDEX.md) 为准：共用模型、外置工具、绿色软件、绿色版真实资料库、项目测试资料库分属不同职责。不得把真实资料库当测试目录或把共享库当本项目清理对象。
+
+<a id="directory-retirement-20261230"></a>
+## 目录收敛与原件恢复
+
+[路径清单](../config/governance/directory-retirement-20261230.json)记录原树、逐组成员与大小。目录组取原树前缀减去保留清单，其余组逐个列出。每组按原路径排序，以 UTF-8 编码的路径、Git blob、十进制字节数、原件 SHA-256 用 NUL 分隔，每行 LF，再对全组计算 SHA-256。旧目录中冻结的相对引用在原树中解释。目录清单不授权任何操作。
+
+历史分支 [归档提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/09ad69db3e36802748418df847841b95ca56d293) 的第二父提交是 [迁移前原树](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783)。短历史检出须先取回该提交的 Git 对象。执行以下命令时将原路径替换为要核实的文件。可用 `git worktree add --detach <独立空目录> 5d9c5d88d2575825c46e3faafa262355d3621783` 只读查看完整原件，禁止向现行树批量还原。
+
+~~~sh
+git fetch --no-tags origin archive/aaos-history
+git rev-parse 09ad69db3e36802748418df847841b95ca56d293^2
+git ls-tree -rl 5d9c5d88d2575825c46e3faafa262355d3621783 -- <original-path>
+git show 5d9c5d88d2575825c46e3faafa262355d3621783:<original-path>
+python -B scripts/maintenance/authority_routes.py --resolve <original-path>
+python -B scripts/maintenance/check_repository_governance.py
+~~~
+
+- [开源吸收证据](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/history/oss-absorption-evidence/)与[旧归并资料](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/history/repository-consolidation-20261019/)由离线 Git 读取器按原清单逐字节还原。缺失、改写或重复引入均会阻断校验。
+- [旧交接](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/handoff/)、[方案](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/architecture/imported-designs/)、[早期收件](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/workspace/intake/)和旧报告只作历史凭据。原始设计交付、有效开源清单、任务包合同、535 项业务归位和 26 项预留仍可沿现行索引查阅。
+- 兼容启动器与 PM2 配置在 [scripts/launch/](../scripts/launch/)，不创建新根入口。工作树本地构建、临时证据和私有业务材料不参与此迁移。
 
 ## Authoritative topology
 
@@ -22,13 +42,15 @@ denied for commit.
 
 | Path / surface | Class | Canonical role | Normalization rule |
 | --- | --- | --- | --- |
-| `app/`, `shared/`, `knowledge_base/`, `inspiration_research/` | `LEGACY_SOURCE` / `MIGRATION_DONOR` | Preserved Python-era product/domain implementation for Green compatibility, recovery and migration. It is not the formal vNext desktop/Core or isolated Python-worker boundary. Existing legacy aggregates keep their current single writer until a validated, aggregate-specific migration. | Inventory consumers and writer ownership before changing a module boundary. |
+| `app/`, `knowledge_base/`, `inspiration_research/` | `COMPATIBILITY_SHIM` | `app/main.py` mounts both APIs. Worker staging still uses selected app modules. | Keep the existing import graph. |
+| `Inspiration-Research/`, `archeaxis/` | `COMPATIBILITY_SHIM` | Dynamic facade and scheduler imports in `test_knowledge_research_facades.py`, `test_e2e_workflows.py` and legacy consumers. | Migrate these consumers before retiring paths. |
+| `shared/`, `shared-contracts/`, `contracts/` | `SOURCE` / `COMPATIBILITY_SHIM` | `stage_backend_runtime.py` packages adapters. The workspace and plugin validators load the two root schemas. | Keep independent of generated contracts in `packages/`. |
 | `apps/ArcheAxis.Desktop/` | `MIGRATION_DONOR` | Preserved Avalonia behavior and recovery reference under SUP-022 | Absorb qualified behavior into the formal host; retain old assets and do not claim installed takeover or Owner acceptance from this classification. |
 | `crates/`, `services/python-workers/`, `packages/contracts/` | `SOURCE` | Rust Core, isolated capabilities, shared contracts | One vNext writer; actual protocol output must be validated. |
 | `frontend/` | `SOURCE` | Formal React/TypeScript/Vite product UI under SUP-022 | Finite HostAdapter commands and generated contracts; no direct database, arbitrary file or Shell access. |
 | `src-tauri/` | `SOURCE` | Formal Tauri 2 host under SUP-022 | Own Core lifecycle and finite authenticated business bridge; Rust Core remains the sole canonical writer. |
 | `mobile/` | `LOCAL_COMPANION` | 纯本地手机伴侣、协议和离线包测试；不持有或写入业务主库 | Rust Core 仍为唯一写入方；手机目录内的运行证据与真实 Windows／手机验收分开。跟踪文件登记并不授予写入通道，未授权路径仍按目录规则默认拒绝。 |
-| `desktop/`, `desktop/bootstrap/` | `COMPATIBILITY_SHIM` | Separate recovery shell/fallback | Preserve until its production-use matrix and G1 gate close. |
+| `desktop/`, `desktop/bootstrap/` | `SOURCE` / `COMPATIBILITY_SHIM` | The formal Tauri host imports the bridge in `desktop/src-tauri/`. Packaging uses bootstrap and NSIS verification. | Preserve those live consumers and the recovery subset. |
 | `docs/current/`, `docs/truth/`, `docs/taskpacks/`, `docs/history/` | `CURRENT_RECORD`, `TRUTH_RECORD`, `PLAN`, `HISTORY` | Evidence, current records, plans and historical snapshots | Classify and link before archival; history is not deletion evidence. |
 | `.hermes/` | `LEGACY_MIXED_PRESERVE` | Historical mixed assets; regenerability unverified | No new development writes; no blanket deletion. |
 | `.project-local/` | `IGNORED_DEVELOPMENT` | Per-worktree/run state, caches and builds | Use `scripts/runtime/dev.py`; retained evidence is not disposable cache. |
@@ -37,6 +59,8 @@ denied for commit.
 | Shared tool/model libraries | `EXTERNAL_BOUNDARY` | Reusable machine-local dependencies | May be consumed by declared path; never absorbed or reorganized by this repository. |
 
 ## 现行仓库目录校验
+
+归档定位另跑 `python -B scripts/maintenance/check_repository_governance.py`。完整对象库直接核对 Git 对象。若按 `blob:none` 检出并有归档提交，用定位表的归档提交、快照路径和原目录运行 `git rev-parse <commit>:<path>` 取得目录树编号。将本仓 GitHub Git Trees API 的 `git/trees/<oid>?recursive=1` 原始 JSON 存入 `.project-local/cache/archive-trees/<oid>.json`。校验器逐项比对本地 Git 树、已在本地的对象大小和定位表，拒绝不完整、错源或不一致的元数据。该结果只证明定位信息。
 
 在现行集成分支的独立工作树运行 `python scripts/check_path_conventions.py`。它只核对 Git 跟踪路径的归属、历史测量和根目录角色，不代替体积、发布或运行验收。历史测量提交须存在于本地；浅克隆缺少该提交时，补取记录所指的 Git 对象后再跑，不跳过。体积及生成输出走下方已有存储检查，不复制成第二套目录规范。
 
@@ -52,6 +76,14 @@ denied for commit.
 - **正式 worker 供体**：当前正式装配仍直接读取 `app/contracts/courseware_v1.py`、`app/contracts/general_learning_v1.py`、`app/adapters/courseware_lesson.py`、`shared/approved_paths.py`、`shared/obsidian_projection.py`、`shared/learning_scheduler.py`、`shared/safe_http.py`、`shared/file_detection.py`、`shared/compat/` 中 Anki 相关模块、`shared/mcp_surface.py`、`shared/core_client.py`、`shared/models/magika/` 以及 `shared-contracts/adapters/llm/litellm_adapter.py`。以 `scripts/release/stage_backend_runtime.py`、对应 worker 的加载路径、package data、锁文件与来源摘要作为迁移输入，不另建第二业务写入者。
 - **角色供体与恢复原件（2026-12-26 已退役归档）**：`assets/astryn-full/` 的 217 文件 / 571,432,452 字节已于 2026-12-26 整体退役，只保留在 `archive/aaos-history` 的固定提交 `32d268680d359ecbe1ea754d81e3b11d80b4ac8f`（`docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full/`）。逐文件原路径、原 Git blob、字节数、SHA-256 与恢复命令见[归档素材定位表](current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json)；`DIRECTORY_AUTHORITY.yaml` 已将 `assets/astryn/**`、`assets/astryn-full/**` 设为 `deny-commit`。正式会话使用的状态位图独立位于 `frontend/src/companion/assets/`，来源由 `frontend/src/companion/PROVENANCE.json` 绑定；旧126条同字节文件的恢复映射随其历史一起归档。外部源仓库、私有状态、原始用户资料未进入该次归档。
 - **执行顺序**：先以逐路径所有权、业务/装配/测试/归档消费者、旧路径和回退定位形成 AX-DIR-010 兼容记录；对确认无活动消费者且有固定历史原件的独立载荷，可先作小批退役并保留索引。再由兼容/非 UI 维护线逐个迁移正式供体到明确 worker 边界，保持兼容导入和安装侧相对路径，实测同身份 Core/worker、正式装配与固定版本恢复；最后才审阅其余 Green 兼容聚合与恢复壳是否达退役条件。不得为整理目录跳过历史原件检查或降低现行构建、合同和恢复门禁。
+
+### 2026-12-28 · 旧交接记录
+
+2026 年 9 月至 12 月的 23 份旧接手与计划记录共 54,130 字节，已在[历史分支固定提交的原路径](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/7087a94e2869bff30548adb33c769e2446deba69/workspace/intake)逐件核对。当前源树只保留这些记录的[恢复索引](../config/governance/historical-intake-20261228.json)。索引记录来源提交、两侧目录树、每份原件的路径、字节数、Git 对象和 SHA-256。需要恢复时按归档提交和同名路径单独读取，在隔离目录核对身份。
+
+两份仍被原始清单引用的记录继续保留。旧目录名不能单独决定是否移出。现有验收门实际读取的证据、许可、兼容测试和原件定位继续按各自合同保管。当前决策和进度仍从本页顶部的现行入口读取。
+
+此后又逐字节核对 6 份旧资料，共 150,634 字节。原路径与历史分支固定提交一致，包括[根目录迁移记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/ROOT-RELOCATIONS.md)、[2026 年 10 月 24 日交接及清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/7087a94e2869bff30548adb33c769e2446deba69/docs/history/trae-agent-handoff-20261024)和[10 月 28 日交接、原文及映射](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/7087a94e2869bff30548adb33c769e2446deba69/docs/history/session-handoff-20261028-ui-followup)。恢复时可在空目录按固定提交取回原文件，再与候选 `ebf72f6c` 同路径的 Git 对象核对。10 月 8 日的复用交叉表清单仍是归档映射的直接输入，继续在原位保管。
 
 ## Required records before a move
 
@@ -153,6 +185,12 @@ Owner 2026-10-30 追加外溢数据追踪、迁移和清理，沿活动指针的
 新产物先复用共享输入/原地准备并沿canonical run落点；替代者可用后退役旧生成副本，测试终态复核其temp/cache，当前仍需调试的最新版保留。固定增长基线只在已授权实际治理批次后更新，禁止逐包自动上调掩盖累计增长。现有>=1GiB便携producer门禁继续执行；其他producer的自动保留/增长门禁未全面覆盖，不能把本规则或NO_NEW_GROWTH_TRIGGER当作自动清理已经实现。
 
 <a id="continued-storage-governance"></a>
+
+### 合流存储边界
+
+**2026-12-29 合流保留边界**　`build/` 中的共享和分工作树编译缓存可重建，现阶段保留。`runs/` 保存候选、签收、失败诊断及恢复证据。成功、可再生、租约已释放且通过宽限期、引用、路径和链接检查的 `tmp/`、`logs/` 才能进入精确回收计划。中断时只记录已移除的完整目录，剩余项重新计量和确认。当前只做实测与 dry-run，恢复核验和 Owner 批准前不执行回收。
+
+正式源码和锁文件用 Git 及受控归档保全。历史原件保留来源、哈希及恢复路径。真实用户库和原件由产品备份恢复流程管理，始终排除在工程回收之外。可再生的 `node_modules`、临时构建与运行库不提交，绑定候选的产物及证据单独保留。
 
 ### 持续清理与已核验范围
 

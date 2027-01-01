@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_DEVELOPMENT_VERSION = "0.6.14"
+EXPECTED_DEVELOPMENT_VERSION = "0.1.0"
 
 
 def test_development_version_is_one_truth_across_runtime_and_desktop_surfaces() -> None:
@@ -41,16 +41,29 @@ def test_development_version_is_one_truth_across_runtime_and_desktop_surfaces() 
     assert "ArcheAxis.Knowledge-v${{ steps.resolve_version.outputs.release_version }}-Windows-x64-Setup.exe" in release_workflow
     assert f"`frontend/package.json` 的源码版本为 `{EXPECTED_DEVELOPMENT_VERSION}`" in readme
     assert "不据此宣称该版本已发布、安装或完成整体验收" in readme
-    assert f"源码版本为 `{EXPECTED_DEVELOPMENT_VERSION}`" in status
+    assert "源码版本为 `0.6.14`" in status  # Frozen historical status, not the current version.
+    assert "V0.1 BETA（内部测试版）" in readme
+    for config in (formal_tauri, tauri):
+        assert "V0.1 BETA（内部测试版）" in config["bundle"]["shortDescription"]
+        assert "V0.1 BETA（内部测试版）" in config["bundle"]["copyright"]
+    assert formal_tauri["identifier"] == "com.archeaxis.workspace"
+    assert formal_tauri["productName"] == manifest["product"]["english_name"] == "ArcheAxis Knowledge"
+    assert "productEdition" in (ROOT / "frontend/src/spaces/StitchSettingsSpace.tsx").read_text(encoding="utf-8")
+    for prefix in ("src-tauri", "desktop/src-tauri"):
+        locked = tomllib.loads((ROOT / prefix / "Cargo.lock").read_text(encoding="utf-8"))
+        root_crate = tomllib.loads((ROOT / prefix / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+        assert [p["version"] for p in locked["package"] if p["name"] == root_crate["name"]] == [EXPECTED_DEVELOPMENT_VERSION]
+    assert formal_tauri["bundle"]["windows"]["allowDowngrades"] is False
+    assert tauri["bundle"]["windows"]["allowDowngrades"] is False
     assert f'summary["version"] == "{EXPECTED_DEVELOPMENT_VERSION}"' in lifecycle
     assert f'summary["tag"] == "v{EXPECTED_DEVELOPMENT_VERSION}"' in lifecycle
 
 
-def test_source_release_remains_private_development_state() -> None:
+def test_source_release_remains_private_beta() -> None:
     manifest = json.loads((ROOT / "app/release-manifest.json").read_text(encoding="utf-8"))
     assert manifest["release"] == {
         "status": "unreleased",
-        "channel": "development",
+        "channel": "beta",
         "public": False,
     }
 

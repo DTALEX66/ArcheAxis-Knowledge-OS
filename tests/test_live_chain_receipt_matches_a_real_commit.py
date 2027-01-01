@@ -28,7 +28,8 @@ def test_refresh_routes_new_receipts_to_an_isolated_run_without_overwriting_hist
     before = hashlib.sha256(RECEIPT.read_bytes()).hexdigest()
     first, second = refresh.receipt_target(), refresh.receipt_target()
     assert first != second
-    assert first.is_relative_to(ROOT / ".project-local" / "runs")
+    from scripts.runtime import dev
+    assert first.is_relative_to(dev.owners(ROOT)[0] / ".project-local" / "runs")
     assert first.parent.is_dir() and not first.exists()
     assert hashlib.sha256(RECEIPT.read_bytes()).hexdigest() == before
 

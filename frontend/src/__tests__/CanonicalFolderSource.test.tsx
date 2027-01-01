@@ -1,7 +1,7 @@
 import {beforeEach,expect,it,vi} from "vitest";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {createHash,webcrypto} from "node:crypto";
-import {CanonicalLibrarySpace} from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace as CanonicalLibrarySpace } from "./archive/ArchivedLibrarySpace";
 const fixture=vi.hoisted(()=>({call:vi.fn(),revision:""}));
 vi.mock("../api/core",()=>({coreCommand:fixture.call}));
 vi.mock("../components/FolderIngest",()=>({FolderIngest:({onOpenSource}:{onOpenSource?:(id:string,job?:string,revision?:string)=>void})=><><button onClick={()=>onOpenSource?.("src_folder","job_folder",fixture.revision)}>真实成员来源入口</button>{["a","b"].map(id=><button key={id} onClick={()=>onOpenSource?.(`src_${id}`,`job_${id}`,fixture.revision)}>成员 {id}</button>)}</>}));

@@ -31,11 +31,13 @@ describe("DocumentBacklinks", () => {
     await user.click(screen.getByRole("button", { name: "读取反向链接" }));
 
     expect(bridge.call).toHaveBeenCalledWith("document_graph", { document_id: "doc.center", version: 3 });
-    expect(await screen.findByText("来源 doc.peer · v2")).toBeInTheDocument();
-    expect(screen.queryByText("来源 doc.out · v2")).not.toBeInTheDocument();
+    expect(await screen.findByText("来源 1 · 名称待核对 · 第 2 版")).toBeInTheDocument();
+    expect(screen.queryByText(/说明 out/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/doc.peer|bbbbbbbbbbbb/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button",{name:/反链来源 1 的原始身份/})).toBeInTheDocument();
     expect(screen.getByText("扫描当前来源版本 3 项；这一范围扫描完成；已显示 2 条反链。")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /打开来源固定版本 doc.peer · v2/ }));
+    await user.click(screen.getByRole("button", { name: /打开来源固定版本 1 · 名称待核对 · 第 2 版/ }));
     expect(open).toHaveBeenCalledWith({ kind: "document", document_id: "doc.peer", version: 2 });
     expect(screen.getByText("来源对象不可用或身份不符；未替换为最新对象。")).toBeInTheDocument();
   });
@@ -47,7 +49,7 @@ describe("DocumentBacklinks", () => {
 
     await user.click(screen.getByRole("button", { name: "读取反向链接" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("反链读取失败；未显示为空或全库结论");
-    expect(screen.queryByText("来源 doc.peer · v2")).not.toBeInTheDocument();
+    expect(screen.queryByText("来源 1 · 名称待核对 · 第 2 版")).not.toBeInTheDocument();
     expect(screen.queryByText(/没有反链记录/)).not.toBeInTheDocument();
   });
 
@@ -64,7 +66,7 @@ describe("DocumentBacklinks", () => {
 
     await user.click(screen.getByRole("button", { name: "读取下一页反链" }));
     expect(bridge.call).toHaveBeenLastCalledWith("document_graph", { document_id: "doc.center", version: 3, cursor: "cursor-1" });
-    expect(await screen.findByText("来源 doc.peer · v2")).toBeInTheDocument();
+    expect(await screen.findByText("来源 1 · 名称待核对 · 第 2 版")).toBeInTheDocument();
     expect(screen.getByText("扫描当前来源版本 2 项；扫描尚未完成，不能断言全库无反链；已显示 1 条反链。")).toBeInTheDocument();
   });
 
@@ -86,19 +88,19 @@ describe("DocumentBacklinks", () => {
 
     await user.click(screen.getByRole("button", { name: "读取反向链接" }));
     await user.click(await screen.findByRole("button", { name: "读取下一页反链" }));
-    await screen.findByRole("button", { name: "打开来源固定版本 doc.second · v1" });
+    await screen.findByRole("button", { name: "打开来源固定版本 3 · 名称待核对 · 第 1 版" });
     const buttons = screen.getAllByRole("button", { name: /打开来源固定版本/ });
     expect(buttons.map(button => button.textContent)).toEqual([
-      "打开来源固定版本 doc.first · v2",
-      "打开来源固定版本 doc.first · v2",
-      "打开来源固定版本 doc.second · v1",
+      "来源 1 · 名称待核对 · 第 2 版",
+      "来源 2 · 名称待核对 · 第 2 版",
+      "来源 3 · 名称待核对 · 第 1 版",
     ]);
     await user.click(buttons[1]);
     expect(open).toHaveBeenCalledWith({ kind: "document", document_id: "doc.first", version: 2 });
 
     await user.click(screen.getByRole("button", { name: "重新读取反向链接" }));
     expect(await screen.findByRole("button", { name: "读取下一页反链" })).toBeInTheDocument();
-    expect(screen.queryByText("来源 doc.second · v1")).not.toBeInTheDocument();
+    expect(screen.queryByText("来源 3 · 名称待核对 · 第 1 版")).not.toBeInTheDocument();
   });
 
   it("retains partial coverage across pages and clears it only on a fresh scan", async () => {
@@ -134,6 +136,6 @@ it.each([true, false])("only labels a backlink with a verified title (matches=%s
   bridge.call.mockResolvedValue(projection({ nodes: [nodes[0], { ...nodes[1], object }], edges: [edge("peer", "doc.peer", 2, "backlink")] }));
   render(<DocumentBacklinks document={center} onOpenReference={open} />);
   await user.click(screen.getByRole("button", { name: "读取反向链接" }));
-  await user.click(await screen.findByRole("button", { name: matches ? /固定版本 火星观测 · v2/ : /固定版本 doc.peer · v2/ }));
+  await user.click(await screen.findByRole("button", { name: matches ? /固定版本 1 · 火星观测 · 第 2 版/ : /固定版本 1 · 名称待核对 · 第 2 版/ }));
   expect(open).toHaveBeenCalledWith({ kind: "document", document_id: "doc.peer", version: 2 });
 });

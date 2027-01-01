@@ -1,8 +1,14 @@
+export type WorkspaceFocusTarget = HTMLElement | SVGElement;
+/** Native HTML controls and SVG graph nodes share the browser focus contract. */
+export function isWorkspaceFocusTarget(element: Element | null): element is WorkspaceFocusTarget {
+  return element instanceof HTMLElement || element instanceof SVGElement;
+}
+
 /** Retained views and collapsed menu items aren't valid keyboard targets. */
-function visibleTarget(element: HTMLElement | null): HTMLElement | null {
+function visibleTarget(element: WorkspaceFocusTarget | null): WorkspaceFocusTarget | null {
   if (!element?.isConnected || element.closest('[hidden],[inert],[aria-hidden="true"]')) return null;
   let target = element;
-  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+  for (let node: Element | null = element; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement && !node.open) {
       const summary = node.querySelector<HTMLElement>(":scope > summary");
       if (!summary) return null;
@@ -10,20 +16,20 @@ function visibleTarget(element: HTMLElement | null): HTMLElement | null {
     }
   }
   if (target.matches(":disabled")) return null;
-  for (let node: HTMLElement | null = target; node; node = node.parentElement) {
+  for (let node: Element | null = target; node; node = node.parentElement) {
     const style = getComputedStyle(node);
     if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return null;
   }
   return target;
 }
 
-export function focusVisibleTarget(preferred: HTMLElement | null, fallback: HTMLElement | null): void {
+export function focusVisibleTarget(preferred: WorkspaceFocusTarget | null, fallback: WorkspaceFocusTarget | null): void {
   // document.activeElement defaults to body when there is no meaningful opener.
   // A visible node is not necessarily focusable (for example after a view changes).
-  const restore = (element: HTMLElement | null): boolean => {
+  const restore = (element: WorkspaceFocusTarget | null): boolean => {
     const target = visibleTarget(element);
-    if (!target || target === target.ownerDocument.body || target === target.ownerDocument.documentElement) return false;
-    target.focus();
+    if (!target || target.closest('[aria-disabled="true"]') || target === target.ownerDocument.body || target === target.ownerDocument.documentElement) return false;
+    try { target.focus(); } catch { return false; }
     return target.ownerDocument.activeElement === target || target.matches(":focus");
   };
   if (!restore(preferred) && fallback !== preferred) restore(fallback);

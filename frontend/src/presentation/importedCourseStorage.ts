@@ -1,4 +1,4 @@
-import { coreCommand } from "../api/core";
+import { coreCommand, readInitialScenePosition } from "../api/core";
 import { ApiError } from "../api/client";
 import type { DocumentDto, OriginalDto } from "../api/generated/core-contract";
 import { parseOpenMaicCourse, OPENMAIC_COMMIT, COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
@@ -14,6 +14,7 @@ import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, 
   type CourseArchiveOriginal, type CourseArchivePick, type OpenMaicArchiveAdapter } from "./importedCourseArchive";
 import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepareCoursePptx, readCoursePptx } from "./importedCoursePptx";
 import { validSliderProgress, type SliderProgress } from "./sliderActivity";
+import { VISUAL_PPTX_ATTRIBUTE } from "./visualPptxBinding";
 
 export type PreparedCourseImport = { bytes: Uint8Array; fileName: string; sha256: string;
   adapter: "openmaic-manifest/v1" | typeof OPENMAIC_13_ADAPTER | typeof OPENMAIC_17_ADAPTER;
@@ -280,18 +281,34 @@ export async function readSavedCoursePosition(pin: CourseDocumentPin, workspaceI
   if (raw.version !== pin.version || raw.content_sha256 !== pin.content_sha256 || record.workspace_id !== workspaceId ||
       typeof binding.document_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(binding.document_id))
     throw new Error("课程位置已变化，请重新核对。");
-  const stored = await reopenCourseImport(binding.document_id);
+  // Visual decks use the same position record, but their source and projection
+  // have a different verifier. Dispatch only after checking the bound course.
+  const document = pinnedDocument(await coreCommand<DocumentDto>("document_get", { document_id: binding.document_id }), binding.document_id);
+  if (document.version !== binding.version || document.content_sha256 !== binding.content_sha256)
+    throw new Error("课程版本已变化，请重新核对。");
+  const attrs = object(object(document.editor_json).attrs);
+  if (Object.hasOwn(attrs, VISUAL_PPTX_ATTRIBUTE)) {
+    if (Object.hasOwn(attrs, "archeaxis_imported_course")) throw new Error("课程类型无法核对。");
+    const { readVisualPptxCourse } = await import("./visualPptxCourse");
+    const visual = await readVisualPptxCourse(document, binding.document_id);
+    const position = await ImportedCoursePosition.forScenes(document, workspaceId, visual.slides, document.title);
+    const order = await position.read(pin);
+    return { kind: "visual" as const, visual, pin, order };
+  }
+  const stored = await reopenStoredCourse(document);
   const position = await ImportedCoursePosition.open(stored, workspaceId);
   const order = await position.read(pin);
   const scenes = [...stored.course.scenes].sort((a,b) => a.order - b.order);
   const offset = scenes.findIndex(scene => scene.order === order);
   if (offset < 0) throw new Error("原课时无法定位。");
-  return { stored, pin, order, offset, label: scenes[offset].title };
+  return { kind: "imported" as const, stored, pin, order, offset, label: scenes[offset].title };
 }
 
 /** Position is a separate Core document; course contents and attempts keep their own identities. */
 export class ImportedCoursePosition {
   private version:number|null=null;
+  // Once a position is expected or observed, a later 404 must never reset it.
+  private positionRequired = false;
   private pending:{editor:ReturnType<ImportedCoursePosition["editor"]>;version:number;sha256?:string}|null=null;
   private savedSliders: ImportedSliderPosition[] = [];
   private savedNarration: ImportedNarrationPosition | null = null;
@@ -345,19 +362,23 @@ export class ImportedCoursePosition {
   }
 
   get unresolved(){return this.pending!==null;}
+  get hasSavedPosition(){return this.version!==null && this.version>0;}
   get sliderProgress(): readonly ImportedSliderPosition[] { return this.savedSliders; }
   get narrationProgress(): ImportedNarrationPosition | null { return this.savedNarration; }
 
   async read(expected?: CourseDocumentPin):Promise<number> {
     if (expected && expected.document_id !== this.documentId) throw new Error("课程位置与工作区不匹配。");
-    let document:DocumentDto;
-    try { document=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:this.documentId}),this.documentId); }
-    catch(error) {
-      if (!expected && !this.pending && error instanceof ApiError && error.status===404) {
-        this.version=0; this.savedSliders=[]; this.savedNarration=null; return this.orders[0];
-      }
-      throw error;
+    if (expected) this.positionRequired = true;
+    const raw = this.positionRequired || this.pending
+      ? await coreCommand<DocumentDto>("document_get", { document_id: this.documentId })
+      : await readInitialScenePosition(this.documentId);
+    if (raw === null) {
+      if (this.positionRequired || this.pending) throw new Error("请重新核对已保存的课程位置。");
+      this.version=0; this.savedSliders=[]; this.savedNarration=null;
+      return this.orders[0];
     }
+    this.positionRequired = true;
+    const document = pinnedDocument(raw, this.documentId);
     if (expected && (document.version !== expected.version || document.content_sha256 !== expected.content_sha256)) {
       throw new Error("课程位置已变化，请重新核对。");
     }

@@ -692,8 +692,7 @@ async fn generated_course_snapshot_is_scoped_immutable_and_fails_closed() {
         .await
         .unwrap();
     assert_eq!(call(&app, "POST", &read, pin.clone(), "human").await.0, 409);
-    let (status, restored) =
-        call(&app, "GET", "/api/v1/reading-place", json!({}), "human").await;
+    let (status, restored) = call(&app, "GET", "/api/v1/reading-place", json!({}), "human").await;
     assert_eq!(status, 200);
     assert_ne!(restored["restore_epoch"], pin["restore_epoch"]);
     let mut pin = pin;

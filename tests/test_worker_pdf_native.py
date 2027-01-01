@@ -13,9 +13,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.golden_pdf_fixture import build_text_pdf
+
 WORKER = Path(__file__).resolve().parents[1] / "services" / "python-workers" / "document" / "worker_pdf.py"
 
-fitz = pytest.importorskip("fitz", reason="native PDF engine required for the PDF route")
 
 
 def _load():
@@ -30,12 +31,7 @@ worker = _load()
 
 
 def _make_pdf(path: Path, pages: list[str]) -> None:
-    doc = fitz.open()
-    for body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 100), body)
-    doc.save(path)
-    doc.close()
+    path.write_bytes(build_text_pdf(pages))
 
 
 def test_native_extraction_returns_text_anchors_and_receipt(tmp_path: Path) -> None:

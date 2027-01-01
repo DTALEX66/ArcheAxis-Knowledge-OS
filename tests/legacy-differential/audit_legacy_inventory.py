@@ -6,7 +6,7 @@ asset path exists at HEAD with the recorded blob, canonicalizes categories,
 and emits:
 
 - LEGACY_MANIFEST.yaml            (registration + disposition summary)
-- docs/authority/legacy/T17-inventory-audit-*.json  (full audit evidence)
+- <run>/artifacts/legacy/T17-inventory-audit-*.json  (full audit evidence)
 
 No deletion or move is performed: inventory rows are metadata only and
 semantic absorption is owned by T13 (CODEX) per task card.
@@ -20,6 +20,7 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +28,8 @@ INVENTORY_CSV = Path(sys.argv[1]) if len(sys.argv) > 1 else (
     ROOT / ".project-local" / "task-runtime" / "taskpack-0905" / "ARCHEAXIS-FAST-FULL-LOOP" / "10-LEGACY-INVENTORY.csv"
 )
 MANIFEST_OUT = ROOT / "LEGACY_MANIFEST.yaml"
-EVIDENCE_DIR = ROOT / "docs" / "authority" / "legacy"
+EVIDENCE_DIR = (Path(os.environ["ARCHEAXIS_RUN_ROOT"]) / "artifacts" if os.environ.get("ARCHEAXIS_RUN_ROOT")
+                else ROOT / ".project-local" / "task-runtime") / "legacy"
 
 # Category strings observed in the CSV (UTF-8 Chinese) -> canonical English id.
 CATEGORY_MAP = {

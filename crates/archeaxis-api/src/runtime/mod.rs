@@ -30,6 +30,9 @@ mod job_journal;
 mod machine_journal;
 mod material_questions;
 mod model_configuration;
+mod model_probe;
+#[cfg(target_os = "macos")]
+mod native_probe;
 mod model_providers;
 mod public_research;
 pub mod readiness;
@@ -123,6 +126,8 @@ mod machine_cancel_registry_tests {
             admission: Arc::new(Mutex::new(())),
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            #[cfg(target_os = "macos")]
+            native_probe_slots: Default::default(),
             question_turn_active: Default::default(),
             semantic_classifier: None,
             semantic_classifier_slot: Default::default(),
@@ -347,6 +352,8 @@ struct Runtime {
     admission: Arc<Mutex<()>>,
     colearning_admission: Arc<Mutex<()>>,
     machine_active: Arc<std::sync::Mutex<HashMap<String, MachineActive>>>,
+    #[cfg(target_os = "macos")]
+    native_probe_slots: native_probe::Registry,
     question_turn_active: deeptutor_question_turn::Registry,
     semantic_classifier: Option<crate::launch::SemanticClassifierProfile>,
     semantic_classifier_slot: Arc<Mutex<()>>,
@@ -360,7 +367,10 @@ pub fn router_with_semantic_classifier(
     semantic_classifier: Option<crate::launch::SemanticClassifierProfile>,
 ) -> Router {
     let projections = crate::projections_base(executor.store().clone(), false);
-    Router::new()
+    let router = Router::new();
+    #[cfg(target_os = "macos")]
+    let router = native_probe::mount(router);
+    router
         .route(
             "/api/v1/research/public/search",
             post(public_research::search),
@@ -468,6 +478,11 @@ pub fn router_with_semantic_classifier(
         .route(
             "/api/v1/model-configuration/resolve",
             post(model_configuration::resolve),
+        )
+        .route("/api/v1/model-configuration/probe", post(model_probe::run))
+        .route(
+            "/api/v1/model-configuration/probe/cancel",
+            post(model_probe::cancel),
         )
         // R3: read-only licensed provider registry and unified purpose resolver.
         // Neither route persists, authorizes egress or invokes a model/worker.
@@ -627,8 +642,14 @@ pub fn router_with_semantic_classifier(
         )
         .route("/api/v1/courses/:id", get(courses::read))
         .route("/api/v1/courses/:id/render", post(courses::render))
-        .route("/api/v1/courses/:id/lesson-snapshot", post(courses::save_lesson))
-        .route("/api/v1/courses/:id/lesson-snapshot/read", post(courses::read_lesson))
+        .route(
+            "/api/v1/courses/:id/lesson-snapshot",
+            post(courses::save_lesson),
+        )
+        .route(
+            "/api/v1/courses/:id/lesson-snapshot/read",
+            post(courses::read_lesson),
+        )
         // G2: the vault link graph of one note. It takes the note's text rather than a path, because
         // the Core does not walk a directory and this must not be the place that starts to.
         .route("/api/v1/vault/links", post(vault_links))
@@ -645,6 +666,8 @@ pub fn router_with_semantic_classifier(
             admission: Arc::new(Mutex::new(())),
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            #[cfg(target_os = "macos")]
+            native_probe_slots: Default::default(),
             question_turn_active: Default::default(),
             semantic_classifier,
             semantic_classifier_slot: Default::default(),
@@ -664,10 +687,7 @@ async fn extensions(State(runtime): State<Runtime>) -> Response {
     crate::extensions::list(&runtime.executor)
 }
 
-async fn extension(
-    State(runtime): State<Runtime>,
-    Path(extension_id): Path<String>,
-) -> Response {
+async fn extension(State(runtime): State<Runtime>, Path(extension_id): Path<String>) -> Response {
     crate::extensions::read(&runtime.executor, &extension_id)
 }
 
@@ -758,9 +778,9 @@ async fn withdraw_active_jobs(runtime: &Runtime, capability: &str) {
             let active = runtime.active.lock().await;
             active.iter().any(|(job, entry)| {
                 !entry.faulted
-                    && cancelled
-                        .iter()
-                        .any(|(candidate, request)| candidate == job && request == &entry.request_id)
+                    && cancelled.iter().any(|(candidate, request)| {
+                        candidate == job && request == &entry.request_id
+                    })
             })
         };
         if !pending || std::time::Instant::now() >= deadline {
@@ -1296,17 +1316,21 @@ async fn start(
         .await
     {
         Ok(admitted) => admitted,
-        Err(StartError::CapabilityDisabled {
-            capability, ..
-        }) => {
+        Err(StartError::CapabilityDisabled { capability, .. }) => {
             return job_capability_disabled_refusal(
-                &runtime, &job, &id, &capability, deadline, split, words,
+                &runtime,
+                &job,
+                &id,
+                &capability,
+                deadline,
+                split,
+                words,
             )
             .await;
         }
-        Err(StartError::CapabilitySettingsUnavailable {
-            capability, ..
-        }) => return crate::capabilities::settings_unavailable(&capability),
+        Err(StartError::CapabilitySettingsUnavailable { capability, .. }) => {
+            return crate::capabilities::settings_unavailable(&capability);
+        }
         Err(StartError::Other(_)) => {
             return error(409, "AAK-CON-003", "job cannot start in its current state");
         }
@@ -1591,6 +1615,8 @@ mod cancel_terminal_tests {
             admission: Arc::new(Mutex::new(())),
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            #[cfg(target_os = "macos")]
+            native_probe_slots: Default::default(),
             question_turn_active: Default::default(),
             semantic_classifier: None,
             semantic_classifier_slot: Default::default(),

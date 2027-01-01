@@ -33,7 +33,9 @@ it("keeps the native controls within the shared source/inspector region without 
   const region=screen.getByRole("region",{name:"媒体原件播放器"});
   expect(region).toHaveStyle({minWidth:"0",maxWidth:"100%"});
   expect(video.controls).toBe(true);expect(video.autoplay).toBe(false);
-  expect(video).toHaveStyle({display:"block",width:"100%",minWidth:"0",maxWidth:"100%",height:"auto",maxHeight:"60vh",objectFit:"contain"});
+  expect(video).toHaveStyle({display:"block",width:"100%",minWidth:"0",maxWidth:"100%",height:"auto",objectFit:"contain"});
+  expect(video.style.maxHeight).toBe("60vh");
+  expect(parseFloat(getComputedStyle(video).maxHeight)).toBeCloseTo(window.innerHeight * .6, 8);
   view.rerender(<MediaReader bytes={new Uint8Array([2])} mediaType="audio/wav"/>);
   const audio=screen.getByLabelText("音频原件") as HTMLAudioElement;
   expect(audio.controls).toBe(true);expect(audio.autoplay).toBe(false);

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from shared.paths import native_path
+from shared.paths import native_path, ordinary_path
 
 
 def _edge_candidates() -> tuple[Path, ...]:
@@ -69,6 +69,11 @@ def _short_temp_root(out: Path) -> Path:
 def _browser_temp_root(out: Path) -> tuple[Path, Path | None]:
     """Choose a socket-safe root and return an optional ephemeral cleanup root."""
     project_root = _short_temp_root(out)
+    if project_root.name == ".project-local":
+        project_root = project_root / "task-runtime"
+        anchor = project_root / "c"
+        if anchor.resolve() != anchor:
+            raise WebScreenshotError("browser profile anchor is redirected")
     # Keep the project-owned profile anchor present even when the actual
     # Chromium socket must use a shorter ephemeral root; cleanup tests and
     # operators can then verify the project anchor is empty after failure.
@@ -173,12 +178,15 @@ def screenshot_web(url: str, out_path: str | Path, *, width: int = 1280) -> dict
     Path(native_path(profile_root)).mkdir(parents=True, exist_ok=True)
     profile = tempfile.mkdtemp(prefix="p-", dir=native_path(profile_root))
     try:
+        # Edge also creates importer directories and diagnostic logs in TEMP.
+        # Bind them to this capture's profile so the same cleanup owns both.
+        temp_root = ordinary_path(profile) if os.name == "nt" else browser_root
         proc = subprocess.run(
             [
                 browser,
                 "--headless",
                 "--disable-gpu",
-                "--no-sandbox",
+                *([] if os.name == "nt" else ["--no-sandbox"]),
                 f"--user-data-dir={profile}",
                 f"--window-size={width},800",
                 f"--screenshot={out}",
@@ -186,7 +194,7 @@ def screenshot_web(url: str, out_path: str | Path, *, width: int = 1280) -> dict
             ],
             capture_output=True,
             timeout=60,
-            env=_browser_environment(out, browser_root),
+            env=_browser_environment(out, temp_root),
         )
         if not _wait_for_screenshot(out):
             stderr = proc.stderr.decode(errors="replace").strip()[:200]

@@ -60,11 +60,21 @@ class ApprovedRoots:
         if not str(raw).strip():
             raise ApprovedRootsError(f"{label} path must not be empty")
         for root in roots:
-            candidate = self._candidate(raw, root).resolve(strict=False)
+            try:
+                candidate = self._candidate(raw, root).resolve(strict=False)
+            except OSError as error:
+                # An untrusted/unresolvable reparse point cannot be proven inside
+                # the approved root; fail closed with the structured refusal.
+                raise ApprovedRootsError(f"{label} path cannot be resolved: {raw}") from error
             if not self._inside(candidate, root):
                 continue
-            if must_exist and not candidate.exists():
-                raise ApprovedRootsError(f"{label} path does not exist: {raw}")
+            if must_exist:
+                try:
+                    exists = candidate.exists()
+                except OSError as error:
+                    raise ApprovedRootsError(f"{label} path cannot be resolved: {raw}") from error
+                if not exists:
+                    raise ApprovedRootsError(f"{label} path does not exist: {raw}")
             return candidate
         raise ApprovedRootsError(f"{label} path is outside approved roots: {raw}")
 

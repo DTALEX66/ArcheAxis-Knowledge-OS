@@ -7,6 +7,8 @@ import re
 import urllib.parse
 import urllib.request
 
+from app.release import load_release_manifest
+
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -22,7 +24,8 @@ class PublicGroup:
         self.base = f"https://api.zotero.org/groups/{group}/"
 
     def _get(self, url, save_source):
-        request = urllib.request.Request(url, headers={"Zotero-API-Version": "3", "User-Agent": "AAOS-bibliography/0.6.14"})
+        version = load_release_manifest()["product"]["version"]
+        request = urllib.request.Request(url, headers={"Zotero-API-Version": "3", "User-Agent": f"AAOS-bibliography/{version}"})
         with urllib.request.build_opener(_NoRedirect()).open(request, timeout=30) as response:
             raw = response.read()
             headers = response.headers

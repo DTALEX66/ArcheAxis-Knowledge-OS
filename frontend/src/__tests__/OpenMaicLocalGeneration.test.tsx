@@ -7,14 +7,17 @@ import type { DocumentDto } from "../api/generated/core-contract";
 import { OpenMaicLocalGeneration } from "../components/OpenMaicLocalGeneration";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
 import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
+import { LearningDocumentDialog } from "../spaces/LearningDocumentDialog";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { documentPin } from "../presentation/openMaicGeneration";
 import { sha256 } from "../presentation/exchangeProof";
 import { CoreWorkingStateSession, type WorkingRead } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 
-const bridge = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+// Configuration read is a distinct read-only channel. Existing operation assertions
+// continue to track the real document and provider invocation separately.
+const bridge = vi.hoisted(() => ({ call: vi.fn(), model:vi.fn() }));
+vi.mock("../api/core", () => ({ coreCommand:(op:string,p?:unknown)=>op==="model_configuration_get"?bridge.model(op,p):bridge.call(op,p) }));
 
 const makeDoc = (id: string, attrs = {}, sha = "a"): DocumentDto => ({
   document_id: id, version: 1, content_sha256: sha.repeat(64), title: "固定资料",
@@ -35,7 +38,7 @@ function fixture({ lostOutlineAck = false, missingOutline = false, wrongScene = 
   const documents = new Map([[material.document_id, material]]);
   bridge.call.mockImplementation(async (op, payload = {}) => {
     if (op === "model_configuration_get") return {revision:7,workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch,
-      profiles:{chosen:{model:"arbitrary-id",protocol:"ollama",credential_ref:null},external:{model:"cloud",protocol:"openai-buffered"}}};
+      profiles:{chosen:{model:"arbitrary-id",protocol:"ollama",credential_ref:null,endpoint:"http://127.0.0.1:11434"},external:{model:"cloud",protocol:"openai-buffered"}},bindings:[{purpose:"course",lane:"deep",profile_id:"chosen"}]};
     if (op === "documents_list") return { documents: [material], next_cursor: null };
     if (op === "document_version") {
       const found = documents.get(payload.document_id);
@@ -106,7 +109,8 @@ async function mount(inClassroom: boolean | "directory" = false) {
 
 it("starts a guided course only with the chosen local model and a current reviewed material pin",async()=>{
   const scope={workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch};
-  const model={...scope,revision:7,profiles:{chosen:{model:"lesson",protocol:"ollama",credential_ref:null}}};
+  const model={...scope,revision:7,profiles:{chosen:{model:"lesson",protocol:"ollama",credential_ref:null,endpoint:"http://127.0.0.1:11434"}},bindings:[{purpose:"course",lane:"deep",profile_id:"chosen"}]};
+  bridge.model.mockResolvedValue(model);
   const doc={...material,source_id:"s1",source_revision:"1".repeat(64)};
   const pin=(i:number)=>({source_id:"s"+i,source_revision:String(i).repeat(64),anchor_id:"anchor"+i,
     quote:doc.text_projection,origin:"lab"+i+".example"});
@@ -135,9 +139,8 @@ it("starts a guided course only with the chosen local model and a current review
   expect(create).toBeDisabled();
   fireEvent.click(screen.getByRole("button",{name:"读取本版校对结果"}));
   await screen.findByText(/已确认 · 第 1 版/);
-  expect(create).toBeDisabled();
-  fireEvent.click(screen.getByRole("button",{name:"选择已配置的本地模型"}));
-  fireEvent.change(await screen.findByLabelText("生成模型"),{target:{value:"chosen"}});
+  await screen.findByText(/已绑定课程模型：lesson/);
+  expect(screen.queryByLabelText("生成模型")).toBeNull();
   expect(create).toBeEnabled();
   fireEvent.click(create);
   await waitFor(()=>expect(calls("course_openmaic_outline_generate")).toHaveLength(1));
@@ -159,7 +162,7 @@ async function enter(inClassroom = false) {
   return mounted;
 }
 
-const calls = (operation: string) => bridge.call.mock.calls.filter(([op]) => op === operation);
+const calls = (operation: string) => (operation==="model_configuration_get"?bridge.model:bridge.call).mock.calls.filter(([op]) => op === operation);
 
 function checkRequestNumber(id: string) {
   expect(screen.queryByText(id)).not.toBeInTheDocument();
@@ -172,6 +175,8 @@ function checkRequestNumber(id: string) {
 }
 
 beforeEach(() => {
+  bridge.model.mockReset();bridge.model.mockImplementation(async()=>({revision:7,workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch,
+    profiles:{chosen:{model:"arbitrary-id",protocol:"ollama",credential_ref:null,endpoint:"http://127.0.0.1:11434"},external:{model:"cloud",protocol:"openai-buffered"}},bindings:[{purpose:"course",lane:"deep",profile_id:"chosen"}]}));
   resetDiagnostics();
   bridge.call.mockReset();
   savedWorkspace = { schema: "archeaxis.ui-working-state/v1", workspace_id: "a".repeat(32), restore_epoch: "initial",
@@ -246,11 +251,9 @@ it("shows the pinned version when refreshing the list until the newer version is
 it("uses the explicitly chosen local profile for both confirmations without starting on selection", async () => {
   fixture();
   await enter();
-  fireEvent.click(screen.getByRole("button",{name:"选择已配置的本地模型"}));
-  const dropdown=await screen.findByLabelText("生成模型");
+  await screen.findByText(/已绑定课程模型：arbitrary-id/);
+  expect(screen.queryByLabelText("生成模型")).toBeNull();
   expect(screen.queryByRole("option",{name:/cloud/})).toBeNull();
-  expect(screen.getByRole("button",{name:"确认在本机生成大纲"})).toBeDisabled();
-  fireEvent.change(dropdown, { target: { value: "chosen" } });
   expect(calls(outlineOperation)).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "确认在本机生成大纲" }));
   const section = await screen.findByLabelText("要生成的章节");
@@ -265,9 +268,8 @@ it("uses the explicitly chosen local profile for both confirmations without star
 
 it("stops before saving a pending request when a selected model becomes stale", async()=>{
   fixture();await enter();
-  fireEvent.click(screen.getByRole("button",{name:"选择已配置的本地模型"}));
-  fireEvent.change(await screen.findByLabelText("生成模型"),{target:{value:"chosen"}});
-  bridge.call.mockResolvedValueOnce({revision:8,profiles:{}});
+  await screen.findByText(/已绑定课程模型：arbitrary-id/);
+  bridge.model.mockResolvedValueOnce({revision:8,profiles:{}});
   fireEvent.click(screen.getByRole("button",{name:"确认在本机生成大纲"}));
   await screen.findByText(/模型配置已变化/);
   expect(calls(outlineOperation)).toHaveLength(0);
@@ -573,6 +575,66 @@ async function savedOutlineFixture(fault = "") {
   return {unmount,reopen,source,outline,requirement,select,move:()=>{moved=true;}};
 }
 
+it("P23 shows only verified chapter titles from an offline replay, never authorizes it or resumes generation",async()=>{
+  const id="offline_53", input={schema:"archeaxis.openmaic-outline-replay/v1",request_id:"r_1",source_text:"不显示原文",
+    requirement:"不显示提示",reply:{kind:"synthetic_response",value:"不显示回复"}};
+  const frame=JSON.stringify(input)+"\n",digest=await sha256(new TextEncoder().encode(frame));
+  const chapter={id:"lesson_1",type:"slide",title:"资料与经验"};
+  const record={
+    schema:"archeaxis.openmaic-outline-document/v1",create_request_id:id,response_origin:"CALLER_DECLARED_UNVERIFIED",
+    model_call:"NOT_INVOKED",human_review_required:true,active_content_executed:false,rendering_authorized:false,
+    request_frame:frame,input_sha256:digest,outlines:[chapter],
+    worker_document:{schema:"archeaxis.openmaic-outline-replay-result/v1",status:"CANDIDATE",
+      input,input_sha256:digest,model_call:"NOT_INVOKED",network_performed:false,core_task:"NOT_CONNECTED",
+      response_origin_verification:"CALLER_DECLARED_UNVERIFIED",canonical_bindings_verified:false,human_review_required:true,
+      active_content_executed:false,data:{outlines:[{...chapter,description:"不显示描述"}]}},
+  };
+  const doc=makeDoc(await docId("openmaic_outline_",id),{archeaxis_openmaic_outline_candidate:record});
+  bridge.call.mockReset().mockResolvedValue(doc);
+  const request={kind:"document" as const,page:"07",category:"outline",row:doc};
+  const panel=render(<LearningDocumentDialog request={request} onReturn={vi.fn()}/>);
+  const dialog=within(await screen.findByRole("dialog",{name:"课堂提纲"}));
+  const detail=await dialog.findByRole("article",{name:"固定课堂提纲"});
+  expect(detail).toHaveTextContent("离线回放候选");
+  expect(detail).toHaveTextContent("资料与经验");
+  expect(detail).not.toHaveTextContent("不显示");
+  expect(bridge.call.mock.calls).toEqual([
+    ["document_version",{document_id:doc.document_id,version:1}],["document_get",{document_id:doc.document_id}],
+  ]);
+  for (const changed of [{rendering_authorized:true},{request_frame:frame+"\n"},{outlines:[{...chapter,title:"替换内容"}]}]) {
+    bridge.call.mockReset().mockResolvedValue(makeDoc(doc.document_id,{archeaxis_openmaic_outline_candidate:{...record,...changed}}));
+    panel.rerender(<LearningDocumentDialog request={{...request}} onReturn={vi.fn()}/>);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("无法核对已存提纲");
+    expect(dialog.queryByRole("article")).toBeNull();
+    expect(bridge.call.mock.calls).toEqual([["document_version",{document_id:doc.document_id,version:1}]]);
+  }
+  panel.unmount();
+});
+it("P23 reads only fixed outline chapters without taking over the retained generator or accepting a newer outline",async()=>{
+  const {outline,source,move,reopen}=await savedOutlineFixture();
+  const onReturn=vi.fn(),request={kind:"document" as const,page:"07",category:"outline",row:outline};
+  bridge.call.mockClear();
+  const panel=render(<LearningDocumentDialog request={request} onReturn={onReturn}/>);
+  const dialog=within(await screen.findByRole("dialog",{name:"课堂提纲"}));
+  const detail=await dialog.findByRole("article",{name:"固定课堂提纲"});
+  expect(detail).toHaveTextContent("核对出版状态");
+  expect(detail).toHaveTextContent("第 5 版");
+  expect(detail).not.toHaveTextContent(source.text_projection);
+  expect(bridge.call.mock.calls).toEqual([
+    ["document_version",{document_id:outline.document_id,version:outline.version}],
+    ["document_version",{document_id:source.document_id,version:source.version}],
+    ["document_get",{document_id:outline.document_id}],
+  ]);
+  move();
+  panel.rerender(<LearningDocumentDialog request={{...request}} onReturn={onReturn}/>);
+  expect(await dialog.findByRole("alert")).toHaveTextContent("无法核对已存提纲");
+  expect(dialog.queryByText("核对出版状态")).toBeNull();
+  fireEvent.click(dialog.getByRole("button",{name:"返回我的资源"}));
+  expect(onReturn).toHaveBeenCalledOnce();
+  panel.unmount();
+  expect(reopen).toBeEnabled();
+  expectNoPromptRequests();
+});
 it("cannot downgrade a reopened reviewed outline to an unchecked chapter",async()=>{
   const {reopen}=await savedOutlineFixture("reviewed");
   fireEvent.click(reopen);
@@ -1154,7 +1216,7 @@ it("restores only the saved V1 by explicit choice and submits the edited text on
   await screen.findByRole("button", { name: "核对原生成结果" });
   expect(calls(promptOutline)).toHaveLength(1);
   const sent = calls(promptOutline)[0][1].body;
-  expect(sent).toMatchObject({ source: target, source_text: material.text_projection, requirement: promptEdited, model: null });
+  expect(sent).toMatchObject({ source: target, source_text: material.text_projection, requirement: promptEdited, model: "arbitrary-id", local_profile:{profile_id:"chosen",revision:7} });
   expect(promptGoal()).toHaveValue(promptEdited);
   const pending = savedWorkspace.state.pending_openmaic!;
   expect(pending).toMatchObject({ request_id: sent.create_request_id, material: target, observed_failure: "unavailable" });
@@ -1362,3 +1424,15 @@ it.each(["cancel", "end", "late", "unavailable", "timeout", "unknown"] as const)
     expect(calls(sceneOperation)).toHaveLength(0);
   },
 );
+
+it("does not substitute an unrelated local profile when the course binding is empty",async()=>{
+  fixture();
+  bridge.model.mockResolvedValue({revision:7,workspace_id:savedWorkspace.workspace_id,restore_epoch:savedWorkspace.restore_epoch,
+    profiles:{chosen:{model:"arbitrary-id",protocol:"ollama",credential_ref:null,endpoint:"http://127.0.0.1:11434"}},bindings:[]});
+  await enter();
+  await screen.findByText(/尚未绑定可执行的课程深度模型/);
+  expect(screen.getByRole("button",{name:"确认在本机生成大纲"})).toBeDisabled();
+  expect(screen.queryByLabelText("生成模型")).toBeNull();
+  expect(calls(outlineOperation)).toHaveLength(0);
+  expect(savedWorkspace.state.pending_openmaic).toBeFalsy();
+});

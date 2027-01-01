@@ -11,6 +11,8 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(unix)]
+mod posix_lifetime_lease;
 
 #[cfg(test)]
 mod maintenance_regression {
@@ -271,13 +273,19 @@ async fn main() {
         })
         .unwrap_or(47831);
 
+    #[cfg(unix)]
+    let lifetime = match posix_lifetime_lease::Lease::from_env() { Ok(value)=>value,Err(code)=>{eprintln!("{code}");std::process::exit(2)} };
     let launch = match archeaxis_api::launch::Launch::from_stdin() {
         Ok(launch) => launch,
         Err(message) => {
             eprintln!("{message}");
+            #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
             std::process::exit(2);
         }
     };
+    #[cfg(unix)]
+    if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
     let mut sweeper: Option<tokio::task::JoinHandle<()>> = None;
     let (store, router) = if let Some(profile) = &launch.text_worker {
         // Routes are declared by the launch, never assumed from a checkout layout.
@@ -334,12 +342,16 @@ async fn main() {
                 }
                 Err(_) => {
                     eprintln!("document check configuration unavailable");
-                    std::process::exit(1);
+                    #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
+            std::process::exit(1);
                 }
             },
             Err(_) => {
                 eprintln!("failed to initialize execution workspace");
-                std::process::exit(1);
+                #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
+            std::process::exit(1);
             }
         }
     } else {
@@ -347,16 +359,23 @@ async fn main() {
             Ok(store) => (store.clone(), archeaxis_api::projections(store, false)),
             Err(_) => {
                 eprintln!("failed to open workspace");
-                std::process::exit(1);
+                #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
+            std::process::exit(1);
             }
         }
     };
+    #[cfg(unix)]
+    let (router, mut shutdown) = if let Some(lease)=lifetime.as_ref(){archeaxis_api::session_shutdown::install_with_local_lease(router,launch.session_id().to_owned(),lease.flag())}else{archeaxis_api::session_shutdown::install(router,launch.session_id().to_owned())};
+    #[cfg(not(unix))]
     let (router, mut shutdown) =
         archeaxis_api::session_shutdown::install(router, launch.session_id().to_owned());
     let router = match archeaxis_api::launch::protect(router, &store, launch).await {
         Ok(router) => router,
         Err(_) => {
             eprintln!("workspace identity unavailable");
+            #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
             std::process::exit(1);
         }
     };
@@ -365,6 +384,8 @@ async fn main() {
         Ok(l) => l,
         Err(e) => {
             eprintln!("cannot bind {addr}: {e}");
+            #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
             std::process::exit(1);
         }
     };
@@ -382,7 +403,9 @@ async fn main() {
         .is_err()
     {
         eprintln!("Core HTTP drain failed");
-        std::process::exit(1);
+        #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
+            std::process::exit(1);
     }
     // The sweep holds its own writer handle; stop it before joining the writer.
     if let Some(task) = sweeper {
@@ -391,6 +414,10 @@ async fn main() {
     }
     if store.close().await.is_err() {
         eprintln!("Core writer close failed");
-        std::process::exit(1);
+        #[cfg(unix)]
+            if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
+            std::process::exit(1);
     }
+    #[cfg(unix)]
+    if lifetime.as_ref().is_some_and(|lease|lease.lost()){posix_lifetime_lease::terminate_owned_group()}
 }

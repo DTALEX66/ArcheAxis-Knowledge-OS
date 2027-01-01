@@ -1,6 +1,13 @@
 {
   "schema": "aaos.runtime-storage-governance/v1",
   "description": "Machine-readable inventory of runtime storage producers, review ceilings and the small run-scratch lifecycle. Budgets are review triggers, never deletion authority.",
+  "runs_layout_baseline": {
+    "repository": ".",
+    "measured_at": "2026-12-27",
+    "blocked_entries": [],
+    "supersedes": "docs/history/repository-consolidation-20261019/current/AAOS-RUNS-LAYOUT-BASELINE-20261008.json",
+    "reason": "The restored checkout has no shallow run directories. The retired checkout's host-specific ACL and junction exceptions remain historical."
+  },
   "budgets_gb": {
     "build": 22.0,
     "task-runtime": 12.0,

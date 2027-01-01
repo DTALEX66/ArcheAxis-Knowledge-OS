@@ -25,6 +25,7 @@ import "./design-system/shell.css";
 import "./styles/sideglass-authority.css";
 import "./styles/surface-appearance.css";
 import "./styles/business-glass.css";
+import "./styles/knowledge-sidebar-migration.css";
 
 const initialTheme = readThemePreference();
 applyTheme(initialTheme);

@@ -18,8 +18,19 @@ def credential_target(reference):
     return "ArcheAxis.Knowledge/product-model/" + reference
 
 
+def _macos_owned_provider_credential(reference):
+    """Signed native transport must own Keychain and network. General-purpose
+    Python must never receive the model credential or acquire its access group.
+    This explicit boundary stays unavailable pending native qualification.
+    """
+    credential_target(reference)
+    raise cloud.CloudFailure("CREDENTIAL_UNAVAILABLE")
+
+
 def read_product_credential(reference):
     target = credential_target(reference)
+    if sys.platform == "darwin":
+        return _macos_owned_provider_credential(reference)
     if sys.platform != "win32":
         raise cloud.CloudFailure("CREDENTIAL_UNAVAILABLE")
 

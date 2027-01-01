@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ObjectReference } from "../api/generated/research-contract";
-import { focusVisibleTarget } from "../presentation/focus";
+import { focusVisibleTarget, isWorkspaceFocusTarget, type WorkspaceFocusTarget } from "../presentation/focus";
 
 export type OpenPinnedReference = (reference: ObjectReference | null, expectedDocumentSha?: string) => void;
-type ReferenceVisit = { scope: string; generation: number; sequence: number; reference: ObjectReference; expectedDocumentSha?: string; opener: HTMLElement | null };
+type ReferenceVisit = { scope: string; generation: number; sequence: number; reference: ObjectReference; expectedDocumentSha?: string; opener: WorkspaceFocusTarget | null };
 
 /** A single right-side reader owns one accepted workspace/view visit. It never
  * becomes a second document session or re-resolves a fixed version. */
@@ -46,7 +46,7 @@ export function usePinnedReferenceOutlet(scope: string, enabled: boolean) {
     if (!latest.enabled || latest.scope !== scope || latest.generation!==generation) return false;
     if (!reference) { dismiss(true); return true; }
     const focus = document.activeElement;
-    const opener = focus instanceof HTMLElement && !focus.closest('[data-pinned-reference-host="true"]') ?
+    const opener = isWorkspaceFocusTarget(focus) && !focus.closest('[data-pinned-reference-host="true"]') ?
       focus : current.current?.opener ?? null;
     returnFocus.current = null;
     const next: ReferenceVisit = { scope,generation, sequence: ++counter.current, reference:structuredClone(reference), expectedDocumentSha, opener };

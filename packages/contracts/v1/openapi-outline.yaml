@@ -13,6 +13,9 @@ info:
     bounded MachineCallFailure component; 503 does not prove non-execution.
     Problem-history handler failures use {error: FAILURE_LOG_*}; their
     extraction/authentication failures may use a different body.
+    macOS-only private native-host model probe control is outside this
+    reference UI surface; see the maintained production HTTP contract §3.
+    These private host messages must not be treated as public OpenAPI operations.
     Status vocabulary: job-status.schema.json; review/evidence states:
     assessment-vocabulary.schema.json; anchors: anchor-coordinate.schema.json.
 servers:
@@ -28,6 +31,29 @@ x-freeze:
   date: 2026-09-05
   status: reference-not-implementation
 paths:
+  /api/v1/mobile/materials:
+    post:
+      summary: Manually exchange offline material files with the current workspace
+      description: Human session only. A transfer target is a local file identifier, never an actor credential. The initial receipt quarantines a package. Only explicit admit writes sources. A restored or revoked target cannot be used to admit, receive or replay. No position changes, model grants, execution or device connection.
+      x-core-operation: mobile_materials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/MobileMaterialRequest'}
+      responses:
+        "200":
+          description: Local inbox snapshot and optional private file for deliberate export
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/MobileMaterialResponse'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human launch required}
+        "409": {description: Stale workspace or conflicting or damaged record}
+        "413": {description: Transport body exceeds 16781312 bytes}
+        "422": {description: Invalid request or unsupported material package}
+        "503": {description: Local store unavailable}
+        "507": {description: Pending inbox budget reached}
   /api/v1/search/semantic:
     post:
       summary: Explicit bounded query-time ranking of current Core-owned accepted knowledge
@@ -199,6 +225,78 @@ paths:
         '409': {description: Stale workspace/epoch/Document version or conflicting stable relation identity}
         '413': {description: Request byte limit exceeded}
         '422': {description: Malformed JSON or extra fields}
+  /api/v1/personal-resources/query:
+    post:
+      summary: List visible assets in the current workspace with a snapshot-bound cursor
+      x-allowed-actor: human
+      x-max-request-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceQuery'}
+      responses:
+        '200':
+          description: List visible assets in the current workspace with a snapshot-bound cursor
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/PersonalResourcePage'}
+        '400': {description: Invalid body}
+        '401': {description: Launch authentication required}
+        '403': {description: Human principal required}
+        '404': {description: Fixed object or view unavailable}
+        '409': {description: Refresh workspace, restore epoch, cursor or saved revision}
+        '413': {description: Payload too large}
+        '422': {description: Invalid operation or fields}
+        '503': {description: Workspace unavailable}
+  /api/v1/personal-resources/preview:
+    post:
+      summary: Recheck and preview a fixed asset without recording a view
+      x-allowed-actor: human
+      x-max-request-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/PersonalResourcePreview'}
+      responses:
+        '200':
+          description: Recheck and preview a fixed asset without recording a view
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceDetail'}
+        '400': {description: Invalid body}
+        '401': {description: Launch authentication required}
+        '403': {description: Human principal required}
+        '404': {description: Fixed object or view unavailable}
+        '409': {description: Refresh workspace, restore epoch, cursor or saved revision}
+        '413': {description: Payload too large}
+        '422': {description: Invalid operation or fields}
+        '503': {description: Workspace unavailable}
+  /api/v1/personal-resources/organize:
+    post:
+      summary: Update one fixed reference, a saved filter or an explicit view
+      x-allowed-actor: human
+      x-max-request-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceOrganize'}
+      responses:
+        '200':
+          description: Update one fixed reference, a saved filter or an explicit view
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceReceipt'}
+        '400': {description: Invalid body}
+        '401': {description: Launch authentication required}
+        '403': {description: Human principal required}
+        '404': {description: Fixed object or view unavailable}
+        '409': {description: Refresh workspace, restore epoch, cursor or saved revision}
+        '413': {description: Payload too large}
+        '422': {description: Invalid operation or fields}
+        '503': {description: Workspace unavailable}
   /api/v1/project-handoff/preview:
     post:
       operationId: previewProjectHandoff

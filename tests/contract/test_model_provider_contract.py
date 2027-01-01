@@ -647,6 +647,64 @@ def test_vendored_upstream_blobs_sha256_and_license_are_recomputable():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_connection_presets_are_independent_of_saved_models_and_preview_routes():
+    from scripts.contracts.generate_model_provider_contract import (
+        CONNECTION_PRESETS,
+        build_connection_presets,
+        connection_presets_ts,
+    )
+
+    rows = build_connection_presets(ROOT)
+    assert (ROOT / CONNECTION_PRESETS).read_bytes() == connection_presets_ts(ROOT).encode()
+    by_id = {row["id"]: row for row in rows}
+    assert len(by_id) == len(rows) >= 35
+    assert set("""
+        deepseek dashscope hunyuan doubao zhipu moonshot minimax baidu-cloud spark silicon
+        openai openai-responses anthropic gemini grok mistral cohere azure-openai aws-bedrock
+        vertexai groq together fireworks deepinfra openrouter openai-compatible private
+        lmstudio ollama llama-cpp vllm sglang xinference localai docker-model-runner
+    """.split()) <= by_id.keys()
+    assert all(set(row) == {"id", "name", "destination", "protocol", "endpoint",
+                            "auth", "setup", "source"} for row in rows)
+    assert all(row["name"] and row["setup"] and row["source"].startswith("https://") for row in rows)
+    assert all(row["id"] not in registry()["sdk_pins"] for row in rows if row["destination"] == "self_hosted")
+
+
+def test_connection_preset_network_and_auth_boundaries():
+    from urllib.parse import urlsplit
+
+    from scripts.contracts.generate_model_provider_contract import build_connection_presets
+
+    rows = build_connection_presets(ROOT)
+    for row in rows:
+        dest, protocol, endpoint = row["destination"], row["protocol"], row["endpoint"]
+        if protocol == "unsupported":
+            assert endpoint == "" and row["auth"] == "unsupported"
+        elif dest == "local":
+            address = urlsplit(endpoint)
+            assert address.scheme == "http" and address.hostname == "127.0.0.1" and address.port
+            assert row["auth"] == "none"
+            assert address.path == {"openai": "/v1", "ollama": ""}[protocol]
+        elif dest == "self_hosted":
+            assert endpoint == "" and protocol == "openai-buffered"
+            assert row["auth"] in {"none", "bearer"}
+        else:
+            assert dest == "cloud"
+            assert endpoint.startswith("https://") or (not endpoint and row["id"] == "openai-compatible")
+            assert row["auth"] == {
+                "openai-buffered": "bearer", "openai-responses": "bearer",
+                "anthropic": "x-api-key", "gemini": "x-goog-api-key",
+            }[protocol]
+        assert not endpoint.endswith(("/", "/chat/completions", "/responses", "/messages", "/api/tags"))
+    by_id = {row["id"]: row for row in rows}
+    for key in ("azure-openai", "aws-bedrock", "vertexai"):
+        assert by_id[key]["protocol"] == "unsupported"
+    assert by_id["anthropic"]["endpoint"] == "https://api.anthropic.com"
+    assert by_id["gemini"]["endpoint"] == "https://generativelanguage.googleapis.com"
+    assert by_id["openai"]["endpoint"] == by_id["openai-responses"]["endpoint"] == "https://api.openai.com/v1"
+    assert by_id["docker-model-runner"]["protocol"] == "ollama"
+
+
 def test_generated_typescript_is_strict_and_not_hand_written():
     text = GENERATED.read_text(encoding="utf-8")
     assert text.startswith("// GENERATED from packages/contracts/v1/model-provider.schema.json")

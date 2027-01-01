@@ -74,6 +74,18 @@ def test_semantic_classifier_only_stages_locked_runtime_and_keeps_model_external
         stager.semantic_classifier_plan(tmp_path, archive, model, notice)
 
 
+def test_offline_webview_inventory_is_shared_by_stager_and_runtime_reader():
+    from scripts.runtime import runtime_resources
+    manifest = ROOT / "config/desktop/webview2-156.0.4314.42-x64.json"
+    assert stager.sha256(manifest) == stager.FIXED_WEBVIEW2["manifest_sha256"]
+    assert stager.sha256(manifest) == runtime_resources.FIXED_WEBVIEW2_MANIFEST_SHA256
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    for key in ("version", "architecture", "cab_sha256"):
+        assert data[key] == stager.FIXED_WEBVIEW2[key]
+    assert len({row["path"] for row in data["files"]}) == len(data["files"]) == 257
+    assert sum(row["bytes"] for row in data["files"]) == 706167729
+
+
 def fixed_webview_fixture(tmp_path, monkeypatch):
     source = tmp_path / "official-webview2"
     source.mkdir()

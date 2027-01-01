@@ -59,8 +59,12 @@ class DevelopmentPaths(unittest.TestCase):
         linked = self.repo / 'source.txt'
         try:
             linked.symlink_to(target)
-        except OSError:
-            self.skipTest('file symlink unavailable')
+        except OSError as error:
+            # A junction can only redirect a directory, so it cannot stand in for
+            # a file symlink here. The counterpart for directory reparse points is
+            # test_reparse_run_is_refused_before_overlay_read, which can fall back
+            # to a junction on non-admin Windows hosts.
+            self.skipTest(f'file symlink unavailable ({error}); junction cannot replace a file link')
         with (patch.object(Path, 'open', side_effect=AssertionError('must not read target')),
               self.assertRaisesRegex(ValueError, 'linked')):
             dev.worktree_identity(self.repo)
@@ -370,7 +374,12 @@ class DevelopmentPaths(unittest.TestCase):
             result = subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(target)],
                                     capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.addCleanup(lambda: link.rmdir() if link.exists() else None)
+            def cleanup_junction():
+                try:
+                    os.rmdir(link)
+                except OSError:
+                    pass
+            self.addCleanup(cleanup_junction)
         else:
             link.symlink_to(target, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, 'linked development path'):

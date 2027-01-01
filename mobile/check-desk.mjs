@@ -4,10 +4,11 @@ import {join} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {qaRoot} from './check-env.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const lab='desk-'+Date.now()
-const dir=join(root,'.project-local',lab)
-mkdirSync(dir)
+const dir=join(qaRoot,lab)
+mkdirSync(dir,{recursive:true})
 const proc=spawn(process.execPath,['mobile/desk.mjs',lab],{cwd:root,windowsHide:true})
 let data=''
 proc.stdout.setEncoding('utf8')
@@ -60,16 +61,22 @@ try{
   assert.equal(chosen.selection.place.anchor_id,copy.pins[0].place.anchor_id)
   assert.equal(chosen.selection.revision,1)
   await prompt('输入序号','2')
-  writeFileSync(join(dir,'reconcile.aaoshandoff'),JSON.stringify({
+  const request=JSON.stringify({
     format:'aaos.reconcile-request/1',operation_id:packet.operation_id,
     original_workspace_id:target.workspace_id,request_sha256:ack.request_sha256
-  }))
-  assert.deepEqual(fileOf(await prompt('请选择','8')),ack)
-  await prompt('拖入手机导出的核查请求',join(dir,'reconcile.aaoshandoff'))
-  assert.deepEqual(fileOf(await prompt('请选择','6')),{
-    format:'aaos.reconciliation/1',target,operation_id:packet.operation_id,
-    request_sha256:ack.request_sha256,state:'present',receipt:ack
   })
+  assert.deepEqual(fileOf(await prompt('请选择','8')),ack)
+  for(const extension of ['aaoshandoff','json','invalid']){
+    const path=join(dir,packet.operation_id+'-reconcile.'+extension)
+    writeFileSync(path,request)
+    await prompt('拖入手机导出的核查请求',path)
+    const result=await prompt('请选择',extension==='invalid'?'6':'8')
+    if(extension==='invalid')assert.match(result,/请选择核查请求文件/)
+    else assert.deepEqual(fileOf(result),{
+      format:'aaos.reconciliation/1',target,operation_id:packet.operation_id,
+      request_sha256:ack.request_sha256,state:'present',receipt:ack
+    })
+  }
   await prompt('输入“撤销”','撤销')
   assert.equal(fileOf(await prompt('请选择','0')).format,'aaos.revoked/1')
   writeFileSync(join(dir,'desk.txt'),data)

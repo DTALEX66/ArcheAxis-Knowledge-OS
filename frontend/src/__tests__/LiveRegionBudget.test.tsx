@@ -20,7 +20,7 @@ import { webcrypto } from "node:crypto";
 import { ApiError } from "../api/client";
 import * as workspaceApi from "../api/workspace";
 import { ExchangeSpace } from "../spaces/ExchangeSpace";
-import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace as CanonicalLibrarySpace } from "./archive/ArchivedLibrarySpace";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 import { JobContent } from "../components/JobContent";

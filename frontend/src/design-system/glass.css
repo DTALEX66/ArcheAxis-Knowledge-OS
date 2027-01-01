@@ -110,7 +110,37 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 :root[data-aaos-theme] .command-backdrop { background:#16161e4f;backdrop-filter:none; }
 :root[data-aaos-theme="black"] .command-backdrop { background:#0008; }
 :root[data-aaos-theme] .command-palette[data-glass-surface=floating] {
-  & > header {align-items:center;gap:12px;padding-inline:0;}
+  /* Keep the query anchored while the live result height changes. */
+  display:flex;flex-direction:column;top:max(14dvh,calc(50dvh - 310px));transform:translateX(-50%);
+  max-height:min(72dvh,620px);width:min(680px,calc(100vw - 48px));padding:20px 24px 14px;
+  overflow:clip;
+  & > .aaos-dialog-title {margin-block-end:8px;}
+  & > header {flex:none;align-items:center;gap:12px;padding:4px 0 12px;}
+  & .command-results {
+    min-block-size:0;overflow:auto;overscroll-behavior:contain;scroll-padding:10px;
+    margin-inline:-6px;padding:4px 6px 6px;scrollbar-gutter:stable;
+  }
+  & .command-results .command-local-results {margin:8px 0;padding:0;list-style:none;}
+  & .command-local-results > li {
+    display:grid;gap:4px;min-inline-size:0;padding-block:6px;
+    & + li {border-block-start:1px solid var(--glass-rim);}
+    & > [data-object-result] {
+      display:flex;justify-content:flex-start;text-align:start;white-space:normal;overflow-wrap:anywhere;
+      min-block-size:38px;block-size:auto;
+      padding:7px 10px;background:transparent;border:1px solid transparent;
+      border-radius:11px;box-shadow:none;font-size:15px;font-weight:600;color:var(--aaos-text);
+      &:is(:hover,:focus-visible) {background:var(--aaos-selected);border-color:var(--aaos-control-border);}
+    }
+  }
+  & .home-excerpt {
+    display:flex;gap:10px;align-items:flex-start;padding:0 10px 6px;
+    & p {margin:0;flex:1;min-inline-size:0;overflow-wrap:anywhere;font-size:14px;line-height:1.6;color:var(--aaos-muted)}
+    & p[data-expanded="false"] {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:clip;contain:paint;}
+    & mark {color:inherit;background:color-mix(in srgb,var(--aaos-primary) 20%,transparent);border-radius:3px;font-weight:650;}
+    & button {flex:none;min-block-size:34px;font-size:13px}
+  }
+  & [aria-label="全局本地对象搜索"] > p {font-size:14px;line-height:1.55}
+  & .command-local-options {font-size:14px}
   & > header .aaos-button[data-variant=ghost] {align-self:center;min-height:40px;border-radius:999px;padding-inline:13px;box-shadow:none;}
   & .command-search-input {min-height:42px;border-radius:12px;}
   & .command-result-heading {padding-inline:0;margin-block:10px 5px;color:var(--aaos-text);}

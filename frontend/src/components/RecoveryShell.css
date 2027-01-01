@@ -1,0 +1,64 @@
+/* Recovery is independent of the normal dock and Core. Reuse the live tokens
+   and owner brand; no remote asset, transition or backdrop dependency. */
+.recovery-page {
+  box-sizing:border-box;min-block-size:100dvh;block-size:auto;
+  padding:var(--ax-space-6) clamp(var(--ax-space-4),3vw,var(--ax-space-8));
+  background:linear-gradient(155deg,var(--ax-canvas),var(--ax-bg-inset));
+  color:var(--ax-fg);overflow:auto;align-items:center;
+}
+.recovery-page .recovery-header {
+  inline-size:min(100%,64rem);min-inline-size:0;margin:0 auto var(--ax-space-8);
+  padding-block-end:var(--ax-space-4);border-block-end:1px solid var(--ax-border-subtle);
+  flex-wrap:wrap;justify-content:space-between;
+}
+.recovery-page .recovery-brand {flex:0 1 auto;min-inline-size:0;}
+.recovery-brand img {display:block;inline-size:min(13rem,55vw);max-inline-size:100%;block-size:auto;object-fit:contain;}
+.recovery-header-caption {color:var(--ax-fg-secondary);font-size:var(--ax-text-ui);margin-inline-start:auto;}
+.recovery-page .recovery-shell {inline-size:min(100%,59rem);max-inline-size:100%;margin:0 auto;min-inline-size:0;}
+.recovery-page .recovery-card {
+  background:var(--ax-glass-strong);border:1px solid var(--ax-glass-edge);
+  border-radius:var(--ax-radius-xl);box-shadow:var(--ax-material-shadow);
+  padding:clamp(var(--ax-space-4),2.5vw,var(--ax-space-8));gap:var(--ax-space-5);
+  min-inline-size:0;overflow-wrap:anywhere;
+}
+.recovery-state-panel,.recovery-operation-panel,.recovery-backup-panel {display:grid;gap:var(--ax-space-3);min-inline-size:0;}
+.recovery-state-panel {padding-block-end:var(--ax-space-4);border-block-end:1px solid var(--ax-border-subtle);}
+.recovery-page .recovery-heading {align-items:center;flex-wrap:wrap;}
+.recovery-heading h1 {font-family:var(--ax-font-display);font-size:var(--ax-text-xl);line-height:1.25;font-weight:650;}
+.recovery-page .recovery-message {font-size:var(--ax-text-body);font-weight:550;line-height:1.6;}
+.recovery-page .recovery-diagnostic,.recovery-section-hint {font-size:var(--ax-text-ui);color:var(--ax-fg-secondary);line-height:1.6;}
+.recovery-unsaved {background:var(--ax-raised);border:1px solid var(--ax-border-strong);border-radius:var(--ax-radius-md);padding:var(--ax-space-3);}
+.recovery-operation-panel h2,.recovery-backup-panel h2,.recovery-logs h2 {font-size:var(--ax-text-md);font-weight:610;}
+.recovery-page .recovery-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--ax-space-2);}
+.recovery-page .recovery-actions button,.recovery-field button,.recovery-confirm button,.recovery-footer button {min-block-size:2.5rem;white-space:normal;line-height:1.4;}
+.recovery-page .recovery-backup-panel {padding:var(--ax-space-4);border:1px solid var(--ax-border-subtle);border-radius:var(--ax-radius-lg);background:var(--ax-panel);}
+.recovery-page .recovery-field {grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:var(--ax-space-2);}
+.recovery-field label {grid-column:1/-1;color:var(--ax-fg-secondary);font-size:var(--ax-text-ui);}
+.recovery-field select {inline-size:100%;min-inline-size:0;max-inline-size:100%;min-block-size:2.5rem;}
+.recovery-page .recovery-confirm {grid-template-columns:auto auto;justify-content:start;justify-items:stretch;}
+.recovery-confirm p {grid-column:1/-1;line-height:1.6;}
+.recovery-page .recovery-logs ul {max-block-size:min(15rem,35dvh);overflow:auto;overscroll-behavior:contain;min-inline-size:0;padding:var(--ax-space-3);background:var(--ax-bg-inset);border:1px solid var(--ax-border-subtle);border-radius:var(--ax-radius-md);font-family:var(--ax-mono);line-height:1.5;overflow-wrap:anywhere;}
+.recovery-footer {display:flex;align-items:center;justify-content:space-between;gap:var(--ax-space-3);padding-block-start:var(--ax-space-3);border-block-start:1px solid var(--ax-border-subtle);flex-wrap:wrap;}
+.recovery-footer p {color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);}
+/* Reused over an interrupted live workspace: let the existing dialog own its
+   scroll and keep preserved input accessible rather than nesting a viewport. */
+.runtime-recovery-dialog .recovery-page {min-block-size:0;padding:0;background:transparent;overflow:visible;}
+.runtime-recovery-dialog .recovery-header {margin-block-end:var(--ax-space-3);padding-block-end:var(--ax-space-2);}
+.runtime-recovery-dialog .recovery-card {padding:var(--ax-space-4);box-shadow:none;}
+@media (max-width:40rem) {
+  .recovery-page .recovery-field {grid-template-columns:minmax(0,1fr)}
+  .recovery-page .recovery-field button {justify-self:start;}
+}
+/* Compact desktop viewport: the confirmation and exit stay in view while
+   diagnostics retain a separate bounded scroll region. No action is hidden. */
+@media (max-height:53.125rem) {
+  div.recovery-page {padding-block:var(--ax-space-3);}
+  .recovery-page .recovery-header {margin-block-end:var(--ax-space-4);padding-block-end:var(--ax-space-2);}
+  .recovery-page .recovery-brand img {inline-size:11rem;}
+  .recovery-page .recovery-card {padding:var(--ax-space-4);gap:var(--ax-space-3);}
+  .recovery-page .recovery-state-panel,.recovery-page .recovery-operation-panel,.recovery-page .recovery-backup-panel {gap:var(--ax-space-2);}
+  .recovery-page .recovery-state-panel {padding-block-end:var(--ax-space-3);}
+  .recovery-page .recovery-backup-panel,.recovery-page .recovery-confirm {padding:var(--ax-space-3);}
+  .recovery-page .recovery-logs {padding-block-start:var(--ax-space-2);gap:var(--ax-space-2);}
+  .recovery-page .recovery-logs ul {max-block-size:min(10rem,24dvh);}
+}

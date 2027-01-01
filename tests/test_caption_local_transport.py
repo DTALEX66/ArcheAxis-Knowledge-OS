@@ -212,3 +212,33 @@ def test_inventory_does_not_choose_or_send_an_image(tmp_path, monkeypatch):
         caption.describe(image)
     assert error.value.code == "model_not_selected"
     assert caption.probe("custom/vision")["capability"] is True
+
+@pytest.mark.parametrize("protocol,base",[("ollama","http://127.0.0.1:11434"),("openai","http://127.0.0.1:11434/v1")])
+def test_remote_metadata_prevents_image_upload(monkeypatch,protocol,base):
+    import io,json
+    caption=load_caption()
+    calls=[]
+    def transport(request,timeout):
+        calls.append(request)
+        assert isinstance(request,str) and request.endswith("/api/tags")
+        return io.BytesIO(json.dumps({"models":[{"name":"synthetic-model","size":10,"digest":"a"*64,"remote_model":"remote"}]}).encode())
+    monkeypatch.setattr(caption,"local_urlopen",transport)
+    with pytest.raises(ValueError):
+        caption._call({"base":base,"protocol":protocol},"synthetic-model","c3ludGhldGlj",2)
+    assert len(calls)==1
+
+
+def test_core_fixed_visual_identity_and_budget_never_accepts_another_model(tmp_path,monkeypatch):
+    caption = load_caption()
+    image=tmp_path/"fixture.png";image.write_bytes(b"synthetic")
+    monkeypatch.setenv("ARCHEAXIS_CAPTION_FIXED","1")
+    monkeypatch.setenv("ARCHEAXIS_CAPTION_MAX_TOKENS","128")
+    monkeypatch.setenv("ARCHEAXIS_CAPTION_TIMEOUT","5")
+    calls=[]
+    def fake(req,timeout):
+        body=json.loads(req.data);calls.append((body["model"],body["max_tokens"],timeout))
+        return io.BytesIO(json.dumps({"model":"other-model","choices":[{"message":{"content":"description"},"finish_reason":"stop"}]}).encode())
+    monkeypatch.setattr(caption,"local_urlopen",fake)
+    with pytest.raises(caption.CaptionError,match="saved model"):
+        caption.describe(image,model="fixed",endpoint_override={"base":"http://127.0.0.1:1234/v1","protocol":"openai","model":"fixed"})
+    assert len(calls)==1 and calls[0][:2]==("fixed",128) and 0<calls[0][2]<=5

@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
 import { resetRuntimeClient } from "../api/workspace";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
-import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace as CanonicalLibrarySpace } from "./archive/ArchivedLibrarySpace";
 import { CAPABILITY_CATALOG } from "../api/generated/capability-catalog";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { TEMPLATES } from "../templates/disciplines";
@@ -428,12 +428,18 @@ describe("app shell wiring of the template→capability route", () => {
       throw new Error(`unexpected URL ${url}`);
     }));
     try {
-      window.location.hash = "#space=library";
+      // The retained template workspace lives on P15. A library link must
+      // never reopen the deprecated all-in-one import / template form.
+      window.location.hash = "#page=15";
       render(<App />);
-      await openLauncher();
-      const table = await screen.findByRole("table", { name: /知识网络的能力需求/ });
-      expect(within(table).getAllByText("尚未关联到能力目录", { selector: "span" })).toHaveLength(5);
+      await userEvent.setup().click(await screen.findByRole("tab",{name:"学科模板"}));
+      const needs=screen.getByRole("region",{name:"模板能力需求"});
+      const expand=async()=>userEvent.setup().click(await within(needs).findByText(/^查看 \d+ 项需求/));
+      await expand();
+      expect(within(needs).getByText(/^模板声明的内置操作/)).toHaveTextContent("运行结果未确认");
+      expect(within(needs).queryByRole("button",{name:/的能力详情/})).toBeNull();
       fireEvent.change(screen.getByLabelText("模板"), { target: { value: "T2" } });
+      await expand();
       const nativeRequest=globalThis.requestAnimationFrame.bind(globalThis),nativeCancel=globalThis.cancelAnimationFrame.bind(globalThis);
       const held=new Map<number,FrameRequestCallback>();let nextToken=-8100;
       const req=vi.spyOn(globalThis,"requestAnimationFrame").mockImplementation(callback=>{

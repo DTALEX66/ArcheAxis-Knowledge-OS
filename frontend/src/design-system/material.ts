@@ -1,22 +1,38 @@
+import { isBuiltinWallpaperId, type BuiltinWallpaperId } from './builtinWallpapers';
 export type Finish = {
-  kind: 'pearl' | 'solid' | 'gradient' | 'image'; stop: string; angle: number;
+  kind: 'pearl' | 'solid' | 'gradient' | 'image' | 'video'; stop: string; angle: number;
   fit: 'cover' | 'contain' | 'tile'; x: number; y: number; size: number; veil: number;
   transparency: number; blur: number; refraction: number; light: number; shadow: number;
-  motion: number; solidControls: boolean; image?: string;
+  motion: number; solidControls: boolean; image?: string; videoId?: string; videoPoster?: string; videoPaused?: boolean; builtinWallpaper?: BuiltinWallpaperId;
 };
 export const baseFinish: Finish = { kind:'pearl', stop:'#adbddd', angle:125, fit:'cover', x:50, y:50, size:100, veil:75,
   transparency:42, blur:2, refraction:28, light:65, shadow:24, motion:45, solidControls:false };
+/** New stock background; keep baseFinish as the legacy schema basis only. */
+export const defaultWallpaperFinish: Finish = {...baseFinish,kind:'video',builtinWallpaper:'silver',videoPaused:false,veil:35};
+export function restoreDefaultWallpaperFinish(previous:Finish=defaultWallpaperFinish):Finish {
+  const {image:_image,videoId:_id,videoPoster:_poster,videoPaused:_pause,builtinWallpaper:_preset,...material}=previous;
+  return {...material,kind:'video',builtinWallpaper:'silver',videoPaused:false,fit:material.fit==='tile'?'cover':material.fit,
+    veil:previous.kind==='pearl'||previous.kind==='solid'?defaultWallpaperFinish.veil:material.veil};
+}
 export const limits = { angle:360, x:100, y:100, size:200, veil:100, transparency:85, blur:12, refraction:52, light:100, shadow:100, motion:100 } as const;
 export const imageLimit = 550000;
 export function validFinish(value: unknown, local = false): value is Finish {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const f = value as Finish;
-  if (Object.keys(f).some(key => !Object.hasOwn(baseFinish,key) && key !== 'image')) return false;
-  if (!['pearl','solid','gradient','image'].includes(f.kind) || !['cover','contain','tile'].includes(f.fit) || typeof f.solidControls !== 'boolean') return false;
+  if (Object.keys(f).some(key => !Object.hasOwn(baseFinish,key) && !['image','videoId','videoPoster','videoPaused','builtinWallpaper'].includes(key))) return false;
+  if (!['pearl','solid','gradient','image','video'].includes(f.kind) || !['cover','contain','tile'].includes(f.fit) || typeof f.solidControls !== 'boolean') return false;
   if (typeof f.stop !== 'string' || !/^#[0-9a-f]{6}$/i.test(f.stop)) return false;
   if (Object.entries(limits).some(([k,max]) => {const n=f[k as keyof typeof limits]; return !Number.isInteger(n) || n < (k === 'size'?50:0) || n>max;})) return false;
+  const raster = (v: unknown) => typeof v === 'string' && v.length <= imageLimit && /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(v);
+  const videoFields = ['videoId','videoPoster','videoPaused','builtinWallpaper'];
+  if (f.kind === 'video') {
+    if(Object.hasOwn(f,'image')||typeof f.videoPaused!=='boolean'||f.fit==='tile')return false;
+    if(Object.hasOwn(f,'builtinWallpaper'))return isBuiltinWallpaperId(f.builtinWallpaper)&&!Object.hasOwn(f,'videoId')&&!Object.hasOwn(f,'videoPoster');
+    return local&&typeof f.videoId==='string'&&/^[a-f0-9]{32}$/.test(f.videoId)&&raster(f.videoPoster);
+  }
+  if (videoFields.some(key => Object.hasOwn(f,key))) return false;
   if (f.kind !== 'image') return !Object.hasOwn(f,'image');
-  return local && typeof f.image === 'string' && f.image.length <= imageLimit && /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(f.image);
+  return local && raster(f.image);
 }
 
 // Only accept a bounded raster. Check dimensions before decoding and strip EXIF/path via re-encoding.

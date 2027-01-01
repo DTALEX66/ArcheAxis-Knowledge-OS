@@ -28,6 +28,7 @@ beforeEach(()=>{
 describe("SYNTHETIC first-party T3 host lifecycle through finite native commands",()=>{
   it("existing resource center offers actual update, rollback, disable, enable, uninstall and reinstall controls",async()=>{
     render(<CanonicalResourcesSpace/>);
+    await userEvent.click(screen.getByRole("tab",{name:"学科模板"}));
     await screen.findByText(/已读 0 份文档 · 0 份模板/);
     await userEvent.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     fireEvent.click(await screen.findByRole("button",{name:"更新到模板 v2"}));
@@ -73,4 +74,13 @@ describe("SYNTHETIC first-party T3 host lifecycle through finite native commands
     await expect(changeTemplate(state,"disable")).rejects.toThrow("未确认");
     expect(api.call).toHaveBeenCalledTimes(1);
   });
+});
+
+
+it("T3 does not report success from ACK alone when the current list contradicts the exact version",async()=>{
+ const prior=structuredClone(state),next={...prior,state_epoch:1,definition:definition(2)};
+ api.call.mockReset();api.call.mockImplementation(async(operation:string)=>{if(operation==="capabilities_list")return {capabilities:[prior]};if(operation==="capability_template_change")return {capability:next};throw new Error(operation);});
+ render(<CanonicalResourcesSpace/>);fireEvent.click(await screen.findByRole("button",{name:"更新到模板 v2"}));
+ expect(await screen.findByRole("alert")).toHaveTextContent("模板变更未确认或状态已变化");expect(screen.queryByText(/模板变更已保存并读回/)).toBeNull();
+ expect(screen.getByRole("button",{name:"更新到模板 v2"})).toBeEnabled();expect(api.call.mock.calls.map(([op])=>op)).toEqual(["capabilities_list","capability_template_change","capabilities_list"]);
 });

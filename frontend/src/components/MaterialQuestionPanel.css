@@ -84,3 +84,6 @@
 .material-history-dialog .material-history-list small { display: block; margin-block-end: 8px; }
 
 .material-question .material-history-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+
+.material-settings-guidance { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding-block:8px; border-top:1px solid var(--ax-border-subtle); }
+.material-settings-guidance p { flex:1 1 14rem; line-height:1.55; color:var(--ax-fg-secondary); }

@@ -255,7 +255,8 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 }
 
 /** A human-selected view of stored Core candidates. Reviewable HTML opens in a separate preview. */
-export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState, buildRequest, resume:sceneResume, initialScene, initialSourcePin }: {
+export function OpenMaicScenePanel({ onOpenModelSettings, onOpenPractice, readerSource, onLeaveState, buildRequest, resume:sceneResume, initialScene, initialSourcePin }: {
+  onOpenModelSettings?:()=>void;
   initialScene?: DocumentPin;
   initialSourcePin?: DocumentPin;
   resume?: SceneResume;
@@ -549,7 +550,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
     : scene?.sourceStatus === "historical" ? "绑定历史材料，未自动改用新版" : "材料当前性暂未核对";
   const canAuthor = readerSource && workspaceScope && !activeBuilder && !offlineOpen;
   const generate = canAuthor && (otherPending ?
-    <p>另一份材料的课件请求待核对，请先到「学习与表达 → 课堂与外部课程」查看原结果。</p>:
+    <p>另一份材料的课件请求待核对。请从「学习库 → 课程 → 课程工具 → 浏览已存课件」核对原请求，避免重复生成。</p>:
     <button type="button" disabled={busy||generationBusy} onClick={()=>void prepareLesson()}><BookOpenCheck size={16}/>用此材料生成课件</button>);
   const studying = !!scene && !offlineOpen;
   const onlyCurrent = !!(scene && studying && rows.length===1 && sameValue(documentPin(scene.document),documentPin(rows[0])));
@@ -640,7 +641,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
         }}
         onOpen={doc => void open(documentPin(doc), documentPin(readerSource))} />}
     {!studying && generate}
-    {workspaceScope && !initialScene && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration openRequest={buildRequest}
+    {workspaceScope && !initialScene && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration onOpenModelSettings={onOpenModelSettings} openRequest={buildRequest}
       pinnedMaterial={activeBuilder?.doc} initialGoal={activeBuilder?.goal} onGoalDirty={setGoalDirty}
       key={workspaceScope+(activeBuilder?.doc.content_sha256??"")} onBusy={setGenerationBusy} openedScene={scene?.document}
       blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}
@@ -678,22 +679,23 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
         <div className="offline-lecture-reading" tabIndex={0} key={scene.document.document_id}>
           <div className="offline-lecture-body" role="region" aria-label="手写讲解正文">{scene.lectureText}</div>
         </div>}
-      {scene.project ? <section aria-label="项目实践"><h6>{scene.project.title}</h6>
+      {scene.project ? <section className="tide-project-practice" aria-label="项目实践"><h4>{scene.project.title}</h4>
         <p>{scene.project.description}</p>
-        {scene.project.objective && <p>学习目标 {scene.project.objective}</p>}
+        {scene.project.objective && <p><strong>学习目标</strong>　{scene.project.objective}</p>}
         <ol>{scene.project.milestones.map(milestone => <li key={milestone.id}>
           <strong>{milestone.title}</strong>
           {milestone.description && <p>{milestone.description}</p>}
           {milestone.microtasks.length > 0 && <ol>{milestone.microtasks.map(task => <li key={task.id}>
             {task.title}{task.description && <p>{task.description}</p>}
           </li>)}</ol>}
-          <button type="button" disabled={busy || !previewScope} onClick={() => void prepareMilestone(milestone.id)}>
-            为「{milestone.title}」保存实践准备正文
-          </button>
+          <AaosButton variant="secondary" disabled={busy || !previewScope}
+            aria-label={`为「${milestone.title}」保存实践准备正文`} onClick={() => void prepareMilestone(milestone.id)}>
+            <Save size={16} aria-hidden="true"/>保存实践准备
+          </AaosButton>
         </li>)}</ol>
         {preparation && <>
-          <p role="status">已读回准备正文「{preparation.title}」，可在教学需求的本地准备文档中重开。</p>
-          {onOpenPractice && <button type="button" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往教学需求</button>}
+          <p role="status">已读回准备正文「{preparation.title}」，可在学习目标与资料的本地准备文档中重开。</p>
+          {onOpenPractice && <AaosButton variant="primary" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往学习目标与资料</AaosButton>}
         </>}
       </section> : scene.slider || scene.diagram ? <section className="tide-interactive-stage" tabIndex={-1} aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
         <p>{scene.slider ? "保存后可在本版场景继续实验。"

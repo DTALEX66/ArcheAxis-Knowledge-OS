@@ -148,15 +148,81 @@ def test_machine_growth_uses_the_real_machine_read_route():
     assert "machine-growth" in shell
 
 
+# Registered research surfaces. The legacy Avalonia shell still treats research as
+# an unavailable placeholder, but Core now serves two contract-registered,
+# human-only research families that are not readiness routes for that shell:
+#
+# * F09 reproducible-experiment projections, production HTTP contract rows 271-274
+#   (`crates/archeaxis-api/src/research_experiment.rs`, mounted in lib.rs);
+# * P05 public-research egress, rows R206-R210 and R275-R276
+#   (`crates/archeaxis-api/src/runtime/public_research.rs`, mounted in runtime).
+#
+# The exact set is pinned here so a new `/api/v1/research...` route cannot slip in
+# under the registered prefix, and each allowed route must also be documented as a
+# POST row in the production HTTP contract ("registered", not merely served).
+F09_EXPERIMENT_ROUTES = frozenset({
+    "/api/v1/research/experiments",
+    "/api/v1/research/experiments/run",
+    "/api/v1/research/experiments/read",
+    "/api/v1/research/experiments/list",
+})
+P05_PUBLIC_RESEARCH_ROUTES = frozenset({
+    "/api/v1/research/public/search",
+    "/api/v1/research/public/egress-grants",
+    "/api/v1/research/public/egress-grants/revoke",
+    "/api/v1/research/public/read",
+    "/api/v1/research/public/list",
+    "/api/v1/research/public/cancel",
+    "/api/v1/research/public/materialize",
+})
+REGISTERED_RESEARCH_ROUTES = F09_EXPERIMENT_ROUTES | P05_PUBLIC_RESEARCH_ROUTES
+PRODUCTION_HTTP_CONTRACT = ROOT / "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md"
+
+
+def _declared_core_routes(prefix: str) -> set[str]:
+    """Path literals declared by ``.route(...)`` calls under the Core API source."""
+    found: set[str] = set()
+    for source in sorted((ROOT / "crates/archeaxis-api/src").rglob("*.rs")):
+        text = source.read_text(encoding="utf-8")
+        found.update(re.findall(r'\.route\(\s*"(/api/v1/' + prefix + r'[^"]*)"', text))
+    return found
+
+
 def test_unavailable_domains_are_not_declared_as_core_readiness_routes():
     manifest = json.loads((ROOT / "config/desktop/routes-v1.json").read_text(encoding="utf-8"))
     page_ids = {route["page_id"] for route in manifest["routes"]}
     assert page_ids.isdisjoint({"research", "plugins", "models"})
 
-    api = (ROOT / "crates/archeaxis-api/src/lib.rs").read_text(encoding="utf-8")
-    assert '"/api/v1/research' not in api
-    assert '"/api/v1/plugins' not in api
-    assert '"/api/v1/models' not in api
+    # The old Avalonia shell still has no research surface: it must not call the
+    # registered Core research routes even though Core now serves them.
+    for name in ("MainWindow.axaml.cs", "CoreSupervisor.cs"):
+        shell = (ROOT / "apps/ArcheAxis.Desktop" / name).read_text(encoding="utf-8")
+        assert "/api/v1/research" not in shell, f"{name} must not depend on Core research routes"
+
+    # plugins and models remain unavailable domains in Core as well.
+    assert _declared_core_routes("plugins") == set()
+    assert _declared_core_routes("models") == set()
+
+
+def test_only_registered_research_routes_are_declared_by_core():
+    """Core exposes research only through the routes the production contract registers.
+
+    This is the explicit allow/registration boundary replacing the old blanket
+    "no /api/v1/research in Core" assertion, which F09's four real experiment
+    routes made false. It is not a blanket opening of the prefix: every declared
+    research route must match the pinned registry and be listed as a POST row in
+    the production HTTP contract.
+    """
+    declared = _declared_core_routes("research")
+    assert declared >= F09_EXPERIMENT_ROUTES, "F09's four experiment projections are real Core routes"
+    assert len(F09_EXPERIMENT_ROUTES) == 4
+    assert declared == set(REGISTERED_RESEARCH_ROUTES), sorted(declared ^ REGISTERED_RESEARCH_ROUTES)
+
+    contract = PRODUCTION_HTTP_CONTRACT.read_text(encoding="utf-8")
+    unregistered = sorted(route for route in declared if f"`POST {route}`" not in contract)
+    assert unregistered == [], (
+        f"Core research routes are not registered in the production HTTP contract: {unregistered}"
+    )
 
 
 def test_unavailable_domain_navigation_handlers_do_not_call_core():

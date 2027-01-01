@@ -1,3 +1,4 @@
+import { productEdition, productName } from "../presentation/productIdentity";
 import { useState, type ReactNode } from "react";
 import { coreCommand } from "../api/core";
 import type { MachineConfigurationDto } from "../api/generated/core-contract";
@@ -33,7 +34,10 @@ async function version() {
       !Number.isInteger(value.schema_version) || typeof value.sqlite_version !== "string") {
     throw new Error("运行身份无法核实");
   }
-  return {caption:`Core 已连接 · SQLite ${value.sqlite_version}`, details:value};
+  const product = value.product as {version?:unknown;channel?:unknown}|undefined;
+  const build = typeof product?.version === "string" && typeof product?.channel === "string"
+    ? ` · ${product.version} ${product.channel.toUpperCase()}` : "";
+  return {caption:`Core 已连接${build} · SQLite ${value.sqlite_version}`, details:value};
 }
 
 async function connection() {
@@ -44,6 +48,7 @@ async function connection() {
 export function VersionSourcePanel({children}: {children:ReactNode}) {
   return <section className="diagnostic-runtime" aria-label="版本与连接">
     <h4>版本与连接</h4>
+    <p aria-label="关于星环知识系统">{productName} · {productEdition}</p>
     {children}
     <ReadStatus name="核对组件版本" read={version}/>
     <ReadStatus name="读取模型配置状态" read={connection}/>

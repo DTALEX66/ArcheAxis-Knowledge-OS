@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { DocumentDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
-import vaultCanvas from "../../../crates/archeaxis-archive/tests/fixtures/obsidian-vault/vault.canvas?raw";
+import { readRepositoryFixture } from "../test/repositoryFixture";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { decodeEditorContent } from "../components/DocumentEditor";
@@ -12,6 +12,8 @@ import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { CoreWorkingStateSession, type WorkingRead, type WorkingState, type WorkingTransport } from "../presentation/coreWorkingState";
 import { assertCanvasBudget, assertCanvasOriginalSize, CANVAS_ORIGINAL_LIMIT, confirmCanvasDocument, mappedCanvasEdgeEndpoints, mappedCanvasGeometry, mappedCanvasNodeOrder, mappedCanvasTexts, parseCanvas, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
 import type { OriginalNoteAttempt } from "../presentation/originalNoteWrite";
+
+const vaultCanvas = readRepositoryFixture("obsidianCanvas");
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
@@ -133,6 +135,33 @@ it("opens the fixed Canvas web URL only on activation without changing the decla
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByText("链接声明：" + address)).toBeInTheDocument();
   expect(bridge.call).not.toHaveBeenCalled();
+});
+it("keeps both canvas edit groups separate from the read-only projection", async () => {
+  const f = fixture(), document = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
+  const saved = { source: f.source, original: f.original, bytes: f.bytes, document };
+  const geometry = vi.fn(), endpoints = vi.fn();
+  const editors = { onSaveGeometry: geometry, onSaveEdgeEndpoints: endpoints };
+  const view = render(<CanvasDocumentPanel {...saved} {...editors} />);
+  const movement = await screen.findByRole("group", { name: "移动画布节点" });
+  const connections = screen.getByRole("group", { name: "调整画布连线" });
+  const position = within(movement).getByRole("combobox", { name: "要移动的节点" });
+  const link = within(connections).getByRole("combobox", { name: "要调整的连线" });
+  expect(movement).toHaveClass("canvas-document-edit");
+  expect(connections).toHaveClass("canvas-document-edit");
+  const projection = screen.getByRole("region", { name: "只读画布" });
+  expect(projection).toHaveClass("canvas-document-preview");
+  expect(within(projection).queryByRole("combobox")).toBeNull();
+  await userEvent.selectOptions(position, "l");
+  expect(link).toHaveValue("");
+  view.rerender(<CanvasDocumentPanel {...saved} {...editors} positionBlocked="正在核对资料" />);
+  expect(position).toBeDisabled();
+  expect(link).toBeDisabled();
+  expect(geometry).not.toHaveBeenCalled();
+  expect(endpoints).not.toHaveBeenCalled();
+  view.rerender(<CanvasDocumentPanel {...saved} />);
+  expect(screen.queryByRole("group", { name: "移动画布节点" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "调整画布连线" })).toBeNull();
+  expect(screen.getByRole("img", { name: "画布位置与连线示意" })).toBeVisible();
 });
 it("accepts signed integer positions for every node kind and retains rejected input", async () => {
   const f = fixture(), document = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
@@ -385,6 +414,36 @@ it("SIMULATED: the formal reader creates, edits, exports and reopens a mapped Ca
   expect(await screen.findByRole("textbox", { name: "文档草稿" })).toHaveTextContent("编辑后中文🙂");
   expect(f.raw.nodes[0].text).toBe("中文🙂\n第二行");
 });
+it("SIMULATED: delayed pinned Canvas bytes verify after editing without replacing the draft or exporting it as saved", async () => {
+  const f = productFixture(), session = f.session();
+  await session.load();
+  const saved = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
+  f.records.set(saved.document_id, saved);
+  const original = bridge.call.getMockImplementation()!;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  bridge.call.mockImplementation(async (op: string, ...args: unknown[]) => {
+    if (op === "source_original") await held;
+    return original(op, ...args);
+  });
+  render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" initialDocumentId={saved.document_id}/></CoreWorkingStateProvider>);
+  const box = await screen.findByRole("textbox", {name:"文档草稿"}) as HTMLElement & {editor?:Editor};
+  await waitFor(() => expect(box.editor?.isDestroyed).toBe(false));
+  const changed = structuredClone(saved.editor_json) as JSONContent;
+  changed.content![0].content = [{ type:"text", text:"等待原件期间输入" }];
+  act(() => { box.editor!.commands.setContent(decodeEditorContent(changed), {emitUpdate:true}); });
+  fireEvent.click(screen.getByRole("button", {name:"属性与引用"}));
+  expect(screen.getByText("已关联，原件版本待核对")).toBeInTheDocument();
+  await act(async () => release());
+  await screen.findByText("与关联时的原件版本一致");
+  expect(screen.getByRole("textbox", {name:"文档草稿"})).toHaveTextContent("等待原件期间输入");
+  fireEvent.click(screen.getByText("导出已保存文档", {selector:"summary"}));
+  fireEvent.click(screen.getByRole("button", {name:"Canvas 已保存版导出到产品资料目录"}));
+  await waitFor(() => expect(bridge.call).toHaveBeenCalledWith("document_export_save", {
+    document_id:saved.document_id, format:"canvas", expected_version:saved.version, expected_content_sha256:saved.content_sha256,
+  }));
+  expect(f.records.get(saved.document_id)).toEqual(saved);
+});
 it("SIMULATED: a node move saves a new document version, survives text editing, and reopens and exports", async () => {
   const f = productFixture(), session = f.session();
   const original = structuredClone(f.raw);
@@ -623,6 +682,60 @@ it("SIMULATED: remount after a lost Canvas create ACK only reads the frozen requ
   await waitFor(() => expect(restored.getSnapshot().state.pending_original).toBeNull());
   expect(bridge.call.mock.calls.filter(([op]) => op === "document_create")).toHaveLength(1);
 });
+it("SIMULATED: a frozen Canvas recovery action retains its DOM through a delayed linked-source read and only clears the confirmed journal", async () => {
+  const f = productFixture(), session = f.session(); await session.load(); f.loseAck(); const view = mount(session);
+  fireEvent.click(await screen.findByRole("button", { name: "创建可编辑草稿" }));
+  await screen.findByText(/笔记是否创建成功尚未确认/);
+  const frozen=session.getSnapshot().state.pending_original;
+  expect(frozen).not.toBeNull(); view.unmount();
+  const impl=bridge.call.getMockImplementation()!;
+  // Restoration calculates the frozen request digest asynchronously. Hold only
+  // that identity until the automatic pinned-source read has started, so even
+  // a fast machine reproduces the chooser-to-linked-document DOM transition.
+  let releaseIdentity!:()=>void;
+  const identityGate=new Promise<void>(resolve=>{releaseIdentity=resolve;});
+  const originalDigest=webcrypto.subtle.digest.bind(webcrypto.subtle);
+  vi.spyOn(webcrypto.subtle,"digest").mockImplementation(async (algorithm,data)=>{
+    if(ArrayBuffer.isView(data)&&Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString("utf8")===frozen!.create_request_id)await identityGate;
+    return originalDigest(algorithm,data);
+  });
+  let entered!:()=>void, release!:()=>void, held=false;
+  const began=new Promise<void>(resolve=>{entered=resolve;});
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  bridge.call.mockImplementation(async (op:string,p:Record<string,any>={})=>{
+    if(op==="source_original"&&!held){held=true;entered();await gate;}
+    return impl(op,p);
+  });
+  const restored=f.session(); await restored.load(); const remount=mount(restored);
+  try {
+    await began;
+    releaseIdentity();
+    const retry=await screen.findByRole("button",{name:"重试同一次笔记创建"});
+    expect(retry).toBeEnabled();
+    expect(restored.getSnapshot().state.pending_original).toEqual(frozen);
+    await act(async()=>{release();});
+    await screen.findByText("原件与导入时一致。草稿与原件分开保存。");
+    const fixedHeading=await screen.findByRole("heading",{name:"固定.canvas",level:2});
+    expect(within(fixedHeading.closest("header")!).getByText("关联原件文档")).toBeVisible();
+    expect(screen.getByRole("button",{name:"重试同一次笔记创建"})).toBe(retry);
+    expect(retry.isConnected).toBe(true);
+    expect(restored.getSnapshot().state.pending_original).toEqual(frozen);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    act(()=>restored.change(state=>{state.page_id="03";}));
+    expect(retry).toBeDisabled();
+    fireEvent.click(retry);
+    expect(restored.getSnapshot().state.pending_original).toEqual(frozen);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    await act(async()=>{await restored.flush();});
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    await waitFor(()=>expect(restored.getSnapshot().state.pending_original).toBeNull());
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    await waitFor(()=>expect(restored.getSnapshot().server?.state.pending_original).toBeNull());
+    const cold=f.session(); await cold.load();
+    expect(cold.getSnapshot().state.pending_original).toBeNull();
+  } finally {releaseIdentity();release();remount.unmount();}
+});
 it.each(["source","document"])("SIMULATED: the %s reader rejects an oversized Canvas envelope before base64 allocation",async reader=>{
   const f=productFixture(),session=f.session();await session.load();
   const saved=ack(await prepareCanvasDocument(f.source,f.original,f.bytes));
@@ -643,7 +756,7 @@ it.each([["create","unmount"],["create","workspace"],["draft","unmount"],["draft
   if(operation==="draft"){
     fireEvent.click(create);
     // Creation opens the saved document and replaces the first editor mount.
-    await screen.findByText("文档已读取；保存不要求来源引用或审核。");
+    await screen.findByText("文档已打开。");
     await act(async()=>{await session.flush();});
     await waitFor(()=>{
       const current=screen.getByRole("textbox",{name:"文档草稿"}) as HTMLElement&{editor?:Editor};
