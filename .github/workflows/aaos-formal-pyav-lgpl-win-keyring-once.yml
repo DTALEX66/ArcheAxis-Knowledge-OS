@@ -1,0 +1,49 @@
+name: AAOS keyring-corrected Windows LGPL PyAV source qualification (no distribution)
+on:
+  push:
+    branches: [diagnostic/aaos-formal-pyav-lgpl-win-keyring-20270102-once]
+permissions:
+  contents: read
+concurrency:
+  group: aaos-formal-pyav-lgpl-win-keyring-20270102-once
+  cancel-in-progress: false
+jobs:
+  windows-lgpl-source:
+    if: ${{ github.run_attempt == 1 && github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.ref == 'refs/heads/diagnostic/aaos-formal-pyav-lgpl-win-keyring-20270102-once' }}
+    runs-on: windows-2022
+    timeout-minutes: 70
+    steps:
+      - name: Acquire exact diagnostic commit only and run one bounded build
+        shell: pwsh
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+          PYTHONUTF8: "1"
+          PYTHONNOUSERSITE: "1"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP "aaos-pyav-win-$env:GITHUB_RUN_ID"
+          if (Test-Path -LiteralPath $root) { throw 'Expected an empty isolated root' }
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $checkout = Join-Path $root 'diag'
+          git init --quiet $checkout
+          if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+          git -C $checkout config core.autocrlf false
+          git -C $checkout remote add origin 'https://github.com/DTALEX66/ArcheAxis-Knowledge-OS.git'
+          git -C $checkout config remote.origin.promisor true
+          git -C $checkout config remote.origin.partialclonefilter blob:none
+          git -C $checkout sparse-checkout init --no-cone
+          if ($LASTEXITCODE -ne 0) { throw 'Sparse init failed' }
+          git -C $checkout sparse-checkout set --no-cone '/.github/workflows/aaos-formal-pyav-lgpl-win-keyring-once.yml' '/diagnostic/pyav-lgpl-win/'
+          if ($LASTEXITCODE -ne 0) { throw 'Sparse scope failed' }
+          git -C $checkout fetch --quiet --depth=1 --no-tags --filter=blob:none origin $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Exact diagnostic fetch failed' }
+          git -C $checkout checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0 -or (git -C $checkout rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong diagnostic commit' }
+          $parents = @(git -C $checkout cat-file commit HEAD | Select-String '^parent ' | ForEach-Object { $_.Line })
+          if ($LASTEXITCODE -ne 0 -or $parents.Count -ne 1 -or $parents[0] -ne 'parent 0400843781aff23f083e97c226d6a2d5427620b5') { throw 'Wrong sole public product parent' }
+          $present = @(git -C $checkout ls-files -t | Where-Object { $_ -match '^H ' })
+          if ($present.Count -ne 6) { throw 'Sparse checkout must materialize only six diagnostic files' }
+          $python = Join-Path $env:RUNNER_TOOL_CACHE 'Python\3.12.10\x64\python.exe'
+          if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python.exe -ErrorAction Stop).Source }
+          & $python -I -B (Join-Path $checkout 'diagnostic\pyav-lgpl-win\build.py') (Join-Path $root 'qualification')
+          if ($LASTEXITCODE -ne 0) { throw 'Source qualification failed; this run does not publish or retry' }
