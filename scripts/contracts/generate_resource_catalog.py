@@ -114,11 +114,26 @@ def build(root: Path, overlay: Path | None = None):
         ledger_row = ledger_by_id.get(reference["id"]) if reference else None
         if reference and ledger_row is None:
             raise ValueError("Declared ledger reference is missing")
+        qualified = qualification_by_key[row["stable_key"]]
+        retired = (qualified["disposition"] == "RETIRED_HISTORICAL_ONLY"
+                   or qualified["activation"]["state"] == "RETIRED_HISTORICAL_ONLY")
+        if retired:
+            permissions = qualified["evidence"]["permissions"]["value"]
+            eligibility = qualified["evidence"]["qualification"]["value"]
+            if (qualified["disposition"] != "RETIRED_HISTORICAL_ONLY"
+                    or qualified["activation"]["state"] != "RETIRED_HISTORICAL_ONLY"
+                    or row["stable_key"] in qualification["selected_scope"]
+                    or not isinstance(permissions, dict) or "route" not in permissions
+                    or permissions["route"] is not None or permissions.get("enableable_inherited") is not False
+                    or not isinstance(eligibility, dict) or eligibility.get("currently_usable") is not False):
+                raise ValueError("Retired donor cannot claim a current route or qualification")
         projected.append({
             "stable_key": row["stable_key"], "display_names": row["display_names"],
             "surface_class": row["surface_class"], "absorption_mode": row["absorption_mode"],
             "classification_reason": row["surface_class_reason"],
-            "declared_runtime_route": row["route_binding"].get("named_route"),
+            # The original historical binding is retained verbatim below. A
+            # current route handshake must not be attributed to a retired donor.
+            "declared_runtime_route": None if retired else row["route_binding"].get("named_route"),
             "original_surface": row, "ledger": ledger_row,
             "qualification": qualification_by_key[row["stable_key"]],
         })

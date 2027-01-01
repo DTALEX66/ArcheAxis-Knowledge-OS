@@ -25,7 +25,7 @@ export { readResourceHandshake, readCapabilityDecision } from "../api/capability
 type Read = { state: "not_read" } | { state: "reading" } | { state: "failed"; reason: string; cause: unknown; changed?: string } | { state: "read"; rows: Handshake[] };
 
 const evidenceStateLabel: Record<string,string> = { FORMAT_REFERENCE:"格式说明", HISTORICAL_SOURCE_NOT_CURRENT:"仅有历史记录", LOCK_PINNED:"版本已记录", SOURCE_CONTRACT:"来源要求已记录", UNVERIFIED:"尚未核实", DECLARED_NOT_REQUALIFIED:"已有声明，尚未重新核实", LOCAL_DECLARATION_WITH_OFFICIAL_READBACK:"本机声明已核对", OFFICIAL_READBACK_NOT_EXACT_SNAPSHOT:"已查到公开资料，版本仍待核对", DECLARED_INHERITED:"沿用已有声明", NOT_RUN:"尚未运行核对", INHERITED_ONLY:"仅有历史依据" };
-const dispositionLabel: Record<string,string> = { CURRENT_PAGE_SELECTED:"当时选用", FROZEN_NOT_SELECTED:"当时未选用", "REJECT-CORE":"当时不适用", "REVIEW-BLOCK":"当时等待审核" };
+const dispositionLabel: Record<string,string> = { RETIRED_HISTORICAL_ONLY:"已退役，仅保留历史记录", CURRENT_PAGE_SELECTED:"当时选用", FROZEN_NOT_SELECTED:"当时未选用", "REJECT-CORE":"当时不适用", "REVIEW-BLOCK":"当时等待审核" };
 const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理方法", CONTRACT_ADAPTER:"通过适配器接入", DIRECT_DEPENDENCY:"作为基础组件", PYTHON_WORKER:"通过文件处理服务接入", REFERENCE_ONLY:"仅供参考", SELF_BUILD_GAP:"功能仍待实现", SIDECAR:"通过独立服务接入", UX_DONOR:"参考交互设计" };
 // Concise, real upstream aliases from the existing source register. Raw repo paths,
 // package variants and exact historical names remain in the one diagnostic record.
@@ -273,7 +273,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         {canLocate?<Button onClick={()=>{const button=actionButtons.current.get(connection!.route!);button?.scrollIntoView?.({block:"nearest"});button?.focus({preventScroll:true});}}>定位此来源的工作区开关</Button>:null}
         <details key={selected.stable_key} className="resources-technical">
           <summary>版本、许可、权限与运行依据</summary>
-          <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"} · 登记时启用条件：{selected.qualification.activation.state === "FROZEN" ? "当时冻结" : "仅供参考"} · 原始登记冲突 {conflicts.length} 条。</p>
+          <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"} · 登记时启用条件：{selected.qualification.activation.state === "RETIRED_HISTORICAL_ONLY" ? "当前已退役" : selected.qualification.activation.state === "FROZEN" ? "当时冻结" : "仅供参考"} · 原始登记冲突 {conflicts.length} 条。</p>
           <p>从下列入口在统一的系统与诊断中核对所选来源登记，浏览不会安装、运行或授权组件。</p>
           <div className="resources-diagnostic-actions">
             <RawReceiptButton visibleLabel="查看来源分类依据" label="资源分类与选择依据详细信息" category="data" payload={{stable_key:selected.stable_key,absorption_mode:selected.absorption_mode,classification_reason:selected.classification_reason,qualification:selected.qualification}}/>

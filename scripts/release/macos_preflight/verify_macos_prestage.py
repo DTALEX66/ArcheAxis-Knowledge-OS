@@ -14,6 +14,11 @@ import re
 import subprocess
 import sys
 
+if __package__:
+    from .verify_signed_packaging_receipt import trusted_system_tool
+else:
+    from verify_signed_packaging_receipt import trusted_system_tool
+
 TRIPLES = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}
 FW = "Frameworks/Python.framework"
 PYTHON = FW + "/Versions/3.12/bin/python3.12"
@@ -151,12 +156,12 @@ def verify_source_routes(root, repo, plan):
 
 def native_identity(path, expected_arch, team):
     require(platform.system()=="Darwin","MACOS_NATIVE_VERIFICATION_UNAVAILABLE")
-    out=subprocess.check_output(["/usr/bin/lipo","-archs",str(path)],text=True,timeout=30).split()
+    out=subprocess.check_output([trusted_system_tool("lipo"),"-archs",str(path)],text=True,timeout=30).split()
     require(expected_arch in out,"MACHO_ARCH_MISMATCH")
     # A signed universal donor is acceptable if it genuinely includes the
     # requested architecture; this receipt does not qualify the other one.
-    subprocess.run(["/usr/bin/codesign","--verify","--strict",str(path)],check=True,timeout=60,capture_output=True)
-    meta=subprocess.check_output(["/usr/bin/codesign","-dv","--verbose=4",str(path)],stderr=subprocess.STDOUT,text=True,timeout=30)
+    subprocess.run([trusted_system_tool("codesign"),"--verify","--strict",str(path)],check=True,timeout=60,capture_output=True)
+    meta=subprocess.check_output([trusted_system_tool("codesign"),"-dv","--verbose=4",str(path)],stderr=subprocess.STDOUT,text=True,timeout=30)
     require(("TeamIdentifier="+team) in meta.splitlines(),"SIGNING_TEAM_MISMATCH")
     return out
 
@@ -170,7 +175,7 @@ def verify(root, repo, plan):
     expected_arch=TRIPLES[plan["target"]]
     framework=root/FW
     # Verify the whole official/approved framework, not just one executable.
-    subprocess.run(["/usr/bin/codesign","--verify","--deep","--strict",str(framework)],check=True,timeout=90,capture_output=True)
+    subprocess.run([trusted_system_tool("codesign"),"--verify","--deep","--strict",str(framework)],check=True,timeout=90,capture_output=True)
     arches={}
     for rel,team in [(p,plan["native_team"]) for p in native_paths(plan["target"])]+[(PYTHON,plan["framework_team"])]:
         arches[rel]=native_identity(regular(root,rel),expected_arch,team)
