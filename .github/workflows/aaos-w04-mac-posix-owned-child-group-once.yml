@@ -1,0 +1,92 @@
+name: AAOS W04 Mac Intel owned-child group observation (one shot)
+
+on:
+  push:
+    branches: [diagnostic/aaos-mac-posix-owned-child-group-2188552-once]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaos-w04-mac-owned-child-group-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  observe-owned-child-group:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-mac-posix-owned-child-group-2188552-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-26-intel
+    timeout-minutes: 8
+    env:
+      AAOS_BASE: 2575239990cdbd8532dc3d5d225494b71cb80b92
+      AAOS_BASE_TREE: 2188552a1c6b3b37adaf45654941a9e603f46f81
+      AAOS_ORIGINAL_C_BLOB: 7ec2b414378845744be98df040ae6914494a7549
+      AAOS_PROBE_BLOB: 06906917b5c065332714e0dcd0f55cfc4e3cafa5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Frozen W04 source and exactly two diagnostic additions
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n1 HEAD)" = "$GITHUB_SHA $AAOS_BASE"
+          test "$(git rev-parse "$AAOS_BASE^{tree}")" = "$AAOS_BASE_TREE"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/posix_wait.c)" = "$AAOS_ORIGINAL_C_BLOB"
+          test "$(git hash-object scripts/release/macos_preflight/owned_child_group_observation.c)" = "$AAOS_PROBE_BLOB"
+          test "$(git diff --name-status "$AAOS_BASE" HEAD)" = "$(printf 'A\t%s\nA\t%s' '.github/workflows/aaos-w04-mac-posix-owned-child-group-once.yml' 'scripts/release/macos_preflight/owned_child_group_observation.c')"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-owned-child-start.index"
+          test ! -e "$GIT_INDEX_FILE"
+          git read-tree HEAD
+          git update-index --force-remove -- '.github/workflows/aaos-w04-mac-posix-owned-child-group-once.yml' 'scripts/release/macos_preflight/owned_child_group_observation.c'
+          test "$(git write-tree)" = "$AAOS_BASE_TREE"
+          unset GIT_INDEX_FILE
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = x86_64
+          sw_vers
+          xcrun --sdk macosx --show-sdk-version
+          xcrun --sdk macosx clang --version
+          mkdir "$RUNNER_TEMP/aaos-owned-child-observation"
+      - name: Build only the frozen C helper and synthetic own-child fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-owned-child-observation" && pwd -P)"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Werror=implicit-function-declaration -O2 \
+            -c 'scripts/runtime/macos_posix_supervisor/posix_wait.c' -o "$d/posix_wait.o"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Wall -Wextra -Werror=implicit-function-declaration -O2 \
+            'scripts/release/macos_preflight/owned_child_group_observation.c' "$d/posix_wait.o" -o "$d/owned-child-probe"
+          test "$(lipo -archs "$d/owned-child-probe")" = x86_64
+          file "$d/owned-child-probe"
+          shasum -a 256 "$d/owned-child-probe"
+      - name: Record the actual own-child wait and process-group result
+        id: observe
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-owned-child-observation" && pwd -P)"
+          "$d/owned-child-probe"
+      - name: Final source identity and diagnostic scope
+        if: ${{ always() && steps.preflight.outcome == 'success' }}
+        shell: bash
+        env:
+          OBSERVE_RESULT: ${{ steps.observe.outcome }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/posix_wait.c)" = "$AAOS_ORIGINAL_C_BLOB"
+          test "$(git hash-object scripts/release/macos_preflight/owned_child_group_observation.c)" = "$AAOS_PROBE_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-owned-child-final.index"
+          test ! -e "$GIT_INDEX_FILE"
+          git read-tree HEAD
+          git update-index --force-remove -- '.github/workflows/aaos-w04-mac-posix-owned-child-group-once.yml' 'scripts/release/macos_preflight/owned_child_group_observation.c'
+          test "$(git write-tree)" = "$AAOS_BASE_TREE"
+          unset GIT_INDEX_FILE
+          printf 'source_consistency=PASS fixture_observation=%s\n' "$OBSERVE_RESULT"
+          echo 'product_runtime=NOT_RUN; no Core/Supervisor build, Host/app, workers, installer, or release'
+          test "$OBSERVE_RESULT" = success
