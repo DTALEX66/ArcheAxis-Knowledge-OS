@@ -1,0 +1,347 @@
+name: AAOS Android installed PWA one-shot source-pinned diagnostic
+on:
+  push:
+    branches: [diagnostic/aaos-android-install-mobile-e4ef-runtime-once]
+permissions:
+  contents: read
+concurrency:
+  group: aaos-android-install-mobile-e4ef-runtime-once
+  cancel-in-progress: false
+jobs:
+  android-p0:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EXPECTED_PRODUCT_COMMIT: b4a23aadcc89bbf4f40daded93282126e129010b
+      EXPECTED_PRODUCT_TREE: e4ef71fe803ff430cb3cb9150a8bd3d00bce926a
+      OWNER_APPROVED_ANDROID_SDK_LICENSE_AND_INTERNAL_SYNTHETIC_CI: 'YES'
+      EXPECTED_HARNESS_SHA256: f3479c6102355991e00c3d8abaaeb1cf64b91d6092a629829b07d9ed07c7dc1b
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify identity, admitted assets, pinned Android runtime, and real Chrome P0
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/aaos-android-p0-evidence"
+          mkdir "$evidence"
+          phase=source_identity
+          status=HOLD_PRECHECK
+          cdp_owned=0
+          emu_pid=
+          serial=emulator-5554
+          finish() {
+            rc=$?
+            if [[ "$cdp_owned" = 1 ]]; then
+              if adb forward --list | grep -Fxq "$serial tcp:9222 localabstract:chrome_devtools_remote"; then
+                adb -s "$serial" forward --remove tcp:9222 || { status=HOLD_CLEANUP; rc=2; }
+              else status=HOLD_CLEANUP; rc=2; fi
+            fi
+            if [[ -n "$emu_pid" ]]; then
+              adb -s "$serial" emu kill >/dev/null 2>&1 || true
+              kill "$emu_pid" >/dev/null 2>&1 || true
+              wait "$emu_pid" 2>/dev/null || true
+            fi
+            if [[ "$status" = PASS_ANDROID_EMULATOR_INSTALLED_PWA_LOCAL_ONLY && "$rc" != 0 ]]; then status=HOLD_CLEANUP; fi
+            python3 - "$evidence/preflight.json" "$status" "$phase" "$rc" <<'PY'
+          import json,sys
+          path,status,phase,rc=sys.argv[1:]
+          json.dump({"scope":"SYNTHETIC_INTERNAL_ONLY","status":status,"phase":phase,"exit":int(rc),"realDevice":"NOT_RUN","WebAPK":"SEE_RUN_RECEIPT_OBSERVED_ONLY","iOS":"NOT_RUN","CoreReceipt":"NOT_RUN","nativePickerAndDownload":"NOT_RUN","distribution":"HOLD_RIGHTS","update":"NOT_RUN"},open(path,"w"),indent=2)
+          PY
+            printf 'Android P0: %s (%s). Physical device, formal WebAPK distribution, iOS, Core and commercial distribution not qualified.\n' "$status" "$phase" >> "$GITHUB_STEP_SUMMARY"
+            exit "$rc"
+          }
+          trap finish EXIT
+          [[ "$OWNER_APPROVED_ANDROID_SDK_LICENSE_AND_INTERNAL_SYNTHETIC_CI" = YES ]]
+          [[ "$EXPECTED_PRODUCT_COMMIT" =~ ^[0-9a-f]{40}$ && "$EXPECTED_PRODUCT_TREE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" && "$(git rev-parse HEAD^)" = "$EXPECTED_PRODUCT_COMMIT" ]]
+          [[ "$(git rev-parse "$EXPECTED_PRODUCT_COMMIT^{tree}")" = "$EXPECTED_PRODUCT_TREE" ]]
+          # Diagnostic commit adds only this workflow and the already-reviewed harness.
+          [[ "$(git diff --name-status "$EXPECTED_PRODUCT_COMMIT" HEAD)" = "$(printf 'A\t.github/workflows/aaos-android-install-mobile-e4ef-runtime-once.yml\nA\tscripts/ci/aaos_android_p0/check-android-installed-p0.mjs')" ]]
+          printf '%s  %s\n' "$EXPECTED_HARNESS_SHA256" scripts/ci/aaos_android_p0/check-android-installed-p0.mjs | sha256sum -c -
+          product="$RUNNER_TEMP/aaos-android-product"
+          git worktree add --detach "$product" "$EXPECTED_PRODUCT_COMMIT"
+          [[ "$(git -C "$product" rev-parse 'HEAD^{tree}')" = "$EXPECTED_PRODUCT_TREE" ]]
+          cp scripts/ci/aaos_android_p0/check-android-installed-p0.mjs "$product/mobile/check-android-installed-p0.mjs"
+          phase=source_dependency_and_asset_gate
+          cd "$product"
+          node --version | tee "$evidence/node-version.txt"
+          npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
+          node mobile/build-assets-manifest.mjs --check
+          node --input-type=module -e 'import {buildRoutes} from "./mobile/authority.mjs";const r=buildRoutes({designRoot:process.cwd(),mobileDir:process.cwd()+"/mobile"});console.log(r.build,r.routes.size)'
+          [[ -z "$(git status --porcelain --untracked-files=no)" ]]
+          phase=runner_preflight_kvm_device
+          # GitHub official hosted Linux Android acceleration requires runner-user KVM access.
+          # Use only the present real device on this disposable GitHub-hosted VM.
+          # No all-user permissions, kernel module loads, host changes, or other privileged commands.
+          printf 'runner_environment=%s\narchitecture=%s\n' "${RUNNER_ENVIRONMENT:-unset}" "$(uname -m)" | tee "$evidence/runner-preflight.txt"
+          [[ "${RUNNER_ENVIRONMENT:-}" = github-hosted && "$(uname -m)" = x86_64 ]]
+          [[ -c /dev/kvm && ! -L /dev/kvm ]]
+          stat -c 'kvm_type=%F mode=%a uid=%u gid=%g' /dev/kvm | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_kvm_user_access
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            printf 'kvm_user_access_before=missing\n' | tee -a "$evidence/runner-preflight.txt"
+            command -v setfacl >/dev/null
+            # The official provider permits Android acceleration on this hosted VM.
+            # Grant only this job's current user normal access to the existing KVM device.
+            sudo -n setfacl -m "u:$(id -u):rw" /dev/kvm
+          else
+            printf 'kvm_user_access_before=present\n' | tee -a "$evidence/runner-preflight.txt"
+          fi
+          [[ -r /dev/kvm && -w /dev/kvm ]]
+          printf 'kvm_user_access_after=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_root
+          preinstalled="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          [[ -n "$preinstalled" && -d "$preinstalled" ]]
+          printf 'sdk_root=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_cmdline
+          [[ -d "$preinstalled/cmdline-tools/latest" && -x "$preinstalled/cmdline-tools/latest/bin/avdmanager" ]]
+          printf 'sdk_cmdline=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_platform_tools
+          [[ -d "$preinstalled/platform-tools" && -x "$preinstalled/platform-tools/adb" ]]
+          printf 'sdk_platform_tools=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_license
+          [[ -f "$preinstalled/licenses/android-sdk-license" && -r "$preinstalled/licenses/android-sdk-license" ]]
+          printf 'sdk_license=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_copy
+          # New ephemeral SDK; never overwrite the runner's preinstalled SDK or accept licenses automatically.
+          sdk="$RUNNER_TEMP/aaos-android-sdk"
+          mkdir "$sdk"
+          cp -a "$preinstalled/cmdline-tools" "$preinstalled/platform-tools" "$preinstalled/licenses" "$sdk/"
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" ANDROID_AVD_HOME="$RUNNER_TEMP/aaos-android-avd" ANDROID_USER_HOME="$RUNNER_TEMP/aaos-android-user"
+          mkdir "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
+          # Exact stable official archives, no floating sdkmanager installs. Upstream metadata has SHA-1, not SHA-256.
+          phase=pinned_official_sdk_archives
+          free_bytes=$(df -PB1 "$RUNNER_TEMP" | awk 'NR==2 {print $4}')
+          printf 'free_bytes_before_archives=%s\n' "$free_bytes" | tee -a "$evidence/runner-preflight.txt"
+          (( free_bytes > 9500000000 ))
+          fetch_archive() {
+            url="$1"; expected_size="$2"; expected_sha1="$3"; expected_sha256="$4"; archive="$5"
+            curl --proto '=https' --proto-redir '=https' --tlsv1.2 --location --fail --silent --show-error --connect-timeout 15 --max-time 360 --output "$archive" "$url"
+            [[ "$(stat -c '%s' "$archive")" = "$expected_size" ]]
+            printf '%s  %s\n' "$expected_sha1" "$archive" | sha1sum -c -
+            printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum -c -
+            sha256sum "$archive" | awk -v url="$url" '{print $1, url}' >> "$evidence/archive-sha256.txt"
+          }
+          fetch_archive https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip 350068887 5f7314368fc6c05c937f6991bb4106214dc389e7 a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26 "$RUNNER_TEMP/aaos-emulator.zip"
+          unzip -q "$RUNNER_TEMP/aaos-emulator.zip" -d "$sdk"
+          rm -- "$RUNNER_TEMP/aaos-emulator.zip"
+          phase=runner_preflight_ubuntu_runtime_closure
+          # Verified prebuilt emulator ELF dependencies; one bounded signed Ubuntu transaction only.
+          python3 - "$sdk/emulator" "$evidence" <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess,sys
+          # All direct names are a closed allowlist of Ubuntu Noble runtime packages.
+          # Actual required names come only from ELF ldd after the exact Google archive is verified.
+          SONAME={
+           "libpulse.so.0":"libpulse0","libpulse-simple.so.0":"libpulse0",
+           "libEGL.so.1":"libegl1","libEGL_mesa.so.0":"libegl-mesa0",
+           "libGLU.so.1":"libglu1-mesa","libGL.so.1":"libgl1","libGLX.so.0":"libglx0",
+           "libX11.so.6":"libx11-6","libX11-xcb.so.1":"libx11-xcb1","libXrandr.so.2":"libxrandr2",
+           "libXext.so.6":"libxext6","libXi.so.6":"libxi6","libXfixes.so.3":"libxfixes3",
+           "libxkbcommon.so.0":"libxkbcommon0","libxkbcommon-x11.so.0":"libxkbcommon-x11-0",
+           "libxcb.so.1":"libxcb1","libxcb-keysyms.so.1":"libxcb-keysyms1",
+           "libxcb-cursor.so.0":"libxcb-cursor0","libxcb-icccm.so.4":"libxcb-icccm4",
+           "libxcb-image.so.0":"libxcb-image0","libxcb-render-util.so.0":"libxcb-render-util0",
+           "libxcb-shape.so.0":"libxcb-shape0","libxcb-xfixes.so.0":"libxcb-xfixes0",
+           "libxcb-xinerama.so.0":"libxcb-xinerama0","libxcb-randr.so.0":"libxcb-randr0",
+           "libxcb-shm.so.0":"libxcb-shm0","libxcb-render.so.0":"libxcb-render0",
+           "libxcb-sync.so.1":"libxcb-sync1","libxcb-xkb.so.1":"libxcb-xkb1","libxcb-util.so.1":"libxcb-util1",
+           "libasound.so.2":"libasound2t64","libdbus-1.so.3":"libdbus-1-3",
+           "libnss3.so":"libnss3","libdrm.so.2":"libdrm2","libgbm.so.1":"libgbm1",
+           "libvulkan.so.1":"libvulkan1","libwayland-client.so.0":"libwayland-client0",
+           "libwayland-cursor.so.0":"libwayland-cursor0","libwayland-egl.so.1":"libwayland-egl1"
+          }
+          def die(message): raise RuntimeError(message)
+          def run(args, capture=True, timeout=45, env=None):
+           p=subprocess.run(args,stdout=subprocess.PIPE if capture else None,stderr=subprocess.STDOUT if capture else None,text=True,encoding="utf-8",errors="replace",env=env,timeout=timeout)
+           if p.returncode: die("command failed: "+args[0]+" exit "+str(p.returncode)+("; "+p.stdout[-1000:] if capture else ""))
+           return p.stdout if capture else ""
+          def parse_missing(text):
+           missing=set()
+           for ln in text.splitlines():
+            m=re.fullmatch(r"\s*([A-Za-z0-9_.+-]+)\s+=>\s+not found\s*",ln)
+            if m: missing.add(m.group(1))
+            elif "not found" in ln: die("unrecognized loader requirement; no Ubuntu upgrade or fallback")
+           if missing-set(SONAME): die("unmapped missing ELF libraries: "+", ".join(sorted(missing-set(SONAME))))
+           return sorted(missing)
+          def parse_plan(text, roots):
+           out={}
+           for ln in text.splitlines():
+            if ln.startswith(("Remv ","Purg ")): die("APT removal not admitted")
+            if not ln.startswith("Inst "): continue
+            m=re.match(r"^Inst ([a-z0-9+.-]+)(?::amd64)? \(([0-9A-Za-z.+:~_-]+)(?:\s|\))",ln)
+            if not m: die("APT upgrade or unrecognized install plan")
+            name,version=m.groups()
+            if not (name.startswith("lib") or name=="mesa-libgallium") or name.endswith(("-dev","-dbg","-dbgsym")): die("APT non-runtime package: "+name)
+            if name in out: die("duplicate APT package")
+            out[name]=version
+           if not set(roots)<=set(out) or not 1<=len(out)<=20: die("APT closure not a bounded new runtime install")
+           return out
+          def sha_file(path):
+           h=hashlib.sha256()
+           with path.open("rb") as f:
+            for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
+           return h.hexdigest()
+          def pkg_metadata(opts,name,version):
+           s=run(["apt-cache",*opts,"show",name+"="+version]);rows=[]
+           for block in s.split("\n\n"):
+            d=dict(line.split(": ",1) for line in block.splitlines() if ": " in line and not line.startswith(" "))
+            if d.get("Package")==name and d.get("Version")==version and d.get("Architecture") in ("amd64","all"):
+             filename=d.get("Filename","");sha=d.get("SHA256","");size=d.get("Size","")
+             if re.fullmatch(r"pool/[A-Za-z0-9_./+~%-]+\.deb",filename) and re.fullmatch(r"[a-f0-9]{64}",sha) and size.isdigit():
+              rows.append({"name":name,"version":version,"arch":d["Architecture"],"filename":filename,"sha256":sha,"bytes":int(size)})
+           if not rows or len({(x["sha256"],x["bytes"],x["arch"]) for x in rows})!=1:die("ambiguous signed package metadata: "+name)
+           return rows[0]
+          def main(emu_root,evidence):
+           root=pathlib.Path(emu_root).resolve();ev=pathlib.Path(evidence);env=os.environ.copy()
+           if env.get("RUNNER_ENVIRONMENT")!="github-hosted" or run(["dpkg","--print-architecture"]).strip()!="amd64":die("not the admitted hosted amd64 job")
+           osrel=pathlib.Path("/etc/os-release").read_text()
+           if not re.search(r'^ID="?ubuntu"?$',osrel,re.M) or not re.search(r'^VERSION_CODENAME="?noble"?$',osrel,re.M):die("not admitted Ubuntu Noble")
+           directories=[p for p in (root/"lib64",root/"lib64/qt/lib",root/"lib64/gles_swiftshader",root/"lib64/vulkan") if p.is_dir()]
+           # The known official emulator launcher uses its bundled lib64; do not look at unrelated ambient toolchains.
+           env["LD_LIBRARY_PATH"]=os.pathsep.join(str(p) for p in directories)
+           bins=[root/"emulator",root/"qemu/linux-x86_64/qemu-system-x86_64"]
+           if (root/"emulator-check").is_file(): bins.append(root/"emulator-check")
+           def probe(label):
+            alltext=[]
+            for p in bins:
+             if not p.is_file() or p.is_symlink() or not os.access(p,os.X_OK):die("missing expected executable: "+p.name)
+             hdr=run(["readelf","-h",str(p)])
+             if "ELF64" not in hdr or "X86-64" not in hdr:die("unexpected ELF platform: "+p.name)
+             dyn=run(["readelf","-d",str(p)])
+             if "(NEEDED)" not in dyn:
+              if p==bins[1]:die("unexpected static QEMU")
+              alltext.append(p.name+" STATIC_NO_NEEDED");continue
+             alltext.append(p.name+"\n"+run(["ldd",str(p)],env=env))
+            text="\n".join(alltext);(ev/("ldd-"+label+".txt")).write_text(text)
+            return parse_missing(text)
+           missing=probe("before");needed=sorted({SONAME[x] for x in missing})
+           result={"missing_before":missing,"requested_packages":needed,"status":"PROBED"}
+           out=ev/"ubuntu-runtime-receipt.json"
+           def flush():out.write_text(json.dumps(result,indent=2))
+           flush()
+           if needed:
+            aptroot=pathlib.Path(os.environ["RUNNER_TEMP"])/"aaos-ubuntu-runtime-apt"
+            aptroot.mkdir();(aptroot/"lists").mkdir();(aptroot/"archives").mkdir()
+            key=pathlib.Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")
+            if not key.is_file():die("official Ubuntu keyring unavailable")
+            sources=aptroot/"ubuntu.list"
+            sources.write_text(
+             "deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe\n"
+             "deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe\n"
+             "deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe\n"
+            )
+            opts=["-o","Dir::Etc::sourcelist="+str(sources),"-o","Dir::Etc::sourceparts=-",
+                  "-o","Dir::State::lists="+str(aptroot/"lists"),"-o","Dir::Cache::archives="+str(aptroot/"archives"),
+                  "-o","Dir::Cache::pkgcache=","-o","Dir::Cache::srcpkgcache=",
+                  "-o","Acquire::Languages=none","-o","Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false",
+                  "-o","Acquire::AllowInsecureRepositories=false","-o","APT::Get::AllowUnauthenticated=false",
+                  "-o","Acquire::Retries=0","-o","APT::Update::Error-Mode=any",
+                  "-o","Acquire::https::Timeout=30"]
+            apt=["apt-get",*opts];flags=["--no-install-recommends","--no-upgrade","--no-remove"]
+            run(["sudo","-n",*apt,"update"],capture=False,timeout=180)
+            plan=parse_plan(run([*apt,"-s",*flags,"install",*needed]),needed)
+            meta=[pkg_metadata(opts,k,v) for k,v in sorted(plan.items())]
+            total=sum(v["bytes"] for v in meta)
+            if total>64*1024*1024:die("official runtime closure exceeds 64 MiB")
+            result.update({"packages":meta,"download_bytes":total,"status":"SIGNED_PLAN"});flush()
+            pins=[v["name"]+"="+v["version"] for v in meta]
+            if parse_plan(run([*apt,"-s",*flags,"install",*pins]),needed)!=plan:die("pinned dependency plan changed")
+            # APT verifies signed official metadata and package digests. In addition, verify each
+            # exact downloaded .deb and its requested library path before any maintainer script runs.
+            run(["sudo","-n",*apt,"-y","--download-only",*flags,"install",*pins],capture=False,timeout=180)
+            seen={}
+            for deb in sorted((aptroot/"archives").glob("*.deb")):
+             name=run(["dpkg-deb","-f",str(deb),"Package"]).strip()
+             if name in seen or name not in plan:die("unexpected downloaded package")
+             m=next(v for v in meta if v["name"]==name)
+             if run(["dpkg-deb","-f",str(deb),"Version"]).strip()!=m["version"] or run(["dpkg-deb","-f",str(deb),"Architecture"]).strip()!=m["arch"] or deb.stat().st_size!=m["bytes"] or sha_file(deb)!=m["sha256"]:die("downloaded package identity mismatch: "+name)
+             if name in needed:
+              listing=run(["dpkg-deb","-c",str(deb)],timeout=30)
+              for soname in missing:
+               if SONAME[soname]==name and not re.search(r"\./(?:usr/)?lib/x86_64-linux-gnu/"+re.escape(soname)+r"(?:\s|$)",listing):die("signed package does not contain required library: "+soname)
+             seen[name]=True
+            if set(seen)!=set(plan):die("incomplete verified Ubuntu package closure")
+            result["status"]="DOWNLOADED_VERIFIED";flush()
+            run(["sudo","-n",*apt,"-y","--no-download",*flags,"install",*pins],capture=False,timeout=180)
+            for m in meta:
+             if run(["dpkg-query","-W","-f=${Version}",m["name"]]).strip()!=m["version"]:die("installed runtime identity mismatch: "+m["name"])
+            result["status"]="INSTALLED_VERIFIED";flush()
+           final=probe("after")
+           if final:die("unresolved runtime after one bounded transaction: "+", ".join(final))
+           result["missing_after"]=final;result["status"]="ELF_RUNTIME_READY";flush()
+          if __name__=="__main__":
+           main(sys.argv[1],sys.argv[2])
+          PY
+          phase=actual_emulator_loader_and_acceleration
+          emulator -version 2>&1 | tee "$evidence/emulator-version.txt"
+          grep -q '37\.3\.10' "$evidence/emulator-version.txt"
+          emulator -accel-check
+          phase=pinned_official_system_image_after_runtime
+          fetch_archive https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-35_r09.zip 1762061559 2f0054868e6aab3c098acd3decba17a82aed4176 1fb5e5fd1c4b1b54bfe5558f6f361d6c10e13786acff630153e0542df356dfe6 "$RUNNER_TEMP/aaos-system-image.zip"
+          mkdir -p "$sdk/system-images/android-35/google_apis_playstore"
+          unzip -q "$RUNNER_TEMP/aaos-system-image.zip" -d "$sdk/system-images/android-35/google_apis_playstore"
+          rm -- "$RUNNER_TEMP/aaos-system-image.zip"
+          img="$sdk/system-images/android-35/google_apis_playstore/x86_64"
+          [[ -f "$img/system.img" && -f "$img/source.properties" ]]
+          tr -d '\r' < "$img/source.properties" | grep -E '^Pkg\.Revision *= *9(\.0)*$' >/dev/null
+          phase=setup_disposable_avd
+          # Package registration is not assumed. If avdmanager cannot recognize the exact installed image, HOLD.
+          avdmanager list device | grep 'pixel_6' >/dev/null
+          printf 'no\n' | avdmanager create avd --name AAOSP0 --package 'system-images;android-35;google_apis_playstore;x86_64' --device pixel_6
+          # No root, no userdata reuse, no physical device, no Chrome flags.
+          emulator -avd AAOSP0 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -accel on >"$RUNNER_TEMP/aaos-emulator.log" 2>&1 &
+          emu_pid=$!
+          timeout 240 adb -s "$serial" wait-for-device
+          for attempt in $(seq 1 90); do
+            [[ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]] && break
+            sleep 2
+          done
+          [[ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]]
+          phase=chrome_presence_and_normal_devtools
+          # Google Play image guarantees Play Store/services, not Chrome. Do not sideload, sign in or bypass first-run setup.
+          adb -s "$serial" shell pm path com.android.chrome | grep -q '^package:'
+          chrome_meta="$(adb -s "$serial" shell dumpsys package com.android.chrome)"
+          grep -m1 'versionName=' <<< "$chrome_meta" > "$evidence/chrome-version.txt"
+          adb -s "$serial" shell am start -a android.intent.action.VIEW -d about:blank com.android.chrome >/dev/null
+          adb -s "$serial" forward --no-rebind tcp:9222 localabstract:chrome_devtools_remote
+          cdp_owned=1
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 1 http://127.0.0.1:9222/json/version >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 3 http://127.0.0.1:9222/json/version | python3 -c 'import json,sys; x=json.load(sys.stdin); assert "Chrome/" in x.get("Browser","") and x.get("webSocketDebuggerUrl","").startswith(("ws://localhost:9222/","ws://127.0.0.1:9222/")); print(x["Browser"])'
+          phase=actual_android_harness
+          status=HOLD_OR_FAIL_ANDROID
+          AAOS_ANDROID_DISPOSABLE_PROFILE=YES AAOS_ANDROID_EMULATOR_SERIAL="$serial" AAOS_ANDROID_CDP_PORT=9222 AAOS_ANDROID_EXPECTED_TREE="$EXPECTED_PRODUCT_TREE" AAOS_ANDROID_QA_OUT="$evidence/run" node mobile/check-android-installed-p0.mjs
+          python3 - "$evidence/run/receipt.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1])); assert r["status"]=="PASS_ANDROID_EMULATOR_INSTALLED_PWA_LOCAL_ONLY" and r["p0"]=="PASS"
+          assert r["update"]=="NOT_RUN" and r["install"]=="PASS_ANDROID_EMULATOR_STANDALONE" and r["nativeDevice"] is False and r["coreReceipt"] is False
+          assert r["installationMode"] in ("NEW_WEBAPK_PACKAGE_OBSERVED","STANDALONE_LAUNCH_ONLY_WEBAPK_NOT_PROVEN") and r["nativeInstallConsent"]=="CHROME_VISIBLE_INSTALL_BUTTON"
+          assert r["launcherSurface"] in ("HOME_ICON","VERIFIED_LAUNCHER_INTENT_ONLY")
+          assert any(x["tag"]=="cold installed-app launcher restart with host listener stopped" and x["info"]["noteMatches"] for x in r["events"])
+          PY
+          status=PASS_ANDROID_EMULATOR_INSTALLED_PWA_LOCAL_ONLY
+      - name: Upload only synthetic status receipts, never screenshots or product assets
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aaos-android-p0-scope
+          path: |
+            ${{ runner.temp }}/aaos-android-p0-evidence/preflight.json
+            ${{ runner.temp }}/aaos-android-p0-evidence/archive-sha256.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/emulator-version.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/chrome-version.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/node-version.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/runner-preflight.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/ubuntu-runtime-receipt.json
+            ${{ runner.temp }}/aaos-android-p0-evidence/ldd-before.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/ldd-after.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/run/receipt.json
+          if-no-files-found: error
+          retention-days: 1
