@@ -269,8 +269,16 @@ export function beginFirstUseTour(onPage: (page: string) => boolean | void | "pe
         popoverClass:"aaos-first-use-tour", closeBtnLabel:"暂停操作提示",
         onDestroyed: () => { if (active === instance) { active = null; stop(); } },
       });
+      function pauseDisabledTarget(): boolean {
+        if (!element?.isConnected || !element.matches(':disabled,[aria-disabled="true"]')) return false;
+        unavailable("这个控件当前不可用。若操作已完成，请在业务页核对结果；否则等待当前操作完成，或到「" + (stage.path ?? stage.title) + "」检查连接、权限和所需资料，再从使用引导继续。提示未视为完成。");
+        return true;
+      }
       function advance() {
         if (active !== instance) return;
+        // Availability can change in the same dispatch turn, before the
+        // mutation observer receives the disabled state. Do not advance.
+        if (pauseDisabledTarget()) return;
         if (!options.stages && index === 1 && element && !element.querySelector(stages[2].selector!)) {
           const original = element.matches('[data-guide="reader-create-draft"]');
           const choice = original ? element : element.querySelector<HTMLElement>('.reader-choice-scroll [data-open-row]');
@@ -349,6 +357,9 @@ export function beginFirstUseTour(onPage: (page: string) => boolean | void | "pe
           (shell && stage.page !== "GLOBAL-COLLAB" && shell.dataset.cabinPage !== stage.page)) {
           stop(); return;
         }
+        // A visible active control can be disabled by a pending save, a
+        // connection change or a permission check without leaving the DOM.
+        if (rendered(element) && pauseDisabledTarget()) return;
         // A safe starting point (refresh, disclosure, list) can outlive a
         // lazy-loaded editor. Follow the more specific control without clicking it.
         const follow = () => {
@@ -367,7 +378,7 @@ export function beginFirstUseTour(onPage: (page: string) => boolean | void | "pe
         }
       });
       watch.observe(document.body, { childList:true, subtree:true, attributes:true,
-        attributeFilter:["hidden","aria-hidden","open","aria-expanded","aria-pressed","inert","style","class","data-sideglass-active-view","data-cabin-page"] });
+        attributeFilter:["hidden","aria-hidden","open","aria-expanded","aria-pressed","disabled","aria-disabled","inert","style","class","data-sideglass-active-view","data-cabin-page"] });
     } catch { if (!stopped) unavailable("操作提示暂未打开，完整引导和已有进度仍可继续使用。"); }
   }
   void show(options.startAt ?? 0);

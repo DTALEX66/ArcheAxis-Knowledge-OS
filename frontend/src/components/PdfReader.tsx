@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { focusVisibleTarget } from "../presentation/focus";
@@ -10,12 +10,16 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 type LoadIdentity = { bytes: Uint8Array; attempt: number };
 type DrawIdentity = LoadIdentity & { page: number; scale: number; drawAttempt: number; focusRequest: number };
 
-export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, focusRequest = 0 }: {
+export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, pageActions, expectedPageCount, focusRequest = 0 }: {
   bytes: Uint8Array;
   page: number;
   onPageChange: (page: number) => void;
   focusRequest?: number;
   onSavePage?: (page:number)=>void;
+  /** Optional page actions must use the actual current finished draw and count. */
+  pageActions?: (page:number,pageCount:number)=>ReactNode;
+  /** A persisted page may not silently render against a different page inventory. */
+  expectedPageCount?: number;
   onRendered?: (bytes:Uint8Array,page:number)=>void;
 }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -30,7 +34,8 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
     identity.page===page && identity.scale===scale && identity.drawAttempt===drawAttempt && identity.focusRequest===focusRequest;
   const loadFailed=loadFailure?.bytes===bytes && loadFailure.attempt===loadAttempt;
   const drawFailed=currentDraw(drawFailure);
-  const ready=Boolean(document && currentDraw(drawn) && !drawFailed);
+  const countMismatch=Boolean(document && expectedPageCount!==undefined && document.numPages!==expectedPageCount);
+  const ready=Boolean(document && !countMismatch && currentDraw(drawn) && !drawFailed);
   useEffect(() => {
     if (ready) onRendered?.(bytes, page);
   }, [ready, onRendered, bytes, page]);
@@ -57,7 +62,7 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
     return () => { alive = false; void task?.destroy(); };
   }, [bytes, loadAttempt]);
   useEffect(() => {
-    if (!document) return;
+    if (!document || countMismatch) return;
     let alive = true;
     let rendering: RenderTask | undefined;
     const intent = focusIntent.current;
@@ -85,12 +90,14 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
         const output = display.getContext("2d", options);
         if (!output) throw new Error("display canvas unavailable");
         output.drawImage(surface, 0, 0);
+        // A completed detached draw is not a published reader page until this blit.
+        return true;
       } finally {
         surface.width = surface.height = 0;
       }
-    }).then(() => {
-      if (alive && rendering) setDrawn(identity);
-      if (alive && rendering && intent === focusIntent.current && intent.pending) {
+    }).then((published) => {
+      if (alive && published) setDrawn(identity);
+      if (alive && published && intent === focusIntent.current && intent.pending) {
         intent.pending = false;
         if (window.document.activeElement === intent.owner) focusVisibleTarget(region.current, null);
       }
@@ -100,23 +107,26 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
       if (alive) setDrawFailure(identity);
     });
     return () => { alive = false; rendering?.cancel(); };
-  }, [document, bytes, loadAttempt, page, scale, drawAttempt, focusRequest]);
+  }, [document, bytes, loadAttempt, page, scale, drawAttempt, focusRequest, countMismatch]);
   // Retry remains on exactly this original and page; when its error button goes
   // away, return keyboard focus to the stable reader, not the document body.
   function retryLoad() { focusVisibleTarget(region.current,null); setLoadAttempt(value=>value+1); }
   function retryDraw() { focusVisibleTarget(region.current,null); setDrawAttempt(value=>value+1); }
   return <section className="pdf-reader" aria-label="PDF 原件阅读器" tabIndex={-1} ref={region}>
     <nav aria-label="PDF 阅读控制">
-      <button type="button" disabled={!document || page <= 1} onClick={() => onPageChange(page - 1)}>上一页</button>
+      <button type="button" disabled={!document || countMismatch || page <= 1} onClick={() => onPageChange(page - 1)}>上一页</button>
       <span>第 {page} 页 / {document?.numPages ?? "…"}</span>
-      <button type="button" disabled={!document || page >= document.numPages} onClick={() => onPageChange(page + 1)}>下一页</button>
+      <button type="button" disabled={!document || countMismatch || page >= document.numPages} onClick={() => onPageChange(page + 1)}>下一页</button>
       {onSavePage && <button type="button" disabled={!ready} onClick={()=>onSavePage(page)}>保存阅读位置</button>}
+      {ready&&document&&pageActions?.(page,document.numPages)}
       <button type="button" aria-label="缩小" disabled={scale <= 0.5} onClick={() => setScale((value) => Math.max(0.5, value - 0.25))}>−</button>
       <span aria-label="缩放比例">{Math.round(scale * 100)}%</span>
       <button type="button" aria-label="放大" disabled={scale >= 2} onClick={() => setScale((value) => Math.min(2, value + 0.25))}>+</button>
     </nav>
-    {!onSavePage && <p>引文可定位到已核对的有效页码；暂不支持按当前页或精确到行续读。</p>}
-    {document && (!Number.isSafeInteger(page) || page<1 || page>document.numPages) ?
+    {!onSavePage && !pageActions && <p>引文可定位到已核对的有效页码；暂不支持按当前页或精确到行续读。</p>}
+    {ready&&expectedPageCount!==undefined&&<p role="status">已核对固定 PDF 第 {page} 页。</p>}
+    {countMismatch ? <p role="alert">固定 PDF 页数与已核对回执不符，未恢复到其他页；原记录保留。</p> :
+      document && (!Number.isSafeInteger(page) || page<1 || page>document.numPages) ?
       <p role="alert">指定页码不在本版 PDF 中，未跳转到其他页。</p> : loadFailed ?
       <div><p role="alert">无法读取此 PDF，请保留原件并检查转换回执。</p><button type="button" onClick={retryLoad}>重试加载当前原件</button></div> :
       drawFailed ? <div><p role="alert">此 PDF 的当前页绘制失败；原件与指定页码保留。</p><button type="button" onClick={retryDraw}>重试当前页</button></div> :

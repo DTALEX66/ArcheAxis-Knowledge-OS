@@ -235,6 +235,35 @@ it.each([404,503])("does not borrow the latest title after a pinned document rea
   }
 });
 
+it("reopens the exact fixed PDF page/count through the ordinary Continue action",async()=>{
+  authority={...authority,place:{kind:"pdf_page",source_id:pin.source_id,source_revision:digest,page:2},
+    locator:{type:"pdf_page",source_revision:digest,page:2,page_count:3}};
+  bridge.call.mockImplementation(async (op:string,payload?:Record<string,unknown>)=>{
+    if(op==="reading_place_read"&&payload?.source_id)return {source_id:pin.source_id,source_revision:digest,page_count:3};
+    if(op==="source_get")return {...source,original_name:"固定.pdf"};
+    return read(op);
+  });
+  renderScoped(view());
+  fireEvent.click(await screen.findByRole("button",{name:"继续阅读"}));
+  expect(onRead).toHaveBeenCalledWith({...pin,pdfPage:2,pdfPageCount:3});
+  expect(bridge.call).toHaveBeenCalledWith("reading_place_read",{source_id:pin.source_id,source_revision:digest});
+  expect(bridge.call.mock.calls.some(([op])=>op==="reading_place_write"||op==="anchor_resolve")).toBe(false);
+});
+
+it("a changed PDF count offers fixed-original-only fallback, never false Continue",async()=>{
+  authority={...authority,place:{kind:"pdf_page",source_id:pin.source_id,source_revision:digest,page:2},
+    locator:{type:"pdf_page",source_revision:digest,page:2,page_count:3}};
+  bridge.call.mockImplementation(async (op:string,payload?:Record<string,unknown>)=>{
+    if(op==="reading_place_read"&&payload?.source_id)return {source_id:pin.source_id,source_revision:digest,page_count:4};
+    return read(op);
+  });
+  renderScoped(view());
+  expect(await screen.findByRole("alert")).toHaveTextContent("固定 PDF 页数不符");
+  expect(button("继续阅读")).toBeNull();
+  fireEvent.click(await screen.findByRole("button",{name:"打开固定版本"}));
+  expect(onRead).toHaveBeenCalledWith({...pin,originalOnly:true});
+});
+
 it("does not announce exact resume for a PDF line the renderer cannot display",async () => {
   authority={...authority,locator:{type:"pdf_line",job_id:"pdf",attempt:1,kind:"line",path:["page-2","line-8"],char_start:4,char_end:18,result_sha256:digest,checksum:digest}};
   renderScoped(view());

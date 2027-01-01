@@ -85,6 +85,9 @@ export default defineConfig(({ command }) => {
     for (const [fileName, path] of Object.entries(notices)) {
       this.emitFile({ type: "asset", fileName, source: readFileSync(join(frontendRoot, "node_modules", path)) });
     }
+    // KaTeX source is MIT; its bundled math fonts retain their separate OFL notices.
+    this.emitFile({ type: "asset", fileName: "KaTeX-FONT-OFL.txt",
+      source: readFileSync(join(frontendRoot, "src/design-system/vendor/katex/KaTeX-FONT-OFL.txt")) });
     const editorNotices = {
       "OpenMAIC-Quiz-LICENSE.txt": "../upstream/OpenMAIC-1.3.0/LICENSE",
       "OpenMAIC-Classroom-LICENSE.txt": "classroom-1.7.1/LICENSE",

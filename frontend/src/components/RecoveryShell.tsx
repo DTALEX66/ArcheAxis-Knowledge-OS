@@ -1,5 +1,5 @@
 import { productEdition } from "../presentation/productIdentity";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   exitRecoveryApplication,
   getRecoveryLogTail,
@@ -82,6 +82,10 @@ export function RecoveryShell({
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const confirmationId = useId();
+  const backupSelectRef = useRef<HTMLSelectElement>(null);
+  const restoreTriggerRef = useRef<HTMLButtonElement>(null);
+  const cancelRestoreRef = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
   const operationEpoch = useRef(0);
 
@@ -99,6 +103,22 @@ export function RecoveryShell({
       setConfirmRestore(false);
     }
   }, [selectedBackup, status.backups]);
+
+  // Explicitly opening the confirmation starts on the non-destructive choice.
+  // Only the open transition changes focus, not a background status update.
+  useEffect(() => {
+    const cancel = cancelRestoreRef.current;
+    if (confirmRestore && cancel && !cancel.disabled) cancel.focus();
+  }, [confirmRestore]);
+
+  const dismissRestoreConfirmation = () => {
+    setConfirmRestore(false);
+    const trigger = restoreTriggerRef.current;
+    const chooser = backupSelectRef.current;
+    if (trigger && !trigger.disabled) trigger.focus();
+    else if (chooser && !chooser.disabled) chooser.focus();
+    else feedbackRef.current?.focus();
+  };
 
   const finish = (epoch: number) => {
     if (!mounted.current || operationEpoch.current !== epoch) return;
@@ -199,6 +219,7 @@ export function RecoveryShell({
   };
 
   const disabled = busy !== null || verificationPending;
+  const showRestoreConfirmation = confirmRestore && status.backup_restore_available !== false;
   const unverifiedReady = (restoreUnconfirmed || restoreNotStarted) && status.state === "ready";
   const primaryMessage = restoreStatusUnknown ? "本地核心状态无法确认。" : unverifiedReady
     ? "宿主报告本地核心可用；工作区尚未重新验证。"
@@ -262,6 +283,7 @@ export function RecoveryShell({
             <label htmlFor="recovery-backup">可用备份</label>
             <select
               id="recovery-backup"
+              ref={backupSelectRef}
               value={selectedBackup}
               disabled={disabled || restoreLocked || status.backups.length === 0}
               onChange={(event) => {
@@ -274,19 +296,29 @@ export function RecoveryShell({
             </select>
             <button
               type="button"
+              ref={restoreTriggerRef}
               disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts || status.backup_restore_available === false}
-              onClick={() => setConfirmRestore(true)}
+              aria-expanded={showRestoreConfirmation}
+              aria-controls={showRestoreConfirmation ? confirmationId : undefined}
+              onClick={() => showRestoreConfirmation ? dismissRestoreConfirmation() : setConfirmRestore(true)}
             >
               恢复备份
             </button>
           </div>
 
           {status.backup_restore_available === false ? <p role="status">当前宿主尚不支持安全恢复；仅显示已核验的备份状态。</p> : null}
-          {confirmRestore && status.backup_restore_available !== false ? (
-            <div className="recovery-confirm" role="group" aria-label="确认恢复备份">
-              <p>在本地核心保持停止时恢复所选已验证备份？</p>
+          {showRestoreConfirmation ? (
+            <div id={confirmationId} className="recovery-confirm" role="group" aria-label="确认恢复备份"
+              aria-describedby={confirmationId + "-message"}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || disabled) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dismissRestoreConfirmation();
+              }}>
+              <p id={confirmationId + "-message"}>在本地核心保持停止时恢复所选已验证备份？</p>
               <button type="button" className="danger" disabled={disabled || restoreLocked || hasUnsavedDrafts} onClick={() => void restore()}>确认恢复</button>
-              <button type="button" disabled={disabled} onClick={() => setConfirmRestore(false)}>取消</button>
+              <button ref={cancelRestoreRef} type="button" disabled={disabled} onClick={dismissRestoreConfirmation}>取消</button>
             </div>
           ) : null}
 

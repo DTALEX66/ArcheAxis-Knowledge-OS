@@ -1,10 +1,10 @@
 //! Explicit, human-only reading bookmark. Not part of route changes or UI autosave.
-use crate::{AppState, request_actor, verify_anchor_location, with_store};
+use crate::{AppState, pdf_locator, request_actor, verify_anchor_location, with_store};
 use archeaxis_domain::{document, ui_state};
 use archeaxis_store_sqlite::raw_objects;
 use axum::{
     Json,
-    extract::State,
+    extract::{Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
@@ -21,6 +21,12 @@ enum Place {
         source_id: String,
         source_revision: String,
         anchor_id: Option<String>,
+    },
+    // A page is a reading bookmark, not a line anchor or a quote.
+    PdfPage {
+        source_id: String,
+        source_revision: String,
+        page: u32,
     },
     Document {
         document_id: String,
@@ -96,6 +102,21 @@ pub(crate) fn locator(position: &Value) -> Option<Value> {
     Some(result)
 }
 
+
+// The source revision is its raw SHA. A PDFium receipt gives the complete page
+// count; the rendered OCR child list is deliberately not a page inventory.
+fn pdf_page_count(conn: &Connection, source_id: &str, revision: &str) -> Result<u32, &'static str> {
+    let sha: String = conn
+        .query_row("SELECT sha256 FROM sources WHERE source_id=?1", [source_id], |r| r.get(0))
+        .map_err(|_| "source_unavailable")?;
+    if sha != revision {
+        return Err("version_unavailable");
+    }
+    raw_objects::read_bounded(conn, &sha, 64 * 1024 * 1024)
+        .map_err(|_| "source_unavailable")?;
+    pdf_locator::page_count(conn, source_id, &sha).ok_or("locator_invalid")
+}
+
 fn validate(conn: &Connection, place: &Place) -> Validation {
     match place {
         Place::Source {
@@ -130,6 +151,14 @@ fn validate(conn: &Connection, place: &Place) -> Validation {
                 return Err("locator_invalid");
             }
             Ok(Some(normalized))
+        }
+        Place::PdfPage { source_id, source_revision, page } => {
+            let page_count = pdf_page_count(conn, source_id, source_revision)?;
+            if *page == 0 || *page > page_count {
+                return Err("locator_invalid");
+            }
+            Ok(Some(json!({"type":"pdf_page","source_revision":source_revision,
+                "page":page,"page_count":page_count})))
         }
         Place::Document {
             document_id,
@@ -259,8 +288,35 @@ async fn handle(state: AppState, headers: HeaderMap, input: Option<Write>) -> Re
     .await
 }
 
-pub(crate) async fn read(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    handle(state, headers, None).await
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReadingQuery {
+    source_id: Option<String>,
+    source_revision: Option<String>,
+}
+
+pub(crate) async fn read(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ReadingQuery>,
+) -> Response {
+    match (query.source_id, query.source_revision) {
+        (None, None) => handle(state, headers, None).await,
+        (Some(source_id), Some(revision)) => {
+            if request_actor(&headers) != Ok("human") {
+                return StatusCode::FORBIDDEN.into_response();
+            }
+            // Opt-in read-only capability probe. The old empty GET and stored
+            // records keep their exact shapes, so older clients still work.
+            with_store(state, move |conn| match pdf_page_count(conn, &source_id, &revision) {
+                Ok(page_count) => Json(json!({"source_id":source_id,
+                    "source_revision":revision,"page_count":page_count})).into_response(),
+                Err(reason) => (StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(json!({"error":reason}))).into_response(),
+            }).await
+        }
+        _ => StatusCode::BAD_REQUEST.into_response(),
+    }
 }
 
 pub(crate) async fn write(

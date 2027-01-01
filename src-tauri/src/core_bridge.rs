@@ -1760,10 +1760,18 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             )
         }
         ReadingPlaceRead => {
-            if !p.as_object().is_some_and(|v| v.is_empty()) {
-                return Err("CORE_READING_PAYLOAD_INVALID".into());
+            match p.as_object().map(|v| v.len()) {
+                Some(0) => ("GET", "/api/v1/reading-place".into(), None),
+                Some(2) => {
+                    let source = id(p, "source_id")?;
+                    let revision = p.get("source_revision").and_then(Value::as_str)
+                        .filter(|value| value.len()==64 && value.bytes().all(|byte|
+                            byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)))
+                        .ok_or("CORE_READING_PAYLOAD_INVALID")?;
+                    ("GET", format!("/api/v1/reading-place?source_id={source}&source_revision={revision}"), None)
+                }
+                _ => return Err("CORE_READING_PAYLOAD_INVALID".into()),
             }
-            ("GET", "/api/v1/reading-place".into(), None)
         }
         ReadingPlaceWrite | MaterialReviewRead | MaterialReviewRecord => {
             if !p
@@ -5155,6 +5163,27 @@ mod tests {
             )
             .unwrap();
             assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
+    fn pdf_page_reading_probe_is_opt_in_and_strictly_bounded() {
+        use serde_json::json;
+        let make = |payload: Value| serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"reading_place_read","payload":payload})).unwrap();
+        assert_eq!(route(&make(json!({}))).unwrap().1, "/api/v1/reading-place");
+        let revision = "a".repeat(64);
+        let (method,path,body)=route(&make(json!({"source_id":"src-safe","source_revision":revision}))).unwrap();
+        assert_eq!(method,"GET");
+        assert_eq!(path,format!("/api/v1/reading-place?source_id=src-safe&source_revision={revision}"));
+        assert!(body.is_none());
+        for bad in [
+            json!({"source_id":"src-safe"}),
+            json!({"source_id":"src-safe?extra=x","source_revision":revision}),
+            json!({"source_id":"src-safe","source_revision":"bad"}),
+            json!({"source_id":"src-safe","source_revision":revision,"page":2}),
+        ] {
+            assert!(route(&make(bad)).is_err());
         }
     }
 

@@ -15,7 +15,7 @@ import { diagnoseModelConnection } from "../runtime/modelConnection";
 import { validConfigurationCredentials, validCredentialReference, validLegacyCredential } from "../runtime/modelConnectionPolicy";
 import { addLocalProfile, fillLocalBindings, IncompatibleLocalModel, localDirectoryBase, lmStudio, type LocalOption, type LocalChoices, LM_STUDIO_DEFAULT_MAX_TOKENS } from "../runtime/lmStudioPreset";
 import type { ModelConfiguration, ModelPurpose, ModelLane, ModelProfile } from "../api/generated/model-configuration-contract";
-import { modelCategories, candidateForPurpose, mainPurposes, emptyRouting, changeMainModel, changePurposeAssignment, ruleFor, materializeRouting } from "../runtime/modelPurposeCategories";
+import { modelCategories, candidateForNewPurpose, unsupportedLegacyLocalCredential, inheritedModelForPurpose, mainPurposes, emptyRouting, changeMainModel, changePurposeAssignment, ruleFor, materializeRouting } from "../runtime/modelPurposeCategories";
 import "./ModelConfiguration.css";
 const lanes: ModelLane[] = ["fast","deep"];
 const purposeNames: Record<ModelPurpose,string> = {
@@ -130,6 +130,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const draft=profilesWithEdit();
  const routing={profiles:draft,bindings,providers:draftProviders,options:draftOptions,routing:preferences};
  const currentOption=draftOptions[profileId];const currentProvider=currentOption&&draftProviders[currentOption.provider_id];
+ const legacyLocalCredential=unsupportedLegacyLocalCredential(routing,profileId);
  // The worker appends /models or /chat/completions directly to this address.
  // Show exactly what will be written, including edits on another draft tab.
  const addressChanges: {id:string;endpoint:string}[]=[];
@@ -351,6 +352,12 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
       </div>
       <p id={budgetScopeId+"-profile-name"}>按名称定位或新建配置，不会重命名原配置或更改已有用途绑定。</p>
       {indexNotice}
+      {legacyLocalCredential&&<section className="model-credential-section" aria-label="本机旧凭证配置恢复">
+       <h4>本机旧凭证引用不支持执行</h4>
+       <p>保留了旧版模型配置和用途。当前本机执行与已保存连接检测不接受此旧引用；清除的是配置草稿中的引用，不会删除安全存储中的凭证，也不会改变模型、地址或已有绑定。</p>
+       <AaosButton disabled={indexProfile} onClick={()=>editProfile({...profile,credential_ref:null})}>清除本机旧凭证引用</AaosButton>
+       {indexProfile&&<p>此配置已绑定向量索引，须先按原有索引迁移流程处理，不能在此修改。</p>}
+      </section>}
       <AaosField readOnly={!!currentProvider||indexProfile} label={currentProvider?"供应商服务地址":profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址":"本地服务地址"} value={profile.endpoint} onChange={e=>{
        const endpoint=e.target.value;
        if(profile.protocol==="openai-buffered"){setSecret("");editProfile({...profile,endpoint,credential_ref:null});}
@@ -380,8 +387,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
       </div>
      </section>
     </div>
-    <ModelConnectionProbe key={probeKey(snapshot,profileId)} configuration={snapshot} profileId={profileId} disabled={busy||quickBusy||dirty}
-     onObservation={(operation,outcome)=>{const key=probeKey(snapshot,profileId);setProbeObservations(old=>({...old,[key]:{...old[key],[operation]:outcome}}));}}/>
+    {!unsupportedLegacyLocalCredential(snapshot,profileId)&&<ModelConnectionProbe key={probeKey(snapshot,profileId)} configuration={snapshot} profileId={profileId} disabled={busy||quickBusy||dirty}
+     onObservation={(operation,outcome)=>{const key=probeKey(snapshot,profileId);setProbeObservations(old=>({...old,[key]:{...old[key],[operation]:outcome}}));}}/>}
     {showStructured&&<StructuredModelConnection profiles={draft} providers={draftProviders} disabled={busy||quickBusy} onCancel={()=>setShowStructured(false)} onAdd={(id,next,providerId,provider,options)=>{
       editing();setDraftProfiles({...profilesWithEdit(),[id]:next});setProfileId(id);setProfile(next);setProfileEdited(false);
       setDraftProviders({...draftProviders,[providerId]:provider});setDraftOptions({...draftOptions,[id]:options});setShowStructured(false);
@@ -395,8 +402,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
      {snapshot.revision===0&&<p>首次保存后，未绑定的用途不会再使用原来的本机启动配置。请一并核对检索、视觉和音频设置。</p>}
      <p>图像描述使用视觉快速通道，视频帧描述使用深度通道。仅支持声明视觉能力的本机 OpenAI 兼容或 Ollama 服务。未绑定时仍可处理视频音频与解码。</p>
      <div className="model-main-assignment"><h4>主模型</h4><p>按快速、深度分别设置一个或多个主模型。按顺序在保存时为兼容用途分配模型，保留手动绑定和禁用项。运行失败不会自动换模型。</p>
-      {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
-       {mains.length?<ol className="model-main-list">{mains.map((m,index)=><li key={m.profile_id}><span>{m.profile_id}</span><AaosButton variant="ghost" disabled={index===0} aria-label={label+"设为首选 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"first");setPreferences(next.routing);setBindings(next.bindings);}}>首选</AaosButton><AaosButton variant="ghost" aria-label={label+"移除主模型 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"remove");setPreferences(next.routing);setBindings(next.bindings);}}>移除</AaosButton></li>)}</ol>:<span>未设置主模型</span>}
+      {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForNewPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
+       {mains.length?<ol className="model-main-list">{mains.map((m,index)=><li key={m.profile_id}><span>{m.profile_id}</span><AaosButton variant="ghost" disabled={index===0||unsupportedLegacyLocalCredential(routing,m.profile_id)} aria-label={label+"设为首选 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"first");setPreferences(next.routing);setBindings(next.bindings);}}>首选</AaosButton><AaosButton variant="ghost" aria-label={label+"移除主模型 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"remove");setPreferences(next.routing);setBindings(next.bindings);}}>移除</AaosButton></li>)}</ol>:<span>未设置主模型</span>}
        <AaosButton disabled={!canAdd||mains.some(m=>m.profile_id===profileId)||((preferences?.main_models.length??0)>=64)} onClick={()=>{editing();const next=changeMainModel(routing,profileId,lane,"add");setPreferences(next.routing);setBindings(next.bindings);}}>加入当前模型至{label}主模型</AaosButton></div>;})}
      </div>
      <table className="model-purpose-matrix"><thead><tr><th scope="col">领域 / 用途</th><th scope="col">快速</th><th scope="col">深度</th></tr></thead>
@@ -417,8 +424,10 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
        if(purpose==="document_check"&&lane==="fast")return <td key={lane}><small>预留；专业核验使用深度通道</small></td>;
        const boundId=materializeRouting(routing).find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??"";
        const lockedIndex=purpose==="embedding"&&snapshot.bindings.some(b=>b.purpose==="embedding"&&b.lane===lane);
-       const options=ids.filter(id=>candidateForPurpose(routing,id,purpose)||id===boundId);
+       const options=ids.filter(id=>candidateForNewPurpose(routing,id,purpose)||id===boundId);
        const rule=ruleFor(routing,purpose,lane);
+       const inherited=inheritedModelForPurpose(routing,purpose,lane);
+       const blockedInherit=!!inherited&&unsupportedLegacyLocalCredential(routing,inherited.profile_id)&&rule?.assignment!=="inherit";
        const selection=rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
        const observation=probeObservations[probeKey(snapshot,boundId)];
        const purposeProbe=purpose==="vision"?"视觉推理未核":purpose==="embedding"?"向量计算未核":purpose==="rerank"?"重排未核":
@@ -428,11 +437,11 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
        const status=purpose==="ocr"?(rule?.assignment==="disabled"?(dirty?"禁用预留绑定待保存":"已禁用预留绑定")+"，独立识别不受影响":"模型绑定预留，独立组件另验"):
         rule?.assignment==="disabled"?(dirty?"禁用草稿 · 待保存":"已禁用"):
         !boundId?(rule?.assignment==="inherit"?"无兼容主模型":options.length?"未配置":"无兼容配置"):
-        dirty?"配置草稿 · 待保存":!candidateForPurpose(routing,boundId,purpose)?"已保存 · 此路线未适配":
+        dirty?"配置草稿 · 待保存":unsupportedLegacyLocalCredential(routing,boundId)?"已保存 · 此路线未适配（旧本机凭证引用不支持执行）":!candidateForNewPurpose(routing,boundId,purpose)?"已保存 · 此路线未适配":
         storageNote?"已配置":`已配置 · ${directoryProbe} · ${purposeProbe} · 本用途业务未核`;
        const statusId=`${budgetScopeId}-${purpose}-${lane}-status`;
        return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} aria-describedby={statusId} disabled={lockedIndex} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
-        <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit">随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
+        <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit" disabled={blockedInherit}>随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
        </select></label><small id={statusId} className="model-purpose-status">{status}{storageNote&&" · "+storageNote}{lockedIndex?" · 变更需迁移索引":purpose==="embedding"&&boundId?" · 保存后变更需迁移索引":""}</small></td>;})}</tr>)}
       </tbody>)}
      </table>

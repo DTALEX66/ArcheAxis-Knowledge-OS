@@ -165,3 +165,30 @@ it("shows binding, directory and fixed-text receipt independently of business ev
  expect(bound).toHaveAccessibleDescription("配置草稿 · 待保存");
  expect(core.mock.calls.filter(([op])=>op==="model_configuration_probe")).toHaveLength(2);
 });
+
+it("retains old local credentials, prevents new use and clears only a draft reference",async()=>{
+ const oldProfile={...local,credential_ref:"aak_cred_"+"b".repeat(32)};
+ const legacy:ModelConfiguration={...initial,profiles:{local:oldProfile,second:{...local,model:"second"}},bindings:[{purpose:"answer",lane:"deep",profile_id:"local"}]};
+ core.mockImplementation(async(op,args)=>op==="model_configuration_get"?legacy:{...args.body.configuration,revision:4});
+ const user=await open();
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveValue("local");
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveAccessibleDescription(/旧本机凭证引用不支持执行/);
+ expect(within(screen.getByLabelText("AI 复测 / 快速")).queryByRole("option",{name:"local"})).toBeNull();
+ expect(screen.getByRole("button",{name:"加入当前模型至快速主模型"})).toBeDisabled();
+ expect(screen.queryByRole("button",{name:"读取已保存连接目录"})).toBeNull();
+ expect(screen.getByText("本机旧凭证引用不支持执行")).toBeVisible();
+ await user.click(screen.getByRole("button",{name:"清除本机旧凭证引用"}));
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveAccessibleDescription("配置草稿 · 待保存");
+ expect(screen.queryByRole("button",{name:"读取已保存连接目录"})).toBeNull();
+ await user.click(screen.getByRole("button",{name:"保存配置与用途绑定"}));
+ await screen.findByText(/已保存版本 4/);
+ const write=core.mock.calls.find(c=>c[0]==="model_configuration_put")![1].body;
+ expect(write.expected_revision).toBe(3);
+ expect(write.configuration.profiles.local).toEqual({...oldProfile,credential_ref:null});
+ expect(write.configuration.profiles.second).toEqual(legacy.profiles.second);
+ expect(write.configuration.bindings).toEqual(legacy.bindings);
+ expect(screen.getByRole("button",{name:"读取已保存连接目录"})).toBeEnabled();
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveAccessibleDescription("已配置 · 目录未检测 · 文本未检测 · 本用途业务未核");
+ expect(core.mock.calls.map(c=>c[0])).toEqual(["model_configuration_get","model_configuration_put"]);
+});

@@ -32,6 +32,16 @@ export function candidateForPurpose(config:RoutingConfig,id:string,purpose:Model
  // explicit capabilities, so never offer new bindings to a legacy profile.
  return ["answer","retest","material","companion"].includes(purpose);
 }
+// Historical local credentials remain serializable by Core, but its local
+// executor and saved probe refuse this route. New choices must not imply
+// execution readiness or silently rewrite existing retained bindings.
+export function unsupportedLegacyLocalCredential(config:RoutingConfig,id:string):boolean {
+ const profile=config.profiles[id];
+ return !!profile&&!config.options?.[id]&&["openai","ollama"].includes(profile.protocol)&&profile.credential_ref!==null;
+}
+export function candidateForNewPurpose(config:RoutingConfig,id:string,purpose:ModelPurpose):boolean {
+ return !unsupportedLegacyLocalCredential(config,id)&&candidateForPurpose(config,id,purpose);
+}
 export const mainPurposes: readonly ModelPurpose[] = ["answer","retest","material","companion","course","research","vision","document_check"];
 export const emptyRouting = (): NonNullable<ModelConfiguration["routing"]> => ({main_models:[],rules:[]});
 type RoutingPreferences = NonNullable<ModelConfiguration["routing"]>;
@@ -39,27 +49,35 @@ type ScopedRouting = RoutingConfig & {routing?:RoutingPreferences};
 export function ruleFor(config:ScopedRouting,purpose:ModelPurpose,lane:ModelLane){
  return config.routing?.rules.find(r=>r.purpose===purpose&&r.lane===lane);
 }
+// Mirror Core's historical retention rule when materializing existing bindings.
+export function inheritedModelForPurpose(config:ScopedRouting,purpose:ModelPurpose,lane:ModelLane){
+ return config.routing?.main_models.find(m=>m.lane===lane&&candidateForPurpose(config,m.profile_id,purpose)&&(purpose!=="document_check"||!!config.options?.[m.profile_id]));
+}
 // Explicit settings changes materialize bindings; dispatch never traverses the priority list.
 export function materializeRouting(config:ScopedRouting):ModelConfiguration["bindings"]{
  const routing=config.routing??emptyRouting();
  const bindings=config.bindings.filter(b=>!ruleFor(config,b.purpose,b.lane));
  for(const rule of routing.rules){
   if(rule.assignment!=="inherit"||!mainPurposes.includes(rule.purpose))continue;
-  const model=routing.main_models.find(m=>m.lane===rule.lane&&candidateForPurpose(config,m.profile_id,rule.purpose)&&(rule.purpose!=="document_check"||!!config.options?.[m.profile_id]));
+  const model=inheritedModelForPurpose(config,rule.purpose,rule.lane);
   if(model)bindings.push({purpose:rule.purpose,lane:rule.lane,profile_id:model.profile_id});
  }
  return bindings;
 }
 export function changeMainModel(config:ScopedRouting,id:string,lane:ModelLane,operation:"add"|"first"|"remove"){
  const current=config.routing??emptyRouting();
- if(operation!=="remove"&&!mainPurposes.some(p=>candidateForPurpose(config,id,p)))return {routing:current,bindings:config.bindings};
+ if(operation!=="remove"&&!mainPurposes.some(p=>candidateForNewPurpose(config,id,p)))return {routing:current,bindings:config.bindings};
  const matching=(m:RoutingPreferences["main_models"][number])=>m.lane===lane&&m.profile_id===id;
  const remaining=current.main_models.filter(m=>!matching(m));
  const entry={lane,profile_id:id};
  const main_models=operation==="remove"?remaining:operation==="first"?[entry,...remaining]:current.main_models.some(matching)?current.main_models:[...remaining,entry];
  const rules=[...current.rules];
  if(operation!=="remove")for(const purpose of mainPurposes){
-  if((purpose!=="document_check"||lane==="deep")&&!ruleFor(config,purpose,lane)&&!config.bindings.some(b=>b.purpose===purpose&&b.lane===lane)&&candidateForPurpose(config,id,purpose)&&(purpose!=="document_check"||!!config.options?.[id]))rules.push({purpose,lane,assignment:"inherit"});
+  if((purpose!=="document_check"||lane==="deep")&&!ruleFor(config,purpose,lane)&&!config.bindings.some(b=>b.purpose===purpose&&b.lane===lane)&&candidateForNewPurpose(config,id,purpose)&&(purpose!=="document_check"||!!config.options?.[id])){
+   const effective=inheritedModelForPurpose({...config,routing:{main_models,rules}},purpose,lane);
+   // An incompatible first legacy main must not receive new inherited routes.
+   if(effective&&candidateForNewPurpose(config,effective.profile_id,purpose))rules.push({purpose,lane,assignment:"inherit"});
+  }
  }
  const routing:RoutingPreferences={main_models,rules};
  return {routing,bindings:materializeRouting({...config,routing})};
@@ -69,9 +87,16 @@ export function changePurposeAssignment(config:ScopedRouting,purpose:ModelPurpos
  const rules=current.rules.filter(r=>r.purpose!==purpose||r.lane!==lane);
  const bindings=config.bindings.filter(b=>b.purpose!==purpose||b.lane!==lane);
  if(selection===":disable"||selection===":inherit"){
-  if(selection===":inherit"&&(!mainPurposes.includes(purpose)||purpose==="document_check"&&lane!=="deep"))return {routing:current,bindings:config.bindings};
+  if(selection===":inherit"){
+   if(!mainPurposes.includes(purpose)||purpose==="document_check"&&lane!=="deep")return {routing:current,bindings:config.bindings};
+   const effective=inheritedModelForPurpose(config,purpose,lane);
+   if(effective&&unsupportedLegacyLocalCredential(config,effective.profile_id)&&ruleFor(config,purpose,lane)?.assignment!=="inherit")return {routing:current,bindings:config.bindings};
+  }
   rules.push({purpose,lane,assignment:selection===":disable"?"disabled":"inherit"});
- }else if(selection){bindings.push({purpose,lane,profile_id:selection});}
+ }else if(selection){
+  if(unsupportedLegacyLocalCredential(config,selection))return {routing:current,bindings:config.bindings};
+  bindings.push({purpose,lane,profile_id:selection});
+ }
  const routing:RoutingPreferences={...current,rules};
  return {routing,bindings:materializeRouting({...config,routing,bindings})};
 }

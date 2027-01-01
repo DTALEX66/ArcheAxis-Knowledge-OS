@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {modelCategories,candidateForPurpose,changeMainModel,changePurposeAssignment,ruleFor} from "../runtime/modelPurposeCategories";
+import {modelCategories,candidateForPurpose,candidateForNewPurpose,materializeRouting,changeMainModel,changePurposeAssignment,ruleFor} from "../runtime/modelPurposeCategories";
 import type {ModelConfiguration,ModelProfile} from "../api/generated/model-configuration-contract";
 const local:ModelProfile={endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"local",credential_ref:null,max_tokens:512,timeout_s:40};
 const cloud:ModelProfile={endpoint:"https://example.com",protocol:"openai-buffered",model:"cloud",credential_ref:"aak_cred_"+"a".repeat(32),max_tokens:512,timeout_s:40};
@@ -49,4 +49,23 @@ it("inherits only the supported deep professional checker, not local or unsuppor
  expect(changeMainModel(cfg,"cloud","fast","add").bindings.some(b=>b.purpose==="document_check")).toBe(false);
  expect(candidateForPurpose({...cfg,options:{cloud:{...cfg.options!.cloud,parameters:{temperature:0.5}}}},"cloud","document_check")).toBe(false);
  expect(changeMainModel(cfg,"local","deep","add").bindings.some(b=>b.purpose==="document_check")).toBe(false);
+});
+
+it("retains legacy credential bindings without admitting new local routes",()=>{
+ const legacy:ModelConfiguration={...config,profiles:{bad:{...local,credential_ref:"aak_cred_"+"b".repeat(32)},good:local},bindings:[{purpose:"answer",lane:"fast",profile_id:"bad"}],routing:{main_models:[{lane:"fast",profile_id:"bad"}],rules:[{purpose:"answer",lane:"fast",assignment:"inherit"}]}};
+ expect(candidateForPurpose(legacy,"bad","answer")).toBe(true);
+ expect(candidateForNewPurpose(legacy,"bad","answer")).toBe(false);
+ expect(candidateForNewPurpose(legacy,"bad","material")).toBe(false);
+ expect(candidateForNewPurpose(legacy,"good","answer")).toBe(true);
+ expect(materializeRouting(legacy)).toEqual(legacy.bindings);
+ expect(changeMainModel(legacy,"bad","deep","add")).toEqual({routing:legacy.routing,bindings:legacy.bindings});
+ expect(changePurposeAssignment(legacy,"retest","fast","bad")).toEqual({routing:legacy.routing,bindings:legacy.bindings});
+ expect(changePurposeAssignment(legacy,"retest","fast",":inherit")).toEqual({routing:legacy.routing,bindings:legacy.bindings});
+ const append=changeMainModel(legacy,"good","fast","add");
+ expect(append.bindings).toContainEqual(legacy.bindings[0]);
+ expect(append.bindings.some(binding=>binding.purpose!=="answer"&&binding.profile_id==="bad")).toBe(false);
+ const cleared={...legacy,profiles:{...legacy.profiles,bad:{...legacy.profiles.bad,credential_ref:null}}};
+ expect(candidateForNewPurpose(cleared,"bad","answer")).toBe(true);
+ expect(materializeRouting(cleared)).toEqual(legacy.bindings);
+ expect(changePurposeAssignment(cleared,"retest","fast","bad").bindings).toContainEqual({purpose:"retest",lane:"fast",profile_id:"bad"});
 });

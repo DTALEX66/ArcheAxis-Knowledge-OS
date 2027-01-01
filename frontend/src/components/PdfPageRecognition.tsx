@@ -24,6 +24,10 @@ type Pages = {
   note: string;
 };
 
+// Localize only the current Core source_pages standard explanation; retain any other actual note.
+const SOURCE_PAGES_NOTE="only the pages this source was rendered into are listed: a PDF whose own text layer was readable chains nothing, and recognised means the OCR route produced text for that page, not that the reading is correct";
+const SOURCE_PAGES_NOTE_ZH="这里只列出此来源实际渲染生成的页图。原 PDF 自带文字层可读时，不会生成 OCR 页图链；“已识别”仅表示 OCR 流程已为该页生成文本，不代表识别结果正确。";
+
 function pagesShape(value: unknown, sourceId: string): Pages {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid pages");
   const item = value as Record<string, unknown>;
@@ -185,7 +189,7 @@ export function PdfPageRecognition({ sourceId,onPageSelect,currentPage }: { sour
       {pages ? (
         <>
           <p>页面 {pages.page_count} · 已识别 {pages.recognised_count} · 未识别 {pages.page_count - pages.recognised_count}</p>
-          <p>{pages.note}</p>
+          <p>{pages.note === SOURCE_PAGES_NOTE ? SOURCE_PAGES_NOTE_ZH : pages.note}</p>
           {pages.pages.length ? (
             <ul>
               {pages.pages.map((page) => (

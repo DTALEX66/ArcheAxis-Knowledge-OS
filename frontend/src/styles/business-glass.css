@@ -41,6 +41,14 @@ html[data-aaos-theme=black][data-aaos-surface-style=sideglass]:not([data-sidegla
   --sideglass-selection-shadow:0 2px 6px -3px rgb(0 0 0 / calc(.41 * var(--sideglass-shadow-base) + .15 * var(--sideglass-shadow-boost))),inset 0 1px 1px #b8d8f033;
   --business-control-glint:inset 0 1px 1px #b8d8fa24,0 2px 5px -3px rgb(0 0 0 / calc(.28 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost)));
 }
+/* Ordinary controls inherit their resolved fill from html; overriding the
+   sideglass colour on a child shell cannot undo the earlier accent mix.
+   Recompute only this default-dark, non-semantic control material, keeping
+   its original opacity, edge, shadow geometry and user colour choices. */
+html[data-aaos-theme=black][data-aaos-neutral-dark-business][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
+  --business-control-plane:linear-gradient(131deg,color-mix(in srgb,var(--commercial-panel) 66%,transparent),color-mix(in srgb,color-mix(in srgb,var(--commercial-panel) 97%,var(--aaos-text)) 34%,transparent) 54%,color-mix(in srgb,var(--commercial-panel) 51%,transparent));
+  --business-control-glint:inset 0 1px 1px #ffffff24,0 2px 5px -3px rgb(0 0 0 / calc(.28 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost)));
+}
 html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   /* The actual controls/rails retain their geometry and genuine selected
      feedback. Only optical owners receive the refined physical boundary;

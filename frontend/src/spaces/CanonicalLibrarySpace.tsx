@@ -20,7 +20,7 @@ import { sheetAddress } from "../presentation/sheetAddress";
 import { citationSurface, revealCitation, visibleCitation } from "../presentation/citationVisibility";
 import {useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
 import {matchesPinnedLocator,pdfLinePage,sameReadingValue,type ReadingPin,type ReadingScope} from "../presentation/coreReadingPlace";
-import { type Place, odsCellFromPosition, readOdsWindow, type OdsWindow, readPinnedSource, resolvePosition, citationLabel } from "../presentation/readingPlace";
+import { type Place, odsCellFromPosition, readOdsWindow, type OdsWindow, readPinnedSource, resolvePosition, citationLabel, verifiedPdfPageCount } from "../presentation/readingPlace";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
@@ -193,6 +193,49 @@ function ReadingPlaceActions({reading,pin,verify,savedLabel,bookmark}:{
     {visible&&<small tabIndex={-1} ref={note} role={visible.error?"alert":"status"}>{visible.text}</small>}
   </>;
 }
+
+/** Only a Core-verified complete page inventory plus this PDF.js finished draw
+ * can save a page bookmark; no OCR child count or client-only page claim. */
+function BookmarkablePdfReader({source,bytes,page,onPageChange,focusRequest,expectedPageCount}:{
+  source:SourceDto;bytes:Uint8Array;page:number;onPageChange:(page:number)=>void;
+  focusRequest:number;expectedPageCount?:number;
+}){
+  const reading=useCoreReadingPlace();
+  const scope=reading?.session.getScope();
+  const identity=scope&&source.source_revision===source.sha256
+    ?JSON.stringify([scope.workspace_id,scope.restore_epoch,source.source_id,source.source_revision]):null;
+  const [recheck,setRecheck]=useState(0);
+  const [proof,setProof]=useState<{key:string;pageCount:number|null;attempt:number}>();
+  useEffect(()=>{
+    if(!identity)return;
+    let active=true;
+    void verifiedPdfPageCount(source).then(pageCount=>{
+      if(active)setProof({key:identity,pageCount,attempt:recheck});
+    }).catch(()=>{
+      if(active)setProof({key:identity,pageCount:null,attempt:recheck});
+    });
+    return ()=>{active=false;};
+  },[identity,recheck]);
+  const current=proof?.key===identity&&proof?.attempt===recheck?proof:undefined;
+  const count=current?.pageCount;
+  return <>
+    <PdfReader bytes={bytes} page={page} onPageChange={onPageChange} focusRequest={focusRequest}
+      expectedPageCount={expectedPageCount}
+      pageActions={(visiblePage,actualCount)=>reading&&count!==null&&count!==undefined
+        ? count===actualCount
+          ? <ReadingPlaceActions key={JSON.stringify([identity,visiblePage,count])} reading={reading}
+              pin={{kind:"pdf_page",source_id:source.source_id,source_revision:source.source_revision,page:visiblePage}}
+              verify={locator=>sameReadingValue(locator,{type:"pdf_page",source_revision:source.source_revision,page:visiblePage,page_count:actualCount})}
+              savedLabel="已保存固定 PDF 当前页，下次可从工作台继续；不保存行位置。"/>
+          : <small role="alert">阅读器页数与已核对回执不符，不能保存当前页。</small>
+        : null}/>
+    {!identity ? <small>当前工作区身份未核对，暂不能保存 PDF 页。</small>
+      : !current ? <small role="status">正在核对可保存的 PDF 页数…</small>
+      : count===null ? <div><small>未核对到可保存的 PDFium 页数；仍可阅读，暂不能保存当前页。完成转换后可重新核对。</small>
+          <button type="button" onClick={()=>setRecheck(n=>n+1)}>重新核对页数</button></div>:null}
+  </>;
+}
+
 function SavedParagraph({doc}:{doc:DocumentDto}) {
   const reading=useCoreReadingPlace();
   const [selected,select]=useState("");
@@ -321,7 +364,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   const libraryMounted = useRef(true);
   const listGeneration = useRef(0), listRefreshInFlight = useRef(false);
   const [listSnapshot,setListSnapshot] = useState(0);
-  const sourceTargetKey=initialSourceTarget?JSON.stringify([initialSourceTarget.source_id,initialSourceTarget.source_revision,initialSourceTarget.sha256,initialSourceTarget.folder_member,initialSourceTarget.research_origin,initialSourceTarget.pdfPage,initialSourceTarget.resume,initialSourceTarget.originalOnly]):null;
+  const sourceTargetKey=initialSourceTarget?JSON.stringify([initialSourceTarget.source_id,initialSourceTarget.source_revision,initialSourceTarget.sha256,initialSourceTarget.folder_member,initialSourceTarget.research_origin,initialSourceTarget.pdfPage,initialSourceTarget.pdfPageCount,initialSourceTarget.resume,initialSourceTarget.originalOnly]):null;
   const sourceTargetAttempt=useRef<{key:string|null;navigation:number;editing:number;pending:boolean;consumed:boolean;retry?:boolean}|null>(null);
   const listHasSnapshot=useRef(false);
   const [refreshingLists,setRefreshingLists] = useState(true);
@@ -727,7 +770,8 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
         setCandidateEditing(false);setShowSource(true);
         const originalOnly=initialSourceTarget.originalOnly===true;
         const reading=open(result.source,!fixedReading,originalOnly?undefined:initialSourceTarget.resume,
-          originalOnly?undefined:initialSourceTarget.pdfPage,originalOnly);
+          originalOnly?undefined:initialSourceTarget.pdfPage,originalOnly,
+          originalOnly?undefined:initialSourceTarget.pdfPageCount);
         attempt.navigation=generation.current;
         attempt.retry=(await reading)==="failure";
       }).finally(()=>{
@@ -763,7 +807,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
     } catch (error) { const summary=`原件是否导入成功仍待确认，请保留文件并检查导入记录。${failureMessage(error)}`;setImportReceipt({name:file.name,bytes:file.size,state:"导入未确认，请保留原件"});setImportFailure({summary,detail:error instanceof Error?{...error,name:error.name,message:error.message}:error});setMessage(summary);setFailure(true); }
     finally { setImporting(false); }
   }
-  async function open(selected: SourceDto, linkDocument=true, resume?:SourceJourneyTarget["resume"],pdfPage?:number,originalOnly=false):Promise<"success"|"stale"|"failure"> {
+  async function open(selected: SourceDto, linkDocument=true, resume?:SourceJourneyTarget["resume"],pdfPage?:number,originalOnly=false,pdfPageCount?:number):Promise<"success"|"stale"|"failure"> {
     revisionBasis.current = null;
     const epoch = ++generation.current;
     const editingEpoch=editGeneration.current;
@@ -773,7 +817,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
     // A normal open or explicitly selected original-only read may show verified
     // original bytes without optional references or a linked draft. Pinned
     // positions/pages and folder/processing handoffs retain strict semantics.
-    const plainRead=(linkDocument||originalOnly)&&!resume&&pdfPage===undefined;
+    const plainRead=(linkDocument||originalOnly||pdfPageCount!==undefined)&&!resume&&(pdfPage===undefined||pdfPageCount!==undefined);
     try {
       const assetRead=coreCommand<OriginalDto>("source_original", { source_id: selected.source_id });
       const anchorRead=coreCommand<{ anchors: AnchorDto[] }>("anchors_list", { source_id: selected.source_id }).then(result=>{
@@ -796,6 +840,15 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       if (epoch !== generation.current || editingEpoch !== editGeneration.current) return "stale";
       if(pdfPage!==undefined && (asset.media_type!=="application/pdf" || !Number.isSafeInteger(pdfPage) || pdfPage<1)){
         setFailure(true);setMessage("固定页码与原件不符，未跳转。");return "failure";
+      }
+      if(pdfPageCount!==undefined){
+        readStage="固定 PDF 页数核对";
+        if(originalOnly||resume||pdfPage===undefined||!Number.isSafeInteger(pdfPageCount)||pdfPageCount<1||pdfPage>pdfPageCount||
+          await verifiedPdfPageCount(selected)!==pdfPageCount){
+          if(epoch!==generation.current||editingEpoch!==editGeneration.current)return "stale";
+          setFailure(true);setMessage("固定 PDF 页数未通过核对，未恢复到其他页。原记录保留。");return "failure";
+        }
+        if(epoch!==generation.current||editingEpoch!==editGeneration.current)return "stale";
       }
       let resolved:string|undefined;
       if(resume) {
@@ -835,7 +888,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       setExportProof(null); setFailureReason(null);
       setEditorEpoch((value) => value + 1); setPage(pdfPage??1);
       if(pdfPage!==undefined) setFocusRequest(value=>value+1);
-      setMessage(originalOnly?"已打开指定版本的原件，未跳转到上次位置。":"原件与导入时一致。草稿与原件分开保存。");
+      setMessage(pdfPageCount!==undefined?"已核对固定 PDF 原件，正在绘制指定页。":originalOnly?"已打开指定版本的原件，未跳转到上次位置。":"原件与导入时一致。草稿与原件分开保存。");
       publishDirtyState();
       if(resume) {
         setMessage("原件已打开，正在核对位置…");
@@ -1443,7 +1496,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
                 {isSiyuanCliArchiveEditor(document.editor_json) && /\.sy\.zip$/i.test(documentOriginal.name)
                   ? <button type="button" onClick={() => downloadBytes(documentBytes, documentOriginal.name, "application/zip")}>下载原始思源导出包</button>
                   : null}
-                 {isCanvasSource(documentSource) ? <CanvasDocumentPanel source={documentSource} original={documentOriginal} bytes={documentBytes}/> : linkedPdf ? <Suspense fallback={<p>正在载入 PDF 阅读器…</p>}><><PdfReader bytes={documentBytes} page={page} onPageChange={setPage} focusRequest={focusRequest} /><PdfPageRecognition key={`pages:${documentSource.source_id}:${documentSource.source_revision}`} sourceId={documentSource.source_id} onPageSelect={setPage} currentPage={page}/></></Suspense> : documentOriginal.media_type==="multipart/related" ? <p>MHTML 网页归档原件已保全。正文与 MIME 根部件位置请在同源转换结果中读取；此处不加载脚本、图片或外部地址。</p> : documentOriginal.media_type === "application/x-subrip" ? subRipPreview(documentBytes, purpose === "reader" ? textRegion : undefined, true) : documentOriginal.media_type.startsWith("text/") ? <pre ref={purpose === "reader" ? textRegion : undefined} data-subtitles={isSubtitle(documentSource.original_name)||undefined} tabIndex={0} aria-label="并排原件正文">{new TextDecoder().decode(documentBytes)}</pre> : documentOriginal.media_type.startsWith("image/") ? <OcrImageReader key={`${documentSource.source_id}:${documentSource.source_revision}:${auxiliary?.anchorsUnavailable?"references-unavailable":"references-ready"}`} sourceId={documentSource.source_id} revision={documentSource.source_revision} name={documentSource.original_name} original={documentOriginal} anchors={anchors} seek={ocrSeek}/> : documentOriginal.media_type.startsWith("audio/") || documentOriginal.media_type.startsWith("video/") ? <MediaReader key={`derived-media:${documentSource.source_id}`} bytes={documentBytes} mediaType={documentOriginal.media_type} seek={mediaSeek?.sourceId===documentSource.source_id?mediaSeek:undefined}/> : <p>暂不支持并排预览此格式。原件已保存在本地，可从原件列表打开。</p>}
+                 {isCanvasSource(documentSource) ? <CanvasDocumentPanel source={documentSource} original={documentOriginal} bytes={documentBytes}/> : linkedPdf ? <Suspense fallback={<p>正在载入 PDF 阅读器…</p>}><><BookmarkablePdfReader source={documentSource} bytes={documentBytes} page={page} onPageChange={setPage} focusRequest={focusRequest} /><PdfPageRecognition key={`pages:${documentSource.source_id}:${documentSource.source_revision}`} sourceId={documentSource.source_id} onPageSelect={setPage} currentPage={page}/></></Suspense> : documentOriginal.media_type==="multipart/related" ? <p>MHTML 网页归档原件已保全。正文与 MIME 根部件位置请在同源转换结果中读取；此处不加载脚本、图片或外部地址。</p> : documentOriginal.media_type === "application/x-subrip" ? subRipPreview(documentBytes, purpose === "reader" ? textRegion : undefined, true) : documentOriginal.media_type.startsWith("text/") ? <pre ref={purpose === "reader" ? textRegion : undefined} data-subtitles={isSubtitle(documentSource.original_name)||undefined} tabIndex={0} aria-label="并排原件正文">{new TextDecoder().decode(documentBytes)}</pre> : documentOriginal.media_type.startsWith("image/") ? <OcrImageReader key={`${documentSource.source_id}:${documentSource.source_revision}:${auxiliary?.anchorsUnavailable?"references-unavailable":"references-ready"}`} sourceId={documentSource.source_id} revision={documentSource.source_revision} name={documentSource.original_name} original={documentOriginal} anchors={anchors} seek={ocrSeek}/> : documentOriginal.media_type.startsWith("audio/") || documentOriginal.media_type.startsWith("video/") ? <MediaReader key={`derived-media:${documentSource.source_id}`} bytes={documentBytes} mediaType={documentOriginal.media_type} seek={mediaSeek?.sourceId===documentSource.source_id?mediaSeek:undefined}/> : <p>暂不支持并排预览此格式。原件已保存在本地，可从原件列表打开。</p>}
                  {subtitleExcerpt}
               </> : <p>原件读取失败、身份不匹配或未绑定到此文档版本。正文指纹与原件指纹保持分开显示。</p>}
             </article> : null;
@@ -1747,9 +1800,12 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
         seekSourceMedia(source.source_id, seconds);
       }
     : undefined;
+  const resumePageCount=source&&initialSourceTarget?.source_id===source.source_id&&
+    initialSourceTarget.source_revision===source.source_revision&&initialSourceTarget.sha256===source.sha256&&
+    !initialSourceTarget.originalOnly?initialSourceTarget.pdfPageCount:undefined;
   // open() publishes these bytes only after checking the selected source identity and SHA.
   // An original can be read before it has any editable Document.
-  const sourcePreview=source&&original&&bytes ? isCanvasSource(source) ? <CanvasDocumentPanel source={source} original={original} bytes={bytes}/> : isPdf ? <Suspense fallback={<p>正在载入 PDF 阅读器…</p>}><><PdfReader bytes={bytes} page={page} onPageChange={setPage} focusRequest={focusRequest}/><PdfPageRecognition key={`pages:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} onPageSelect={setPage} currentPage={page}/></></Suspense>
+  const sourcePreview=source&&original&&bytes ? isCanvasSource(source) ? <CanvasDocumentPanel source={source} original={original} bytes={bytes}/> : isPdf ? <Suspense fallback={<p>正在载入 PDF 阅读器…</p>}><><BookmarkablePdfReader source={source} bytes={bytes} page={page} onPageChange={setPage} focusRequest={focusRequest} expectedPageCount={resumePageCount}/><PdfPageRecognition key={`pages:${source.source_id}:${source.source_revision}`} sourceId={source.source_id} onPageSelect={setPage} currentPage={page}/></></Suspense>
     : locatedCell?.owner===source.source_id && original.media_type==="application/vnd.oasis.opendocument.spreadsheet" ?
       <article className="reader-located-cell" aria-label="原件单元格" tabIndex={-1} ref={cellTarget}>
         <p className="reader-cell-caption">固定定位值 · 只读单元格</p>

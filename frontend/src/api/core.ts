@@ -189,7 +189,12 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   }
   if(operation==="reading_place_read"||operation==="reading_place_write"){
     try {
-      if(operation==="reading_place_read"){if(Object.keys(payload).length!==0)throw Error("invalid wrapper");}
+      if(operation==="reading_place_read"){
+        const keys=Object.keys(payload);
+        if(keys.length!==0&&(keys.length!==2||typeof payload.source_id!=="string"||
+          !/^[A-Za-z0-9_-]{1,128}$/.test(payload.source_id)||typeof payload.source_revision!=="string"||
+          !/^[a-f0-9]{64}$/.test(payload.source_revision)))throw Error("invalid wrapper");
+      }
       else {if(Object.keys(payload).length!==1||!("body" in payload))throw Error("invalid wrapper");assertReadingWrite(payload.body);}
     } catch {throw new ApiError(422,"阅读位置请求格式无效；未发送保存。","incompatible");}
   }
