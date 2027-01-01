@@ -12,7 +12,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
   "sources": [
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "0171f48bd54e0fa2bc19e11409e718569c5d8e3a4b6015800e372d9725fc8d2f"
+      "sha256": "947cc1930e0ce6efddb5b6b9c0b9f8ea0ae58f2bfc87527b268fd69831f440ed"
     },
     {
       "path": "config/capability-map.v1.json",
@@ -20,7 +20,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "config/capability-packages/pdf-extract.manifest.json",
-      "sha256": "8d2bc18ec2a9ff7be3db6df2dcc7c85f7e754a84bbc05c1976105c153b2749d0"
+      "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
     },
     {
       "path": "crates/archeaxis-api/Cargo.toml",
@@ -73,7 +73,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         "schema": "archeaxis.capability-package/v1",
         "package_id": "archeaxis.pdf-extract",
         "version": "0.2.0",
-        "sha256": "8d2bc18ec2a9ff7be3db6df2dcc7c85f7e754a84bbc05c1976105c153b2749d0"
+        "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
       },
       "manifest": {
         "schema": "archeaxis.capability-package/v1",
@@ -148,7 +148,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
           "notice_refs": [
             {
               "path": "THIRD_PARTY_NOTICES.md",
-              "sha256": "0171f48bd54e0fa2bc19e11409e718569c5d8e3a4b6015800e372d9725fc8d2f"
+              "sha256": "947cc1930e0ce6efddb5b6b9c0b9f8ea0ae58f2bfc87527b268fd69831f440ed"
             }
           ]
         },
