@@ -13,6 +13,9 @@ info:
     bounded MachineCallFailure component; 503 does not prove non-execution.
     Problem-history handler failures use {error: FAILURE_LOG_*}; their
     extraction/authentication failures may use a different body.
+    macOS-only private native-host model probe control is outside this
+    reference UI surface; see the maintained production HTTP contract §3.
+    These private host messages must not be treated as public OpenAPI operations.
     Status vocabulary: job-status.schema.json; review/evidence states:
     assessment-vocabulary.schema.json; anchors: anchor-coordinate.schema.json.
 servers:

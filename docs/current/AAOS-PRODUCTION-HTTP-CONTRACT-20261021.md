@@ -203,7 +203,12 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (196 pairs in a `text_worker` launch)
+## 3. Route inventory (196 pairs common to a `text_worker` launch)
+
+macOS-private pairs: 4; all-platform source union: 200. The 196 numbered common pairs remain
+the portable runtime inventory; the four N-numbered private rows below compile and mount only
+on macOS with the worker runtime, never in a projection-only launch. None is a new public UI,
+browser, mobile or remote integration endpoint. Source registration is not native acceptance.
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -654,6 +659,22 @@ Human actors can use `POST /api/v1/knowledge-items/from-research-transform` with
 
 The existing `archeaxis.research-citation/v1` field accepts a verified `pdf_line` anchor as well as a raw text range. `source_sha256` and `read_snapshot_sha256` continue to identify the pinned original. `anchor_position_sha256` hashes the saved locator including the extraction attempt and structure hash. The saved quote matches the locator checksum and the PDF character span. Document-package export retains the locator in `historical_anchors[].pdf_line_position`. Import validates the locator digest and retains it with the historical quote. Resolving the saved anchor as current requires its original Core workspace or a full workspace restore, which also carries the extraction job. [PDF citation and restore](AAOS-UI-FIRST-EXECUTION-20261009.md#pdf-research-line-citation)
 
+### macOS private native-host control (source only)
+
+The native fixed-text diagnostic is mounted by `runtime/native_probe.rs` solely through
+the macOS cfg-gated runtime builder. Core's existing launch protection requires the primary
+human launch credential (machine and Observer credentials denied), and the handlers require
+the internal native-host authorization marker. These are private host-to-Core messages, not
+frontend CoreOperations or reference OpenAPI paths. The bound request body is 2048 bytes.
+Actual installed macOS qualification is not established by this table.
+
+| # | Method + path | Auth | Notes |
+| --- | --- | --- | --- |
+| N1 | `POST /api/v1/native-host/model-probe/begin` | Native host, primary human only | Strict ProbeRequest; fixed text inference only, explicit external/usage consent, current configuration, capability enabled, one admitted claim and bounded lease. Returns private host grant metadata, not an inference result or a credential value. |
+| N2 | `POST /api/v1/native-host/model-probe/check` | Same private boundary | Strict operation/request identity and stage; rechecks current authorization, lease and ordered lifecycle. No new claim. |
+| N3 | `POST /api/v1/native-host/model-probe/status` | Same private boundary | Strict existing operation/request identity; returns active remaining lease time only, not proof of provider execution or stop. |
+| N4 | `POST /api/v1/native-host/model-probe/finish` | Same private boundary | Strict operation/request identity and terminal outcome; validates lifecycle, current configuration, capability permission and receipt through the single writer; failure/unknown does not authorize replay. |
+
 ## 4. Fields that are constants, not data
 
 The UI must not render these as measured values.
@@ -881,6 +902,7 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 | --- | --- | --- |
 | **no** `text_worker` | 114 addresses: 113 projection method/path pairs (97 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
 | **with** `text_worker` | 196 addresses (112 base projection method/path pairs + 83 runtime method/path pairs on 78 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
+| **with** `text_worker`, macOS only | 200 addresses (196 common pairs + 4 native-host pairs on 4 private mounts) | Same common runtime plus the private native-host control boundary in §3. No added browser/public surface or native qualification claim. |
 
 The runtime router holds the executor and can inspect its registered capabilities.
 It supplies the document-check execution handler at the same method and path used by
