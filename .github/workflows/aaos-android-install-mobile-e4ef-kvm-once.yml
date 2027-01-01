@@ -1,0 +1,194 @@
+name: AAOS Android installed PWA one-shot source-pinned diagnostic
+on:
+  push:
+    branches: [diagnostic/aaos-android-install-mobile-e4ef-kvm-once]
+permissions:
+  contents: read
+concurrency:
+  group: aaos-android-install-mobile-e4ef-kvm-once
+  cancel-in-progress: false
+jobs:
+  android-p0:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EXPECTED_PRODUCT_COMMIT: b4a23aadcc89bbf4f40daded93282126e129010b
+      EXPECTED_PRODUCT_TREE: e4ef71fe803ff430cb3cb9150a8bd3d00bce926a
+      OWNER_APPROVED_ANDROID_SDK_LICENSE_AND_INTERNAL_SYNTHETIC_CI: 'YES'
+      EXPECTED_HARNESS_SHA256: f3479c6102355991e00c3d8abaaeb1cf64b91d6092a629829b07d9ed07c7dc1b
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify identity, admitted assets, pinned Android runtime, and real Chrome P0
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/aaos-android-p0-evidence"
+          mkdir "$evidence"
+          phase=source_identity
+          status=HOLD_PRECHECK
+          cdp_owned=0
+          emu_pid=
+          serial=emulator-5554
+          finish() {
+            rc=$?
+            if [[ "$cdp_owned" = 1 ]]; then
+              if adb forward --list | grep -Fxq "$serial tcp:9222 localabstract:chrome_devtools_remote"; then
+                adb -s "$serial" forward --remove tcp:9222 || { status=HOLD_CLEANUP; rc=2; }
+              else status=HOLD_CLEANUP; rc=2; fi
+            fi
+            if [[ -n "$emu_pid" ]]; then
+              adb -s "$serial" emu kill >/dev/null 2>&1 || true
+              kill "$emu_pid" >/dev/null 2>&1 || true
+              wait "$emu_pid" 2>/dev/null || true
+            fi
+            if [[ "$status" = PASS_ANDROID_EMULATOR_INSTALLED_PWA_LOCAL_ONLY && "$rc" != 0 ]]; then status=HOLD_CLEANUP; fi
+            python3 - "$evidence/preflight.json" "$status" "$phase" "$rc" <<'PY'
+          import json,sys
+          path,status,phase,rc=sys.argv[1:]
+          json.dump({"scope":"SYNTHETIC_INTERNAL_ONLY","status":status,"phase":phase,"exit":int(rc),"realDevice":"NOT_RUN","WebAPK":"SEE_RUN_RECEIPT_OBSERVED_ONLY","iOS":"NOT_RUN","CoreReceipt":"NOT_RUN","nativePickerAndDownload":"NOT_RUN","distribution":"HOLD_RIGHTS","update":"NOT_RUN"},open(path,"w"),indent=2)
+          PY
+            printf 'Android P0: %s (%s). Physical device, formal WebAPK distribution, iOS, Core and commercial distribution not qualified.\n' "$status" "$phase" >> "$GITHUB_STEP_SUMMARY"
+            exit "$rc"
+          }
+          trap finish EXIT
+          [[ "$OWNER_APPROVED_ANDROID_SDK_LICENSE_AND_INTERNAL_SYNTHETIC_CI" = YES ]]
+          [[ "$EXPECTED_PRODUCT_COMMIT" =~ ^[0-9a-f]{40}$ && "$EXPECTED_PRODUCT_TREE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" && "$(git rev-parse HEAD^)" = "$EXPECTED_PRODUCT_COMMIT" ]]
+          [[ "$(git rev-parse "$EXPECTED_PRODUCT_COMMIT^{tree}")" = "$EXPECTED_PRODUCT_TREE" ]]
+          # Diagnostic commit adds only this workflow and the already-reviewed harness.
+          [[ "$(git diff --name-status "$EXPECTED_PRODUCT_COMMIT" HEAD)" = "$(printf 'A\t.github/workflows/aaos-android-install-mobile-e4ef-kvm-once.yml\nA\tscripts/ci/aaos_android_p0/check-android-installed-p0.mjs')" ]]
+          printf '%s  %s\n' "$EXPECTED_HARNESS_SHA256" scripts/ci/aaos_android_p0/check-android-installed-p0.mjs | sha256sum -c -
+          product="$RUNNER_TEMP/aaos-android-product"
+          git worktree add --detach "$product" "$EXPECTED_PRODUCT_COMMIT"
+          [[ "$(git -C "$product" rev-parse 'HEAD^{tree}')" = "$EXPECTED_PRODUCT_TREE" ]]
+          cp scripts/ci/aaos_android_p0/check-android-installed-p0.mjs "$product/mobile/check-android-installed-p0.mjs"
+          phase=source_dependency_and_asset_gate
+          cd "$product"
+          node --version | tee "$evidence/node-version.txt"
+          npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
+          node mobile/build-assets-manifest.mjs --check
+          node --input-type=module -e 'import {buildRoutes} from "./mobile/authority.mjs";const r=buildRoutes({designRoot:process.cwd(),mobileDir:process.cwd()+"/mobile"});console.log(r.build,r.routes.size)'
+          [[ -z "$(git status --porcelain --untracked-files=no)" ]]
+          phase=runner_preflight_kvm_device
+          # GitHub official hosted Linux Android acceleration requires runner-user KVM access.
+          # Use only the present real device on this disposable GitHub-hosted VM.
+          # No all-user permissions, kernel module loads, host changes, or other privileged commands.
+          printf 'runner_environment=%s\narchitecture=%s\n' "${RUNNER_ENVIRONMENT:-unset}" "$(uname -m)" | tee "$evidence/runner-preflight.txt"
+          [[ "${RUNNER_ENVIRONMENT:-}" = github-hosted && "$(uname -m)" = x86_64 ]]
+          [[ -c /dev/kvm && ! -L /dev/kvm ]]
+          stat -c 'kvm_type=%F mode=%a uid=%u gid=%g' /dev/kvm | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_kvm_user_access
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            printf 'kvm_user_access_before=missing\n' | tee -a "$evidence/runner-preflight.txt"
+            command -v setfacl >/dev/null
+            # The official provider permits Android acceleration on this hosted VM.
+            # Grant only this job's current user normal access to the existing KVM device.
+            sudo -n setfacl -m "u:$(id -u):rw" /dev/kvm
+          else
+            printf 'kvm_user_access_before=present\n' | tee -a "$evidence/runner-preflight.txt"
+          fi
+          [[ -r /dev/kvm && -w /dev/kvm ]]
+          printf 'kvm_user_access_after=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_root
+          preinstalled="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          [[ -n "$preinstalled" && -d "$preinstalled" ]]
+          printf 'sdk_root=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_cmdline
+          [[ -d "$preinstalled/cmdline-tools/latest" && -x "$preinstalled/cmdline-tools/latest/bin/avdmanager" ]]
+          printf 'sdk_cmdline=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_platform_tools
+          [[ -d "$preinstalled/platform-tools" && -x "$preinstalled/platform-tools/adb" ]]
+          printf 'sdk_platform_tools=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_license
+          [[ -f "$preinstalled/licenses/android-sdk-license" && -r "$preinstalled/licenses/android-sdk-license" ]]
+          printf 'sdk_license=present\n' | tee -a "$evidence/runner-preflight.txt"
+          phase=runner_preflight_sdk_copy
+          # New ephemeral SDK; never overwrite the runner's preinstalled SDK or accept licenses automatically.
+          sdk="$RUNNER_TEMP/aaos-android-sdk"
+          mkdir "$sdk"
+          cp -a "$preinstalled/cmdline-tools" "$preinstalled/platform-tools" "$preinstalled/licenses" "$sdk/"
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" ANDROID_AVD_HOME="$RUNNER_TEMP/aaos-android-avd" ANDROID_USER_HOME="$RUNNER_TEMP/aaos-android-user"
+          mkdir "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
+          # Exact stable official archives, no floating sdkmanager installs. Upstream metadata has SHA-1, not SHA-256.
+          phase=pinned_official_sdk_archives
+          free_bytes=$(df -PB1 "$RUNNER_TEMP" | awk 'NR==2 {print $4}')
+          printf 'free_bytes_before_archives=%s\n' "$free_bytes" | tee -a "$evidence/runner-preflight.txt"
+          (( free_bytes > 9500000000 ))
+          fetch_archive() {
+            url="$1"; expected_size="$2"; expected_sha1="$3"; archive="$4"
+            curl --proto '=https' --proto-redir '=https' --tlsv1.2 --location --fail --silent --show-error --connect-timeout 15 --max-time 360 --output "$archive" "$url"
+            [[ "$(stat -c '%s' "$archive")" = "$expected_size" ]]
+            printf '%s  %s\n' "$expected_sha1" "$archive" | sha1sum -c -
+            sha256sum "$archive" | awk -v url="$url" '{print $1, url}' >> "$evidence/archive-sha256.txt"
+          }
+          fetch_archive https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip 350068887 5f7314368fc6c05c937f6991bb4106214dc389e7 "$RUNNER_TEMP/aaos-emulator.zip"
+          unzip -q "$RUNNER_TEMP/aaos-emulator.zip" -d "$sdk"
+          rm -- "$RUNNER_TEMP/aaos-emulator.zip"
+          fetch_archive https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-35_r09.zip 1762061559 2f0054868e6aab3c098acd3decba17a82aed4176 "$RUNNER_TEMP/aaos-system-image.zip"
+          mkdir -p "$sdk/system-images/android-35/google_apis_playstore"
+          unzip -q "$RUNNER_TEMP/aaos-system-image.zip" -d "$sdk/system-images/android-35/google_apis_playstore"
+          rm -- "$RUNNER_TEMP/aaos-system-image.zip"
+          img="$sdk/system-images/android-35/google_apis_playstore/x86_64"
+          [[ -f "$img/system.img" && -f "$img/source.properties" ]]
+          tr -d '\r' < "$img/source.properties" | grep -E '^Pkg\.Revision *= *9(\.0)*$' >/dev/null
+          emulator -version 2>&1 | tee "$evidence/emulator-version.txt"
+          grep -q '37\.3\.10' "$evidence/emulator-version.txt"
+          emulator -accel-check
+          phase=setup_disposable_avd
+          # Package registration is not assumed. If avdmanager cannot recognize the exact installed image, HOLD.
+          avdmanager list device | grep 'pixel_6' >/dev/null
+          printf 'no\n' | avdmanager create avd --name AAOSP0 --package 'system-images;android-35;google_apis_playstore;x86_64' --device pixel_6
+          # No root, no userdata reuse, no physical device, no Chrome flags.
+          emulator -avd AAOSP0 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -accel on >"$RUNNER_TEMP/aaos-emulator.log" 2>&1 &
+          emu_pid=$!
+          timeout 240 adb -s "$serial" wait-for-device
+          for attempt in $(seq 1 90); do
+            [[ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]] && break
+            sleep 2
+          done
+          [[ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]]
+          phase=chrome_presence_and_normal_devtools
+          # Google Play image guarantees Play Store/services, not Chrome. Do not sideload, sign in or bypass first-run setup.
+          adb -s "$serial" shell pm path com.android.chrome | grep -q '^package:'
+          chrome_meta="$(adb -s "$serial" shell dumpsys package com.android.chrome)"
+          grep -m1 'versionName=' <<< "$chrome_meta" > "$evidence/chrome-version.txt"
+          adb -s "$serial" shell am start -a android.intent.action.VIEW -d about:blank com.android.chrome >/dev/null
+          adb -s "$serial" forward --no-rebind tcp:9222 localabstract:chrome_devtools_remote
+          cdp_owned=1
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 1 http://127.0.0.1:9222/json/version >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 3 http://127.0.0.1:9222/json/version | python3 -c 'import json,sys; x=json.load(sys.stdin); assert "Chrome/" in x.get("Browser","") and x.get("webSocketDebuggerUrl","").startswith(("ws://localhost:9222/","ws://127.0.0.1:9222/")); print(x["Browser"])'
+          phase=actual_android_harness
+          status=HOLD_OR_FAIL_ANDROID
+          AAOS_ANDROID_DISPOSABLE_PROFILE=YES AAOS_ANDROID_EMULATOR_SERIAL="$serial" AAOS_ANDROID_CDP_PORT=9222 AAOS_ANDROID_EXPECTED_TREE="$EXPECTED_PRODUCT_TREE" AAOS_ANDROID_QA_OUT="$evidence/run" node mobile/check-android-installed-p0.mjs
+          python3 - "$evidence/run/receipt.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1])); assert r["status"]=="PASS_ANDROID_EMULATOR_INSTALLED_PWA_LOCAL_ONLY" and r["p0"]=="PASS"
+          assert r["update"]=="NOT_RUN" and r["install"]=="PASS_ANDROID_EMULATOR_STANDALONE" and r["nativeDevice"] is False and r["coreReceipt"] is False
+          assert r["installationMode"] in ("NEW_WEBAPK_PACKAGE_OBSERVED","STANDALONE_LAUNCH_ONLY_WEBAPK_NOT_PROVEN") and r["nativeInstallConsent"]=="CHROME_VISIBLE_INSTALL_BUTTON"
+          assert r["launcherSurface"] in ("HOME_ICON","VERIFIED_LAUNCHER_INTENT_ONLY")
+          assert any(x["tag"]=="cold installed-app launcher restart with host listener stopped" and x["info"]["noteMatches"] for x in r["events"])
+          PY
+          status=PASS_ANDROID_EMULATOR_INSTALLED_PWA_LOCAL_ONLY
+      - name: Upload only synthetic status receipts, never screenshots or product assets
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aaos-android-p0-scope
+          path: |
+            ${{ runner.temp }}/aaos-android-p0-evidence/preflight.json
+            ${{ runner.temp }}/aaos-android-p0-evidence/archive-sha256.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/emulator-version.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/chrome-version.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/node-version.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/runner-preflight.txt
+            ${{ runner.temp }}/aaos-android-p0-evidence/run/receipt.json
+          if-no-files-found: error
+          retention-days: 1
