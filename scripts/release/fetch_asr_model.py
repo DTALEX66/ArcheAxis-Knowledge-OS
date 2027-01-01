@@ -45,10 +45,26 @@ FILES = {
         "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
     },
 }
+# Model identity is pinned to these four exact bytes/size records, not inferred from a name.
 LICENSE = {
     "code_license": "MIT",
-    "asset_license": "MIT per the Systran/faster-whisper-base model card; the weights are not relicensed by this repository",
-    "source_url": "https://huggingface.co/Systran/faster-whisper-base",
+    "asset_license": "MIT per the pinned Systran model card; OpenAI's historical upstream HF card declares Apache-2.0. "
+                     "The exact conversion input revision is not stated; weights are not relicensed by this repository.",
+    "source_url": f"https://huggingface.co/{REPO_ID}/tree/{REVISION}",
+    "source_revision": REVISION,
+    "converted_model_card_license": "MIT",
+    "original_openai_license": "MIT (code and model weights)",
+    "original_openai_license_source": "https://github.com/openai/whisper/blob/v20230314/LICENSE",
+    "historical_upstream_hf_license": "Apache-2.0",
+    "historical_upstream_hf_card":
+        "https://huggingface.co/openai/whisper-base/blob/4e31d123176f688cd4341257a74a570770126afd/README.md",
+    "conversion_input_revision": None,
+    "required_distribution_notices": [
+        "workers/media/third_party/Whisper-MIT-LICENSE.txt",
+        "workers/media/third_party/Whisper-APACHE-2.0-LICENSE.txt",
+        "workers/media/third_party/Whisper-MODEL-NOTICES.md",
+    ],
+    "release_review": "NOTICE_COMPLETION_AND_SOURCE_TERMS_REVIEW_REQUIRED",
 }
 
 

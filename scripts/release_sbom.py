@@ -365,8 +365,28 @@ def collect_components(root: Path) -> list[dict]:
     return sorted(deduped.values(), key=lambda component: (component["type"], component["name"]))
 
 
-def _write_notices(components: list[dict], licenses: dict[str, str], out: Path) -> None:
-    """THIRD_PARTY_NOTICES.txt: one section per component with license id."""
+def read_curated_notice(root: Path) -> bytes:
+    """Read the canonical source notice that the lock metadata cannot replace."""
+    relative = "THIRD_PARTY_NOTICES.md"
+    path = _native_path(root / relative)
+    try:
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+                or not 0 < info.st_size <= 1024 * 1024):
+            raise MissingCoverageError(f"missing, redirected or oversized curated notice: {relative}")
+        raw = path.read_bytes()
+        if len(raw) != info.st_size or not raw.strip() or b"\x00" in raw:
+            raise MissingCoverageError(f"invalid curated notice: {relative}")
+        raw.decode("utf-8")
+    except (OSError, UnicodeError) as error:
+        raise MissingCoverageError(f"unreadable curated notice: {relative}") from error
+    return raw
+
+
+def _write_notices(components: list[dict], licenses: dict[str, str], out: Path,
+                   *, curated_notice: bytes) -> None:
+    """Carry lock-derived inventory and canonical reviewed source text together."""
     lines = [
         "THIRD PARTY NOTICES",
         "===================",
@@ -375,6 +395,9 @@ def _write_notices(components: list[dict], licenses: dict[str, str], out: Path) 
         "declared by each package's metadata (best effort); \"unknown\" means the",
         "lock file did not declare a license. Selected source hashes and scope",
         "details are in SBOM.cdx.json. Source-only entries do not establish release packaging.",
+        "The canonical curated source notice appended below records component-specific rights",
+        "limitations and unresolved release holds not represented by lock metadata.",
+        "Neither section is proof of installed components or redistribution clearance.",
         "",
     ]
     for comp in components:
@@ -391,9 +414,16 @@ def _write_notices(components: list[dict], licenses: dict[str, str], out: Path) 
                 elif prop.get("name") == "archeaxis:license-review":
                     lines.append(f"  License review: {prop['value']}")
     lines.append("")
+    prefix = "\n".join(lines).encode("utf-8")
+    source_header = (
+        "\n\nCURATED SOURCE NOTICE\n=====================\n"
+        "Source: THIRD_PARTY_NOTICES.md\n"
+        f"Source SHA-256: {hashlib.sha256(curated_notice).hexdigest()}\n"
+        "Exact source bytes follow; source scope and limitations apply.\n\n"
+    ).encode("utf-8")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines), encoding="utf-8")
-    print(f"NOTICES written: {out} ({len(components)} entries)")
+    out.write_bytes(prefix + source_header + curated_notice)
+    print(f"NOTICES written: {out} ({len(components)} entries; curated source notice included)")
 
 
 def main() -> None:
@@ -405,6 +435,9 @@ def main() -> None:
     args = parser.parse_args()
 
     root = args.root
+    # Fail before writing generated release assets if the canonical source
+    # notice is absent; package metadata alone is not a substitute.
+    curated_notice = read_curated_notice(root) if args.notices_out is not None else None
     components = collect_components(root)
     sbom = {
         "bomFormat": "CycloneDX",
@@ -429,7 +462,7 @@ def main() -> None:
         uv_lock = root / "uv.lock"
         licenses = _licenses_from_uv_lock(uv_lock) if uv_lock.exists() else {}
         licenses.update(_licenses_from_components(components))
-        _write_notices(components, licenses, args.notices_out)
+        _write_notices(components, licenses, args.notices_out, curated_notice=curated_notice)
 
 
 if __name__ == "__main__":

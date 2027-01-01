@@ -203,11 +203,25 @@ consults any machine-level declaration; when no model is present it fails by nam
 
 | Component | Version | License | Bundled location |
 |---|---|---|---|
-| Systran `faster-whisper-base` CTranslate2 weights (`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.txt`) | base (upstream snapshot `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`) | MIT per the upstream model card; the weights are not relicensed by this repository | `runtime/models/asr/faster-whisper-base/` |
+| Systran `faster-whisper-base` CTranslate2 weights (`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.txt`) | base (upstream snapshot `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`) | MIT per the pinned converted model card; historical original HF card declares Apache-2.0, exact conversion input revision not stated; preserve both upstream declarations, no AAOS relicensing | `runtime/models/asr/faster-whisper-base/` |
 | faster-whisper (runtime code) | 1.2.1 | MIT | `runtime/Lib/site-packages/faster_whisper/` |
 | CTranslate2 (runtime code) | 4.8.1 | MIT | `runtime/Lib/site-packages/ctranslate2/` |
 | PyAV (decoder bindings) | 18.0.0 | BSD-3-Clause **source declaration**; bundled wheel redistribution terms require separate evidence | `runtime/Lib/site-packages/av/` |
 | FFmpeg and third-party codec DLLs in PyAV Windows wheel | Source vendor selector 8.1.2-1 | **Redistribution HOLD**; the exact wheel includes x264 and x265, not an LGPL-only inventory | `runtime/Lib/site-packages/av.libs/` |
+
+**2027-01-01 pinned ASR provenance.** The four model members in the historical
+d959085c staged and portable manifests match the official Systran immutable
+snapshot by size and SHA-256, including the exact Git LFS pointer identity for
+`model.bin`. The original OpenAI GitHub release explicitly declares MIT for
+code and weights; the historical original Hugging Face card declares Apache-2.0.
+The precise upstream conversion input revision is unstated. The source-side
+[attribution](services/python-workers/media/third_party/Whisper-MODEL-NOTICES.md),
+[MIT text](services/python-workers/media/third_party/Whisper-MIT-LICENSE.txt) and
+[Apache-2.0 text](services/python-workers/media/third_party/Whisper-APACHE-2.0-LICENSE.txt)
+are copied by worker staging into `workers/media/third_party/`. Verify their
+actual final distribution inclusion and applicable terms; model byte identity
+is not an installer or legal clearance. Other/modified model bytes do not
+inherit this identity. Linked native runtimes and codec rights remain separate.
 
 **2027-01-01 exact wheel correction.** The official PyPI file
 `av-18.0.0-cp311-abi3-win_amd64.whl` (27,556,236 B) has SHA-256
@@ -287,6 +301,26 @@ the same production lock. Keep their matching upstream texts with them.
 
 Tesseract and its language data were supplied by the test host. Their
 redistribution is outside this wheel inventory.
+
+**Windows offline OCR runtime (staged/portable evidence baseline `d959085c`)**
+
+The staged and portable manifests for that evidence baseline additionally include
+`rapidocr-onnxruntime` 1.4.4 (Apache-2.0) and CPU `onnxruntime` 1.20.1 (MIT).
+The three bundled ONNX model files match the published RapidOCR model registry
+by SHA-256, including the older angle classification model. Upstream model
+weights are attributed to Baidu and/or applicable PaddleOCR rights holders;
+RapidOCR's conversion, configuration and code are separate works. RapidOCR's
+official model notice expressly places these registered model artifacts under
+Apache-2.0. See [model-attribution record](services/python-workers/vision/third_party/RapidOCR-MODEL-NOTICES.md)
+and [full upstream license](services/python-workers/vision/third_party/RapidOCR-LICENSE.txt).
+These source files are copied to `workers/vision/third_party/` by the
+existing backend worker staging layout.
+The `onnxruntime/LICENSE` and `onnxruntime/ThirdPartyNotices.txt` delivered
+with the runtime must be retained. The Tesseract Python command wrapper is
+not itself the Tesseract engine or its trained language data. This record
+covers the three exact model hashes, not arbitrary downloaded OCR assets;
+separately sourced dictionaries, fonts and third-party models need their own
+terms. Verify both RapidOCR notice files in the final distribution manifest.
 
 Preserve the complete license files from the matching wheels, including
 `pypdfium2-5.12.1.dist-info/licenses/LICENSES/` and
@@ -422,9 +456,9 @@ and [KaTeX 0.18.2 font stylesheet](https://github.com/KaTeX/KaTeX/blob/v0.18.2/s
 These licensed third-party fonts are not AAOS-owned brand assets, nor does the
 system UI font stack or a font licence establish rights to unrelated logo art.
 
-## Microsoft Visual C++ x64 app-local runtime (2026-10-24)
+## Microsoft Visual C++ x64 app-local runtime (historical 2026-10-24 and current donor)
 
-The selected Python runtime already contains Microsoft's `vcruntime140.dll` and
+The historical Python runtime already contains Microsoft's `vcruntime140.dll` and
 `vcruntime140_1.dll`, version 14.44.35211. Packaging copies these two approved
 files unchanged next to both `ArcheAxis.exe` and `core/archeaxis-api.exe`; it does
 not download a runtime or install a system-wide redistributable. The desktop runtime
@@ -453,8 +487,26 @@ them. See [Microsoft redistribution guidance](https://learn.microsoft.com/en-us/
 App-local deployment does not receive the independent servicing benefits of a
 centrally installed redistributable. The application publisher must track runtime
 security updates, review replacement provenance/version compatibility, update
-both approved pins, and requalify and redistribute the application. The current
-qualification is for these two x64 files, not a general DLL-discovery mechanism.
+the reviewed pins, and requalify and redistribute the application. The historical
+qualification above was for two x64 files, not a general DLL-discovery mechanism.
+
+The clean Windows internal candidate `d959085ccf8cafeccb71017bab0af1d6fd4f8416`
+has an explicit Visual Studio v143 Redist donor directory (14.44.35112,
+`x64/Microsoft.VC143.CRT`); all four listed DLLs have file version 14.44.35211.
+The completed staged and portable manifests agree on their byte identities:
+
+| File (x64) | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `vcruntime140.dll` | 124544 | `d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066` |
+| `vcruntime140_1.dll` | 49792 | `1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f` |
+| `msvcp140.dll` | 557728 | `0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9` |
+| `msvcp140_1.dll` | 35952 | `bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d` |
+
+Microsoft's [2022 REDIST list](https://learn.microsoft.com/visualstudio/releases/2022/redistribution#visual-c-runtime-files)
+limits redistribution to eligible, unmodified files and a valid Visual Studio
+license subject to its applicable terms. These identities do not establish the
+publisher's entitlement; evidence of the applicable license must precede formal
+distribution. This notice does not grant or accept such a license.
 
 ## Microsoft Edge WebView2 Evergreen offline prerequisite — historical attempt (2026-10-24)
 
@@ -492,6 +544,19 @@ entry. The stager verifies the pinned complete extracted inventory before copyin
 and desktop build/candidate qualification binds every runtime member. Availability
 and installation lifecycle still require actual target execution; preparation and
 signature checks alone do not establish those results.
+
+For formal distribution, verify the original acquisition and license applicable
+to the exact fixed-version CAB, preserve all required notices, and review the
+publisher's obligations for distributing only as part of an application,
+downstream terms, privacy/SmartScreen disclosure if enabled, and the separate
+AVC patent notice. Review the exact applicable Fixed Version license rather than
+presuming that current terms establish the terms accepted for an older package.
+Do not provide a standalone Fixed Version package or links that grant access
+to Microsoft's Fixed Version downloads to third parties.
+A current availability check on 2027-01-01 showed 156.0.4314.58 x64, not the staged
+156.0.4314.42 x64. The staged and portable manifests establish the current local
+package identity, not proof of source acquisition, accepted applicable terms,
+end-user compliance, active support, or formal redistribution authorization.
 
 ## Driver.js 1.10.2 (first-use operation hints)
 

@@ -51,6 +51,8 @@ def test_the_model_is_copied_byte_for_byte_with_its_identity(tmp_path):
     assert identity["status"] == "BUNDLED"
     assert identity["bundled_location"] == "runtime/models/asr/faster-whisper-base"
     assert identity["license"]["code_license"] == "MIT"
+    assert identity["license"]["asset_license"] == "UNCONFIRMED"
+    assert identity["license"]["evidence"] == "PINNED_SNAPSHOT_MISMATCH"
     on_disk = json.loads((target / "aaos-model.json").read_text(encoding="utf-8"))
     assert on_disk["schema"] == "archeaxis.asr-model/v1"
     assert on_disk["name"] == "faster-whisper-base"

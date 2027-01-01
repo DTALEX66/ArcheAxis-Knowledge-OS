@@ -207,8 +207,12 @@ def test_source_only_notices_report_scope_and_real_license_paths(tmp_path: Path)
         assert any(p["name"] == "archeaxis:selected-file-sha256" for p in component["properties"])
         assert any(p["name"] == "archeaxis:license-file" for p in component["properties"])
     notice = tmp_path / "notices.txt"
-    release_sbom._write_notices(components, release_sbom._licenses_from_components(components), notice)
-    text = notice.read_text(encoding="utf-8")
+    curated = release_sbom.read_curated_notice(REPO)
+    release_sbom._write_notices(components, release_sbom._licenses_from_components(components), notice,
+                                curated_notice=curated)
+    assert notice.read_bytes().endswith(curated)
+    assert hashlib.sha256(curated).hexdigest().encode() in notice.read_bytes()
+    text = notice.read_text(encoding="utf-8").split("CURATED SOURCE NOTICE", 1)[0]
     assert text.count("[SOURCE_ONLY; packaging not proven]") == len(source_only)
     assert "jsonrepair-3.13.3/LICENSE.md" in text
     assert "classroom-1.7.1/LICENSE" in text
@@ -218,6 +222,39 @@ def test_source_only_notices_report_scope_and_real_license_paths(tmp_path: Path)
     review = next(p["value"] for p in generation["properties"] if p["name"] == "archeaxis:license-review")
     assert "learn-your-way/concept_to_html.py" in review and "not been verified" in review
     assert review in text
+
+
+def test_release_notice_carries_exact_curated_bytes_and_unresolved_rights(tmp_path: Path):
+    source = tmp_path / "THIRD_PARTY_NOTICES.md"
+    raw = "# Fixture notice\r\nPyAV source BSD; wheel redistribution HOLD.\r\n".encode("utf-8")
+    source.write_bytes(raw)
+    out = tmp_path / "notices.txt"
+    component = {"name": "av", "version": "18.0.0", "type": "library", "license": "BSD-3-Clause"}
+    release_sbom._write_notices([component], {}, out,
+                                curated_notice=release_sbom.read_curated_notice(tmp_path))
+    payload = out.read_bytes()
+    assert payload.endswith(raw)
+    assert b"redistribution HOLD" in payload
+    assert hashlib.sha256(raw).hexdigest().encode() in payload
+    assert b"Neither section is proof" in payload
+
+
+def test_release_notice_refuses_missing_invalid_and_redirected_source(tmp_path: Path):
+    source = tmp_path / "THIRD_PARTY_NOTICES.md"
+    with pytest.raises(release_sbom.MissingCoverageError):
+        release_sbom.read_curated_notice(tmp_path)
+    source.write_bytes(b"\x00")
+    with pytest.raises(release_sbom.MissingCoverageError):
+        release_sbom.read_curated_notice(tmp_path)
+    source.unlink()
+    target = tmp_path / "other.md"
+    target.write_text("not canonical", encoding="utf-8")
+    try:
+        source.symlink_to(target)
+    except OSError:
+        pytest.skip("file symlinks unavailable")
+    with pytest.raises(release_sbom.MissingCoverageError):
+        release_sbom.read_curated_notice(tmp_path)
 
 
 def test_source_manifest_cannot_read_outside_its_source_root(tmp_path: Path):

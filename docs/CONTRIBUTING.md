@@ -225,11 +225,9 @@ it('should render upload button', () => {
 
 ## 发布流程
 
-1. 更新版本号
-2. 更新CHANGELOG.md
-3. 创建Git tag
-4. 推送到GitHub
-5. 创建Release
+当前 V0.1 BETA 仅在 Owner 授权的内部测试交付使用；正式发布仍冻结。贡献者不得自行创建或推动发布标签、创建或公开 Release，或解锁发布工作流。仅在 Owner 单独授权、同版真实验收、实际发行物权利与安全门通过后，按 [发行治理](current/AAOS-RELEASE-GOVERNANCE.md) 执行。
+
+贡献与 PR 应记录实际源码/产物身份、测试范围（含未执行）、第三方材料及授权；新贡献在 [贡献及权利政策](current/AAOS-CONTRIBUTION-RIGHTS-POLICY.md) 经 Owner 批准并正常合入后，采用 DCO 1.1 真实签署，不追溯改写历史。CODEOWNERS 仅供审查路由，不要求无法满足的单人自审。
 
 ## 获取帮助
 
@@ -239,7 +237,7 @@ it('should render upload button', () => {
 
 ## 许可证
 
-贡献即表示同意你的贡献将在MIT许可下授权。
+贡献者须有权将提交的原创内容按现有 MIT LICENSE 授权，并保留第三方版权及实际许可义务。DCO 是来源与提交权利声明，不是版权转移；详见 [贡献及权利政策](current/AAOS-CONTRIBUTION-RIGHTS-POLICY.md)。
 
 ---
 

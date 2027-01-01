@@ -61,6 +61,15 @@ assert _openmaic_closure_spec and _openmaic_closure_spec.loader
 openmaic_closure = importlib.util.module_from_spec(_openmaic_closure_spec)
 _openmaic_closure_spec.loader.exec_module(openmaic_closure)
 
+# The body of the build-time fetcher is not called during staging. Reuse its exact
+# model pins and public provenance declarations rather than duplicate them.
+_asr_model_spec = importlib.util.spec_from_file_location(
+    "stage_pinned_asr_model", Path(__file__).with_name("fetch_asr_model.py")
+)
+assert _asr_model_spec and _asr_model_spec.loader
+pinned_asr_model = importlib.util.module_from_spec(_asr_model_spec)
+_asr_model_spec.loader.exec_module(pinned_asr_model)
+
 PROFILE_SCHEMA = "archeaxis.worker-profile/v1"
 MANIFEST_SCHEMA = "archeaxis.backend-runtime/v1"
 runtime_resources = growth.portable.runtime_resources
@@ -633,21 +642,24 @@ def stage_app_local_vc_runtime(runtime: Path, root: Path, vc_runtime: Path | Non
             "maintenance": "Application publisher must update and redistribute these app-local files."}
 
 
-def asr_model_licence(name: str) -> dict:
-    """The licence identity asserted for a bundled transcript model.
+def asr_model_licence(name: str, files: dict[str, dict[str, object]]) -> dict:
+    """Only the entire pinned file identity admits the official converted-model card.
 
-    Only a name whose upstream terms are known gets a licence claim. An unrecognised model is
-    recorded with `UNCONFIRMED` rather than inheriting another model's terms, so the notice and
-    the manifest cannot say "MIT" about weights nobody read a licence for.
+    Staging can still record an alternative explicitly supplied model. Its name,
+    missing members or altered bytes never inherit a known model's asset terms.
+    Model identity and release notice/terms completion are separate evidence.
     """
+    if name == "faster-whisper-base" and files == pinned_asr_model.FILES:
+        return {
+            **pinned_asr_model.LICENSE,
+            "evidence": "VERIFIED_OFFICIAL_SNAPSHOT_4_OF_4",
+        }
     if name.startswith("faster-whisper-"):
-        size = name[len("faster-whisper-"):]
         return {
             "code_license": "MIT",
-            "asset_license": f"MIT per the Systran/faster-whisper-{size} model card; the weights are "
-                             "not relicensed by this repository",
-            "source_url": f"https://huggingface.co/Systran/faster-whisper-{size}",
-            "evidence": "ASSERTED_FROM_MODEL_NAME",
+            "asset_license": "UNCONFIRMED",
+            "source_url": None,
+            "evidence": "PINNED_SNAPSHOT_MISMATCH" if name == "faster-whisper-base" else "UNPINNED_MODEL_NAME",
         }
     return {
         "code_license": "UNCONFIRMED",
@@ -691,7 +703,7 @@ def stage_asr_model(model: Path, root: Path, name: str | None = None,
         destination = target / source.name
         growth.copy2(filesystem_path(source), filesystem_path(destination))
         files[source.name] = {"bytes": filesystem_path(destination).stat().st_size, "sha256": sha256(destination)}
-    licence = asr_model_licence(declared_name)
+    licence = asr_model_licence(declared_name, files)
     if license_override:
         licence["asset_license"] = license_override
         licence["evidence"] = "ASSERTED_BY_CALLER"
@@ -718,7 +730,7 @@ def packager_identity() -> str:
     describes, which is the condition this field exists to expose.
     """
     directory = Path(__file__).resolve().parent
-    inputs = [str(directory / name) for name in ("stage_backend_runtime.py", "backend_launcher.py")]
+    inputs = [str(directory / name) for name in ("stage_backend_runtime.py", "backend_launcher.py", "fetch_asr_model.py")]
     try:
         commit = subprocess.run(["git", "-C", str(directory), "rev-parse", "HEAD"],
                                 capture_output=True, text=True, check=True).stdout.strip()
@@ -2238,6 +2250,7 @@ def _stage(args, *, inputs: dict, _runtime_preparer=None, _runtime_environment=N
             "evidence": "GIT_CHECKOUT_OBSERVED" if detected_packager_commit else "ASSERTED_NOT_VERIFIED",
             "inputs_sha256": {
                 "stage_backend_runtime.py": sha256(Path(__file__)),
+                "fetch_asr_model.py": sha256(Path(__file__).with_name("fetch_asr_model.py")),
                 "backend_launcher.py": files["start-backend.py"]["sha256"],
             },
             "note": "detected tooling checkout HEAD and dirty state; byte hashes identify actual inputs",

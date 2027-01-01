@@ -16,6 +16,28 @@
 
 [历史分支恢复表](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/09ad69db3e36802748418df847841b95ca56d293/docs/history/retired-refs/BRANCH-RETIREMENT-20261230.md)和[目录恢复索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)分别记录提交与逐路径物证。不要重建旧远端分支。保留标签、本机工作树和唯一历史证据。私有恢复包、知识库、凭据、原始日志与构建缓存不进入 Git。旧授权和下方冻结记录仅供追溯。
 
+## 仓库与发行操作规范（2027-01-01 补充，待 Owner 明确批准）
+
+本节补充既有分支角色，不建立并行权威，也不替代活动指针、目录索引或验收门。仓内文档候选不等于 GitHub 设置已修改。受保护的仓库元数据及 .github/ 变更仍走现有串行授权，不授予新增写权限。
+
+2027-01-01 只读分支复查（快照，不作为未来写入依据）：
+
+| 分支 | 精确 tip | 状态 |
+| --- | --- | --- |
+| main | `565ebfa04a694f0335e591cb6fa58d4772b51c11` | 受保护，发布冻结 |
+| integration/aaos-current | `dde911ca434743d0312481afa4bd377a9e2c3ef1` | 现行开发入口 |
+| archive/aaos-history | `767d1644db052ccaa52ce24fa41408e003c80a1e` | 历史保全 |
+| diagnostic/aaos-mac-ios-32693091-once | `626776401464ca5b835be2fc54f0e153399df468` | Apple 实际诊断线，待验收，不退役 |
+| work/aaos-macos-arm64-core-once-recovered-20261231 | `598e6f9ea0c414b30ce995311ae6bb574203e3da` | 临时诊断，未证明可退役 |
+| work/aaos-macos-normal-startup-once-20261231 | `78870011714cb54bcfe98fa0dee6d79ca7745537` | 同上 |
+
+保留三条长期分支；临时分支退役前必须重新读取完整 tip/tree，确认无进行中的验收、未合并提交或唯一实证，先将精确原 tip/tree、PR/CI 与唯一证据索引经 Owner 授权保全到可恢复历史并验证独立检出。仅在确认远端未前移和 Owner 批准后逐条退役，不强推、不删除唯一对象、不用删除记录代替归档。
+
+- main：通过正常合并或快进及实际必需门禁，不强推、不删除；单人仓库不强制 self-review 或不可满足的 CODEOWNERS 审批。当前保护已观察，整套拟定检查和例外机制未实施。
+- integration：建议禁止强推/删除，保留可信单人开发流程和必要的可追溯检查；archive：建议禁止重写/删除，历史追加走明确授权。三分支保护规则及版本标签创建范围均需 Owner 另行批准。既有 v* 标签及历史原对象不移动、不删除。
+- CODEOWNERS 仅将审查路由至实际所有者，不授予权限、不伪造审批；不得篡改真实贡献或历史署名。
+- 授权与发布分别遵循 [贡献及权利政策](AAOS-CONTRIBUTION-RIGHTS-POLICY.md) 和 [V0.1 BETA 发行治理](AAOS-RELEASE-GOVERNANCE.md)。既有 MIT LICENSE 不变；DCO 非版权转移，旧历史不重新签署。当前 release workflow 的 publish guard 仍冻结；不得用仓库治理或文档候选代替发布授权。
+
 ## 2026-12-29 合流与恢复（历史）
 
 [本轮候选](AAOS-UI-FIRST-EXECUTION-20261009.md#joint-qualification-20261229)只在 `work/aaos-final-20261229` 验证。历史工作树、预检树和旧任务包只供恢复。审批前保留全部引用，含附注标签对象、原主线和 A/B 分支。标签所指提交可达，不能保证删除标签后仍可恢复其附注。
