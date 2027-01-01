@@ -1,0 +1,165 @@
+name: AAOS W04 Mac Intel Supervisor owned-reap acceptance (one shot)
+
+on:
+  push:
+    branches: [diagnostic/aaos-mac-supervisor-owned-reap-2188552-once]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaos-w04-supervisor-owned-reap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  supervisor-only:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-mac-supervisor-owned-reap-2188552-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-26-intel
+    timeout-minutes: 8
+    env:
+      AAOS_BASE: 2575239990cdbd8532dc3d5d225494b71cb80b92
+      AAOS_BASE_TREE: 2188552a1c6b3b37adaf45654941a9e603f46f81
+      AAOS_PRODUCT_TREE: 97180babfd75cc76dafa9119734da9a250982dc4
+      AAOS_SUPERVISOR_C: e70f943ae3fe8a358506a03f4a9e2611b3103339
+      AAOS_SUPERVISOR_RS: fd583e87fc587c07e513329edc37bfafa5e04faa
+      AAOS_DATA_ROOT_RS: 87b84430387f9e5330f419dec362f59e25c23735
+      AAOS_FIXTURE_C: f81d327d01cb8c108f2e03816d98eb52b2dc7b59
+      AAOS_UNIT_RS: ff6bd2526f65173e88135f7e3655687e379111ec
+      AAOS_CLI_PY: 06b243fc473c721b21e7e957dedca3635b4eacee
+      AAOS_TARGET: x86_64-apple-darwin
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact product source and Intel SDK
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n1 HEAD)" = "$GITHUB_SHA $AAOS_BASE"
+          test "$(git rev-parse "$AAOS_BASE^{tree}")" = "$AAOS_BASE_TREE"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/posix_wait.c)" = "$AAOS_SUPERVISOR_C"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/main.rs)" = "$AAOS_SUPERVISOR_RS"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/data_root.rs)" = "$AAOS_DATA_ROOT_RS"
+          test "$(git hash-object scripts/release/macos_preflight/supervisor_owned_exit_fixture.c)" = "$AAOS_FIXTURE_C"
+          test "$(git hash-object scripts/release/macos_preflight/supervisor_owned_reap_contract.rs)" = "$AAOS_UNIT_RS"
+          test "$(git hash-object scripts/release/macos_preflight/supervisor_owned_cli_smoke.py)" = "$AAOS_CLI_PY"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test ! -e .github/workflows/aaos-w04-mac-direct-runtime-once.yml
+          test ! -e .github/workflows/aaos-w04-mac-posix-owned-child-group-once.yml
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-supervisor-product-identity.index"
+          test ! -e "$GIT_INDEX_FILE"
+          git read-tree HEAD
+          git update-index --force-remove -- scripts/release/macos_preflight/supervisor_owned_exit_fixture.c scripts/release/macos_preflight/supervisor_owned_reap_contract.rs scripts/release/macos_preflight/supervisor_owned_cli_smoke.py .github/workflows/aaos-w04-mac-supervisor-owned-reap-once.yml
+          test "$(git write-tree)" = "$AAOS_PRODUCT_TREE"
+          unset GIT_INDEX_FILE
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = x86_64
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$AAOS_TARGET"
+          rustup target list --installed | grep -Fx "$AAOS_TARGET"
+          xcrun --sdk macosx --show-sdk-version
+          sw_vers
+          rustc -vV
+          xcrun --sdk macosx clang --version
+          python3 -V
+          umask 077
+          mkdir "$RUNNER_TEMP/aaos-supervisor-only"
+      - name: Compile exact production Supervisor plus bounded synthetic fixture
+        id: native
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-supervisor-only" && pwd -P)"
+          mkdir -p "$d/Fixture.app/Contents/MacOS"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Werror=implicit-function-declaration -O2 \
+            -c scripts/runtime/macos_posix_supervisor/posix_wait.c -o "$d/posix_wait.o"
+          rustc --edition=2021 --target "$AAOS_TARGET" -C opt-level=2 \
+            scripts/runtime/macos_posix_supervisor/main.rs -C "link-arg=$d/posix_wait.o" -o "$d/aaos-posix-supervisor"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Wall -Wextra -Werror=implicit-function-declaration -O2 \
+            scripts/release/macos_preflight/supervisor_owned_exit_fixture.c -o "$d/Fixture.app/Contents/MacOS/archeaxis-api"
+          for binary in "$d/aaos-posix-supervisor" "$d/Fixture.app/Contents/MacOS/archeaxis-api"; do
+            test -f "$binary" && test ! -L "$binary"
+            test "$(lipo -archs "$binary")" = x86_64
+            file "$binary"
+            shasum -a 256 "$binary"
+          done
+          mkdir "$d/unit"
+          cp scripts/runtime/macos_posix_supervisor/main.rs "$d/unit/main.rs"
+          printf '\n' >> "$d/unit/main.rs"
+          cat scripts/release/macos_preflight/supervisor_owned_reap_contract.rs >> "$d/unit/main.rs"
+          cp scripts/runtime/macos_posix_supervisor/data_root.rs "$d/unit/data_root.rs"
+          python3 -B -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); assert (p/"main.rs").read_bytes()==Path("scripts/runtime/macos_posix_supervisor/main.rs").read_bytes()+b"\n"+Path("scripts/release/macos_preflight/supervisor_owned_reap_contract.rs").read_bytes(); assert (p/"data_root.rs").read_bytes()==Path("scripts/runtime/macos_posix_supervisor/data_root.rs").read_bytes()' "$d/unit"
+      - name: Actual Rust owned-child EPERM observation and real reap
+        id: actual_reap
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-supervisor-only" && pwd -P)"
+          AAOS_OWNED_REAP_FIXTURE="$d/Fixture.app/Contents/MacOS/archeaxis-api" \
+            rustc --edition=2021 --target "$AAOS_TARGET" --test -C opt-level=2 \
+            "$d/unit/main.rs" -C "link-arg=$d/posix_wait.o" -o "$d/owned-real-tests"
+          test "$(lipo -archs "$d/owned-real-tests")" = x86_64
+          "$d/owned-real-tests" --list > "$d/real-test-list"
+          grep -Fx 'owned_reap_diagnostic::actual_zero_exit_is_reaped: test' "$d/real-test-list"
+          grep -Fx 'owned_reap_diagnostic::actual_nonzero_exit_is_preserved: test' "$d/real-test-list"
+          test "$(grep -c ': test$' "$d/real-test-list")" = 2
+          "$d/owned-real-tests" --test-threads=1 --nocapture
+      - name: Mocked permission trigger with actual living own child refuses
+        id: negative
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-supervisor-only" && pwd -P)"
+          # Test-only link: actual product C logic except the initial cleanup
+          # symbol is renamed; the synthetic stub returns a refusal observation
+          # and never signals. The real getpriority proof remains in production C.
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Werror=implicit-function-declaration -O2 \
+            -Daak_cleanup_owned_group=aak_cleanup_owned_group_real -c scripts/runtime/macos_posix_supervisor/posix_wait.c -o "$d/posix_wait_mock.o"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Wall -Wextra -Werror=implicit-function-declaration -O2 \
+            -DAAK_DIAGNOSTIC_DEFER_ONLY -c scripts/release/macos_preflight/supervisor_owned_exit_fixture.c -o "$d/defer_mock.o"
+          AAOS_OWNED_REAP_FIXTURE="$d/Fixture.app/Contents/MacOS/archeaxis-api" \
+            rustc --edition=2021 --target "$AAOS_TARGET" --test --cfg aaos_diagnostic_mock_boundary -C opt-level=2 \
+            "$d/unit/main.rs" -C "link-arg=$d/posix_wait_mock.o" -C "link-arg=$d/defer_mock.o" -o "$d/owned-negative-tests"
+          test "$(lipo -archs "$d/owned-negative-tests")" = x86_64
+          "$d/owned-negative-tests" --list > "$d/negative-test-list"
+          grep -Fx 'owned_reap_diagnostic::simulated_permission_boundary_with_real_own_live_member_refuses: test' "$d/negative-test-list"
+          test "$(grep -c ': test$' "$d/negative-test-list")" = 1
+          "$d/owned-negative-tests" --test-threads=1 --nocapture
+      - name: Real compiled Supervisor CLI with synthetic child zero and nonzero exit
+        id: cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-supervisor-only" && pwd -P)"
+          python3 -B scripts/release/macos_preflight/supervisor_owned_cli_smoke.py \
+            --supervisor "$d/aaos-posix-supervisor" --fixture "$d/Fixture.app/Contents/MacOS/archeaxis-api" --scratch "$d"
+      - name: Final exact product source and strictly bounded scope
+        if: ${{ always() && steps.preflight.outcome == 'success' }}
+        env:
+          NATIVE: ${{ steps.native.outcome }}
+          REAP: ${{ steps.actual_reap.outcome }}
+          NEGATIVE: ${{ steps.negative.outcome }}
+          CLI: ${{ steps.cli.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/posix_wait.c)" = "$AAOS_SUPERVISOR_C"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/main.rs)" = "$AAOS_SUPERVISOR_RS"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/data_root.rs)" = "$AAOS_DATA_ROOT_RS"
+          test "$(git hash-object scripts/release/macos_preflight/supervisor_owned_exit_fixture.c)" = "$AAOS_FIXTURE_C"
+          test "$(git hash-object scripts/release/macos_preflight/supervisor_owned_reap_contract.rs)" = "$AAOS_UNIT_RS"
+          test "$(git hash-object scripts/release/macos_preflight/supervisor_owned_cli_smoke.py)" = "$AAOS_CLI_PY"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-supervisor-final-identity.index"
+          git read-tree HEAD
+          git update-index --force-remove -- scripts/release/macos_preflight/supervisor_owned_exit_fixture.c scripts/release/macos_preflight/supervisor_owned_reap_contract.rs scripts/release/macos_preflight/supervisor_owned_cli_smoke.py .github/workflows/aaos-w04-mac-supervisor-owned-reap-once.yml
+          test "$(git write-tree)" = "$AAOS_PRODUCT_TREE"
+          unset GIT_INDEX_FILE
+          printf 'source_consistency=PASS supervisor_compile=%s actual_rust_reap=%s mock_boundary=%s synthetic_cli=%s\n' "$NATIVE" "$REAP" "$NEGATIVE" "$CLI"
+          echo 'Real Core/HTTP/worker/restart/Host/app/GUI/installer/release=NOT_RUN; no Core build, no artifact upload'
+          test "$NATIVE" = success && test "$REAP" = success && test "$NEGATIVE" = success && test "$CLI" = success
