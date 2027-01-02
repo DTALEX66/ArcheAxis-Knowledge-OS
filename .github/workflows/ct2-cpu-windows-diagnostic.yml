@@ -1,0 +1,41 @@
+name: CT2 CPU-only Windows 2025 v143 Ninja native-exit diagnostic (once)
+on:
+  push:
+    branches:
+      - diagnostic/aaos-ct2-cpu-win2025-v143-ninja-exit-once-20270102
+    paths:
+      - .github/workflows/ct2-cpu-windows-diagnostic.yml
+permissions:
+  contents: read
+concurrency:
+  group: ct2-cpu-win2025-v143-ninja-exit-once-20270102
+  cancel-in-progress: false
+jobs:
+  cpu-only:
+    if: github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-ct2-cpu-win2025-v143-ninja-exit-once-20270102' && github.run_attempt == 1
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Checkout diagnostic only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            /.github/workflows/ct2-cpu-windows-diagnostic.yml
+            /diagnostic/ct2/
+          sparse-checkout-cone-mode: false
+          submodules: false
+      - name: Verify exact sources, build CPU-only wheel, and smoke test
+        shell: cmd
+        run: |
+          @echo off
+          set "AAOS_V143_VS="
+          if exist "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe" set "AAOS_V143_VS=C:\Program Files\Microsoft Visual Studio\18\Enterprise"
+          if not defined AAOS_V143_VS if exist "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe" set "AAOS_V143_VS=C:\Program Files\Microsoft Visual Studio\2022\Enterprise"
+          if not defined AAOS_V143_VS (echo BLOCKED: exact preinstalled v143 x64 toolset not present & exit /b 1)
+          if not exist "%AAOS_V143_VS%\VC\Auxiliary\Build\vcvars64.bat" (echo BLOCKED: official developer activation missing & exit /b 1)
+          call "%AAOS_V143_VS%\VC\Auxiliary\Build\vcvars64.bat" -vcvars_ver=14.44.35207
+          if errorlevel 1 exit /b 1
+          powershell.exe -NoLogo -NoProfile -File ".\diagnostic\ct2\run_once.ps1"
+          if errorlevel 1 exit /b 1
