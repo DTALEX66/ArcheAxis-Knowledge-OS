@@ -27,15 +27,22 @@ export const EXTENSION_TO_KIND: Record<string, string> = {
   odt: "text", ods: "text", odp: "text", rtf: "text",
 };
 
+/** Use the Core's final path segment and dot-suffix convention, including a leading dot. */
+function fileExtension(name: string): string | null {
+  const basename = name.split(/[\\/]/).pop() ?? "";
+  const dot = basename.lastIndexOf(".");
+  return dot >= 0 && dot < basename.length - 1 ? basename.slice(dot + 1).toLowerCase() : null;
+}
+
 export function conversionKindFor(name: string): string | null {
-  const extension = name.split(".").pop()?.toLowerCase();
-  return extension ? EXTENSION_TO_KIND[extension] ?? null : null;
+  const extension = fileExtension(name);
+  return extension !== null && Object.hasOwn(EXTENSION_TO_KIND, extension) ? EXTENSION_TO_KIND[extension] : null;
 }
 
 
 /** Existing route requirement only. Office handshake does not prove a particular binary reader. */
 export function legacyOfficeRequirementFor(name: string): { capability: "office.structure"; engine_requirement: string; qualification: "DECLARATION_ONLY"; requires_actual_result: true } | null {
-  const ext = name.split(".").pop()?.toLowerCase();
+  const ext = fileExtension(name);
   const engine = ext === "doc" ? "declared antiword binary + license/permission readback"
     : ext === "xls" ? "xlrd engine + BIFF/formula/style loss receipt"
       : ext === "ppt" ? "declared Tika/JVM + version and slide loss receipt" : null;

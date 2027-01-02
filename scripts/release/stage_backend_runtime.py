@@ -120,6 +120,9 @@ if link is None or link.get('href') != '/article' or 'Packaged article text' not
 EXCHANGE_SUPPORT_FILES = (
     "shared/__init__.py",
     "shared/core_client.py",
+    "app/__init__.py",
+    "app/release.py",
+    "app/release-manifest.json",
     "app/adapters/anki_zotero.py",
     "scripts/ingest/appflowy_folder.cjs",
     "scripts/ingest/logseq_outline.py",

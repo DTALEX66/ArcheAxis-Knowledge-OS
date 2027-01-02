@@ -1159,7 +1159,7 @@ def workspace_exchange_import(payload: ExchangeImportRequest, request: Request) 
         )
         return {
             "workspace_path": str(workspace_parent / payload.workspace_name),
-            "item_count": result.get("item_count", 0),
+            "item_count": result["imported_items"],
             "source": payload.name,
         }
 

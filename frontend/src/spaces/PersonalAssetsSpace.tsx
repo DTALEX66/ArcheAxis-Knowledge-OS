@@ -15,7 +15,7 @@ import { pinKey, type ResourceItem, type ResourcePin, type ResourceQuery } from 
 import { useResourceDirectory } from "./useResourceDirectory";
 import { useResourceBatch } from "./ResourceBatch";
 import { ResourceInspector } from "./ResourceInspector";
-import { ResourceTools, initialCriteria, type Criteria, type Save, type ResourceSection } from "./ResourceTools";
+import { ResourceTools, ResourceViewTools, initialCriteria, type Criteria, type Save, type ResourceSection } from "./ResourceTools";
 import { resourceCaption, dateText, itemTitle, kindIcon, kindLabel, libraries, stateLabel } from "./resourceLabels";
 import "./personal-assets.css";
 
@@ -117,8 +117,8 @@ async function verifiedAnchorTarget(item:ResourceItem):Promise<SourceJourneyTarg
 export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocument,onReadSource,onOpenReference,onOpenResource}:Props){
   const [criteria,setCriteria]=useState(initialCriteria);
   const [search,setSearch]=useState("");
-  const [grid,setGrid]=useState(false);
-  const [size,setSize]=useState(192);
+  const [grid,setGrid]=useState(()=>window.matchMedia?.("(min-width: 1200px)")?.matches ?? false);
+  const [size,setSize]=useState(204);
   const [trail,setTrail]=useState<ResourcePin[]>([]);
   const [routeError,setRouteError]=useState("");
   const list=useRef<HTMLDivElement>(null);
@@ -358,19 +358,20 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   const previewEntry=detail && entry(detail.item);
   const dateColumn=criteria.sort==="viewed_desc"?"最近查看":criteria.sort==="created_desc"?"添加日期":"更新时间";
   return <PageShell label="个人资源中心" className="personal-assets" sideglassStage
+    contextSurface="resource-list" contextIdentity={JSON.stringify([criteria.section, grid, batch.picking, batch.shown])}
     rail={<SecondaryRail title="我的资源" label="我的资源导航" className="tide-section-rail"
       items={sections.map(s=>({...s,current:criteria.section===s.key,onSelect:()=>navigate(s.key)}))}/>}>
-    <PageHeader sideglassStage sideglassCompact="toolbar" headingRef={heading} headingProps={{tabIndex:-1}}
+    <PageHeader sideglassStage sideglassCompact="toolbar"
+      actions={<ResourceViewTools selection={batch.button} grid={grid} setGrid={setGrid} size={size} setSize={setSize}
+        loading={loading} reload={()=>{++routeIntent.current;directory.reload();}}/>} headingRef={heading} headingProps={{tabIndex:-1}}
       eyebrow="我的资源" title={title} meta={visible ? <span aria-live="polite">{visible.total.toLocaleString("zh-CN")} 项{visible.next_cursor ? ` · 已显示 ${rows.length.toLocaleString("zh-CN")} 项` : ""}</span>:null}/>
     <div className="resource-work" data-resource-compact={compactResult} onKeyDown={e=>{
       if(e.key==="Escape" && !e.nativeEvent.isComposing && !e.defaultPrevented && (selected || batch.picking) &&
         !document.querySelector('[aria-modal="true"],[role="listbox"]')){e.preventDefault();if(selected)dismiss();else batch.exit();}
     }}>
-      <ResourceTools selection={batch.button} criteria={{...criteria,filter:{...criteria.filter,q:search}}} update={update} page={page}
-        grid={grid} setGrid={setGrid} size={size} setSize={setSize} save={change} writing={writing}
-        loading={loading} reload={()=>{++routeIntent.current;directory.reload();}}/>
+      <ResourceTools criteria={{...criteria,filter:{...criteria.filter,q:search}}} update={update} page={page} save={change} writing={writing}/>
       {batch.strip}
-      {error?<div className="resource-feedback" role="alert">{error}<Button onClick={directory.reload}>重试</Button></div>:
+      {error?<div className="resource-feedback" role="alert">{error}<Button data-context-command="retry" onClick={directory.reload}>重试</Button></div>:
         (routeError||notice) && <div className="resource-feedback" role="status">{routeError||notice}</div>}
       <div className="resource-stage" data-preview={selected?"open":"closed"}>
         <div className="resource-browse-pane" data-picking={batch.picking}>
@@ -392,7 +393,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
             <Inbox size={34} aria-hidden/><h3>{empty}</h3><p>{emptyHelp}</p>
             {filtered?<Button onClick={()=>update({...criteria,filter:{},smart:""})}>清空搜索与筛选</Button>:
               criteria.section!=="all"?<Button onClick={()=>navigate("all")}>浏览全部资源</Button>:
-              onOpenPage && <><Button onClick={()=>onOpenPage("16")}>添加资料</Button><Button onClick={()=>onOpenPage("03")}>打开阅读与编辑写笔记</Button></>}
+              onOpenPage && <><Button data-context-command="import" onClick={()=>onOpenPage("16")}>添加资料</Button><Button onClick={()=>onOpenPage("03")}>打开阅读与编辑写笔记</Button></>}
           </div>}
           {rows.length>0 && <ul aria-label="我的资源列表" className={grid?"resource-grid":"resource-list"}
             style={{"--resource-tile":size+"px"} as CSSProperties}>
@@ -441,26 +442,32 @@ const ResourceRow=memo(function ResourceRow({item,grid,selected,origin,checked,p
   const caption=resourceCaption(item);
   const kind=kindLabel(item.category);
   const summary=!grid && caption===kind ? "" : !grid && caption.startsWith(kind+" · ") ? caption.slice(kind.length+3) : caption;
+  const cardCaption=[libraries[item.library],kind,item.version!=null?"v"+item.version:null,marker].filter(Boolean).join(" · ");
+  const excerpt=grid && item.permissions.read && item.summary.trim() && item.summary!==itemTitle(item)
+    && ["note","document","knowledge","experience","result"].includes(item.category) ? item.summary.slice(0,190) : "";
   const secondary=marker && !group ? [marker,summary].filter(Boolean).join(" · ") : summary;
   const description=marker ? marker+" · "+caption : caption;
-  return <li className="resource-unit" data-selected={selected} data-checked={checked}>
+  return <li className="resource-unit" data-context-surface={picking ? undefined : "resource"} data-context-identity={pinKey(item.pin)} data-selected={selected} data-checked={checked}>
     {group && <div className="resource-group">{group}</div>}
     <div className="resource-card">
       {picking && <label className="resource-pick-slot">
         {item.permissions.organize && <input type="checkbox" checked={checked} aria-label={"选择 "+itemTitle(item)} aria-description={marker}
           onChange={event=>mark(pinKey(item.pin),event.target.checked)}/>}
       </label>}
-      <button type="button" className="resource-open" aria-pressed={selected} data-preview-origin={origin||undefined} title={itemTitle(item)+" · "+description}
+      <button type="button" className="resource-open" data-context-command={picking ? undefined : "open"} data-context-label="预览固定版本" aria-pressed={selected} data-preview-origin={origin||undefined} title={itemTitle(item)+" · "+description}
         aria-label={"预览 "+itemTitle(item)} aria-description={[description, "类型："+kind, "归属库："+libraries[item.library], "状态："+stateLabel(item.status), dateColumn+"："+dateText(date)].filter(Boolean).join("；")} onClick={e=>select(item.pin,e.currentTarget)}>
-        <span className="resource-glyph" data-library={item.library}><Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/></span>
-        <span className="resource-name"><strong>{itemTitle(item)}</strong>
-          {secondary && <small>{secondary}</small>}</span>
+        <span className="resource-glyph" data-library={item.library} aria-hidden="true">
+          {excerpt ? <span className="resource-page-sample"><b>{kind}{item.version!=null?" · v"+item.version:""}</b><span>{excerpt}</span></span> :
+            <Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/>}
+        </span>
+        <span className="resource-name"><strong data-context-copy={picking ? undefined : "复制标题"}>{itemTitle(item)}</strong>
+          {grid ? <small>{cardCaption}</small> : secondary && <small>{secondary}</small>}</span>
         {!grid && <span className="resource-type">{kind}</span>}
         <span className="resource-library">{libraries[item.library]}</span>
         <span className="resource-status">{stateLabel(item.status)}</span>
         <span className="resource-date">{dateText(date)}</span>
       </button>
-      {item.permissions.organize ? <button type="button" className="resource-star" aria-pressed={item.favorite}
+      {item.permissions.organize ? <button type="button" className="resource-star" data-context-command={picking ? undefined : "favorite"} data-context-label={item.favorite?"取消收藏":"收藏"} aria-pressed={item.favorite}
         aria-label={(item.favorite?"取消收藏 ":"收藏 ")+itemTitle(item)} aria-description={marker} title={item.favorite?"取消收藏":"收藏"}
         disabled={writing} onClick={()=>void change({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
         <Star size={17} fill={item.favorite?"currentColor":"none"} aria-hidden/>

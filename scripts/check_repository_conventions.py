@@ -742,7 +742,10 @@ _PRESERVED_PACKAGE_MEMBER_HASHES.update(_DONOR_BYTE_PRESERVED)
 # - the three Sideglass reference inputs are hashed in
 #   docs/current/AAOS-VISUAL-SOURCE-INDEX.json and the final design manifest;
 # - the Creativoma MIT LICENSE is byte-identical to upstream Git blob
-#   5b11cef712315026d7db0607dd7452dd02fcaeda and is cited by THIRD_PARTY_NOTICES.
+#   5b11cef712315026d7db0607dd7452dd02fcaeda and is cited by THIRD_PARTY_NOTICES;
+# - mobile/NOTICE.txt contains the reviewed third-party notices verbatim,
+#   including 15 original trailing spaces, and mobile/authority.mjs verifies
+#   the same exact byte digest before serving or bundling the notice.
 # A copied path or an edited byte still fails the ordinary rules.
 _PRESERVED_EXACT_ORIGINALS = {
     "reports/history/aaos-research-20261225/PUBLIC-ARCHIVE-MANIFEST.json":
@@ -791,6 +794,8 @@ _PRESERVED_EXACT_ORIGINALS = {
         "b9fc44f0234ca3cb245f7167fec94c6431d857844cd816456617ced862684c03",
     "frontend/src/design-system/vendor/creativoma/LICENSE":
         "b9fc44f0234ca3cb245f7167fec94c6431d857844cd816456617ced862684c03",
+    "mobile/NOTICE.txt":
+        "a0c89e3ca485a98381817bc05bb4124bb28669ef700e547b0cb0e5314bf88bfe",
 }
 _PRESERVED_PACKAGE_MEMBER_HASHES.update(_PRESERVED_EXACT_ORIGINALS)
 

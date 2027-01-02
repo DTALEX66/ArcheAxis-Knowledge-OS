@@ -3,7 +3,7 @@ import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import type { AnchorDto } from "../api/generated/core-contract";
 import { Section } from "./RealData";
-import { describeSplit, splitProgressFromWorkerOutput } from "../presentation/mediaEstimate";
+import { describeSplit, partialMediaNotice, splitProgressFromWorkerOutput } from "../presentation/mediaEstimate";
 import { stateLabel } from "../presentation/labels";
 
 function processingStateLabel(value: unknown): string {
@@ -104,14 +104,9 @@ export function TranscriptionCues({proof,onTimeSeek,onAnchor}:{proof:Transcripti
     } catch {if(current===epoch.current)setMessage("时间引用未确认，请保留转写结果后重试。");}
     finally {if(current===epoch.current)setBusy(false);}
   }
-  // A recording that was transcribed in segments may have been reopened before the last segment
-  // ran; the transcript below would then be only the part that finished, so it says so here rather
-  // than looking like the whole recording.
   const split=splitProgressFromWorkerOutput(proof.pipeline);
-  return <Section title="真实转写时间段"><p>来自最近一次成功识别（第 {proof.attempt} 次尝试）；定位校验不代表识别正确。</p>
-    {/* A property of the persisted receipt (this transcript covers only the finished windows), stated
-        in plain text every time the panel opens. The panel's announce path is the message below, so a
-        reopen never re-announces the same partial-coverage fact. */}
+  return <Section title="真实转写时间段"><p>{partialMediaNotice(proof.pipeline)?"来自部分处理结果":"来自最近一次成功识别"}（第 {proof.attempt} 次尝试）；定位校验不代表识别正确。</p>
+    {/* Keep the coverage details outside the live region, including on reopen. */}
     {split&&split.status!=="complete"?<p>{describeSplit(split)}</p>:null}
     {proof.cues.length?<><table className="data-table"><thead><tr><th>时间</th><th>转写文本</th><th>操作</th></tr></thead><tbody>{proof.cues.slice(page*30,(page+1)*30).map((cue,offset)=>{const index=page*30+offset;
       const outside=hasDuration&&cue.end_ms>proof.durationMs;

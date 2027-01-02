@@ -671,8 +671,12 @@ def test_windows_real_long_directory_payload_copy(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external", "implicit", "downgrade", "version",
-                                     "missing_guard", "foreign_hook", "guard_byte", "template"])
-def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mutation):
+                                     "missing_guard", "foreign_hook", "guard_byte", "template",
+                                     "old_bom", "crlf", "disabled_abort"])
+def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, monkeypatch, mutation):
+    # dev.py places tmp_path inside a checkout. Keep this fixture's NSIS tree independent.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    assert local.candidate.project_local_root(tmp_path) == tmp_path / ".project-local"
     config = {"version": "0.1.0", "build": {"frontendDist": "not-present"}, "bundle": {"icon": ["icons/icon.ico"],
               "useLocalToolsDir": True, "windows": {"allowDowngrades": False, "webviewInstallMode": {"type": "skip"}}}}
     put(tmp_path / "app/release-manifest.json", json.dumps({
@@ -718,10 +722,25 @@ def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mu
         config["bundle"]["windows"]["nsis"]["installerHooks"] = "other.nsh"
     elif mutation == "guard_byte":
         put(guard, original + b" ")
+    elif mutation == "old_bom":
+        # Reconstruct e2985de9^ exactly, including the reviewed conflict checks and message.
+        header = b"# -*- coding: utf-8 -*-\n"
+        assert original.startswith(header)
+        previous = b"\xef\xbb\xbf" + original[len(header):]
+        old_sha = "40df222fcaa0ddf3fa2bef90af447c61362e0c58da4e9456398eefb20334031d"
+        assert hashlib.sha256(previous).hexdigest() == old_sha
+        put(guard, previous)
+    elif mutation == "crlf":
+        put(guard, original.replace(b"\n", b"\r\n"))
+    elif mutation == "disabled_abort":
+        put(guard, original.replace(b"    Abort\n", b"    Nop\n"))
     elif mutation == "template":
         config["bundle"]["windows"]["nsis"]["template"] = "other.nsi"
-    if mutation in {"hook", "external", "implicit", "downgrade", "version",
-                    "missing_guard", "foreign_hook", "guard_byte", "template"}:
+    if mutation in {"guard_byte", "old_bom", "crlf", "disabled_abort"}:
+        with pytest.raises(ValueError, match="unrecognized NSIS guard bytes"):
+            local.bundle_consumer_inventory(tmp_path, node)
+    elif mutation in {"hook", "external", "implicit", "downgrade", "version",
+                      "missing_guard", "foreign_hook", "template"}:
         put(config_path, json.dumps(config).encode())
         with pytest.raises(ValueError):
             local.bundle_consumer_inventory(tmp_path, node)

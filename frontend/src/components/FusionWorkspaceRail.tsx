@@ -1,6 +1,6 @@
 import { GlassSurface } from "../design-system/GlassSurface";
 import { ProjectHandoffReader } from "./ProjectHandoffReader";
-import type { KeyboardEvent, ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AaosIcon, type AaosIconName } from "./AaosIcon";
 import { UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS, uiEntryForPage } from "../presentation/uiPages";
 
@@ -17,8 +17,38 @@ export function workspaceEntryLabel(pageId?:string) {
   return uiEntryForPage(pageId ?? "")?.label;
 }
 
-export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast, vertical=false, contextSlot, utilitySlot }: {
-  vertical?: boolean; contextSlot?: ReactNode; utilitySlot?: ReactNode;
+/** A single viewport for the existing live directory carrier. Its geometry,
+ * not a duplicated list of route data, owns the scroll cues. */
+function DirectoryScroll({children, collapsed}: {children:ReactNode; collapsed:boolean}) {
+  const viewport=useRef<HTMLDivElement>(null), content=useRef<HTMLDivElement>(null);
+  const [edges,setEdges]=useState({above:false,below:false});
+  useLayoutEffect(()=>{
+    const element=viewport.current;
+    if(!element)return;
+    const update=()=>{
+      const maximum=Math.max(0,element.scrollHeight-element.clientHeight);
+      const above=!collapsed&&element.scrollTop>1,below=!collapsed&&maximum-element.scrollTop>1;
+      setEdges(previous=>previous.above===above&&previous.below===below?previous:{above,below});
+    };
+    const observer=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(update);
+    observer?.observe(element);
+    if(content.current)observer?.observe(content.current);
+    element.addEventListener("scroll",update,{passive:true});
+    window.addEventListener("resize",update);
+    update();
+    return()=>{observer?.disconnect();element.removeEventListener("scroll",update);window.removeEventListener("resize",update)};
+  },[collapsed]);
+  return <div className="knowledge-directory-frame">
+    <div className="knowledge-directory-viewport" ref={viewport}>
+      <div className="knowledge-directory-content" ref={content}>{children}</div>
+    </div>
+    <span className="knowledge-directory-scroll-hint" data-edge="above" hidden={!edges.above} aria-hidden="true">向上查看更多</span>
+    <span className="knowledge-directory-scroll-hint" data-edge="below" hidden={!edges.below} aria-hidden="true">向下查看更多</span>
+  </div>;
+}
+
+export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast, vertical=false, collapsed=false, contextSlot, helpSlot, utilitySlot }: {
+  vertical?: boolean; collapsed?: boolean; contextSlot?: ReactNode; helpSlot?: ReactNode; utilitySlot?: ReactNode;
   mast?: (settings:ReactNode, navigation:ReactNode) => ReactNode;
   viewTools?: ReactNode;
   pageId?: string;
@@ -69,8 +99,16 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
       {workspaceRailEntries.filter(item => item.kind === "primary").map(entry)}
       <ProjectHandoffReader/>
     </div>
-    {contextSlot}</div>
-    <div className="knowledge-rail-utilities">{navigation}{utilitySlot}{settings}</div>
+    <DirectoryScroll collapsed={collapsed}>{contextSlot}</DirectoryScroll></div>
+    {/* Key the controls so reordering never creates a second settings/actions owner.
+        DOM order follows the visual order in both expanded and folded states. */}
+    <div className="knowledge-rail-utilities">{[
+      <Fragment key="all-pages">{navigation}</Fragment>,
+      <Fragment key="guide">{helpSlot}</Fragment>,
+      ...(collapsed
+        ? [<Fragment key="collapse">{utilitySlot}</Fragment>,<Fragment key="settings">{settings}</Fragment>]
+        : [<Fragment key="settings">{settings}</Fragment>,<Fragment key="collapse">{utilitySlot}</Fragment>]),
+    ]}</div>
   </nav>;
   return <nav className="fusion-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
     <GlassSurface className="tide-areas" material="track">

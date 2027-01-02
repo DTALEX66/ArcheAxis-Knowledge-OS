@@ -529,6 +529,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -536,7 +537,7 @@
         "source_original",
         "sources_list"
       ],
-      "page_wired_operation_count": 28,
+      "page_wired_operation_count": 29,
       "shared_context_operations": [
         "personal_resources_preview"
       ],
@@ -6173,8 +6174,14 @@
       "matched_rust_routes": [
         "/api/v1/reading-place"
       ],
-      "top_level_keys": [],
-      "non_body_top_keys": [],
+      "top_level_keys": [
+        "source_id",
+        "source_revision"
+      ],
+      "non_body_top_keys": [
+        "source_id",
+        "source_revision"
+      ],
       "path_params": [],
       "body_required": false,
       "body_only_strict": false,
@@ -6190,7 +6197,14 @@
       "call_example": {
         "operation": "reading_place_read",
         "payload_shape": {}
-      }
+      },
+      "accepted_payload_key_sets": [
+        [],
+        [
+          "source_id",
+          "source_revision"
+        ]
+      ]
     },
     "reading_place_write": {
       "in_core_operation_schema": true,
@@ -7164,7 +7178,7 @@
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "application_close_response",
@@ -7177,14 +7191,14 @@
         "dirty: bool"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "backend_info",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "chatgpt_account",
@@ -7195,21 +7209,21 @@
         "request: Request"
       ],
       "source_file": "src-tauri/src/siwc_auth.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "enter_safe_mode",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "exit_application",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "model_credential_create",
@@ -7220,7 +7234,7 @@
         "secret: String"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "model_credential_remove",
@@ -7231,7 +7245,7 @@
         "reference: String"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "model_inventory_read",
@@ -7242,7 +7256,7 @@
         "request: model_inventory::Request"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "open_canvas_web_link",
@@ -7253,7 +7267,7 @@
         "address: String"
       ],
       "source_file": "src-tauri/src/canvas_link.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "open_openmaic_html_preview",
@@ -7264,21 +7278,21 @@
         "html: String"
       ],
       "source_file": "src-tauri/src/openmaic_html_preview.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "recovery_log_tail",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "recovery_status",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "restore_backup",
@@ -7289,14 +7303,14 @@
         "name: String"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "retry_backend",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "stop_xiaoqi_voice",
@@ -7307,7 +7321,7 @@
         "id: String"
       ],
       "source_file": "src-tauri/src/xiaoqi_voice.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "ui_host_command",
@@ -7318,14 +7332,14 @@
         "request: ui_host_bridge::contract::Request"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "wait_for_core_exit",
       "invoke_args_camel_case": [],
       "signature_args": [],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "workspace_restore_confirm",
@@ -7338,7 +7352,7 @@
         "expected_sha256: String"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "workspace_restore_preview",
@@ -7351,7 +7365,7 @@
         "expected_sha256: String"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "workspace_storage",
@@ -7362,7 +7376,7 @@
         "view: StorageView"
       ],
       "source_file": "src-tauri/src/main.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     },
     {
       "command": "xiaoqi_voice",
@@ -7375,7 +7389,7 @@
         "text: String"
       ],
       "source_file": "src-tauri/src/xiaoqi_voice.rs",
-      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+      "note": "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
     }
   ],
   "error_permission_recovery_cancel_contract": {
@@ -21892,6 +21906,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -21960,6 +21975,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22026,6 +22042,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22092,6 +22109,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22160,6 +22178,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22226,6 +22245,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22294,6 +22314,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22362,6 +22383,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22430,6 +22452,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22496,6 +22519,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22562,6 +22586,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22665,6 +22690,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22731,6 +22757,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22797,6 +22824,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22863,6 +22891,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22929,6 +22958,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -22995,6 +23025,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23061,6 +23092,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23127,6 +23159,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23193,6 +23226,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23261,6 +23295,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23329,6 +23364,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23395,6 +23431,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23461,6 +23498,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23527,6 +23565,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23593,6 +23632,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23659,6 +23699,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23725,6 +23766,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23791,6 +23833,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23857,6 +23900,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23923,6 +23967,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -23989,6 +24034,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24055,6 +24101,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24121,6 +24168,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24187,6 +24235,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24253,6 +24302,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24319,6 +24369,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24385,6 +24436,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24451,6 +24503,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24517,6 +24570,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24583,6 +24637,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24652,6 +24707,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -24718,6 +24774,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",
@@ -26266,6 +26323,7 @@
         "public_research_materialize",
         "public_research_read",
         "public_research_search",
+        "reading_place_read",
         "search",
         "source_get",
         "source_job_transform",

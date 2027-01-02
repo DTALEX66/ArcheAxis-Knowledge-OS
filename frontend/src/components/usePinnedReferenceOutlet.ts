@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ObjectReference } from "../api/generated/research-contract";
+import {copyReaderReference} from "../presentation/readerView";
 import { focusVisibleTarget, isWorkspaceFocusTarget, type WorkspaceFocusTarget } from "../presentation/focus";
 
 export type OpenPinnedReference = (reference: ObjectReference | null, expectedDocumentSha?: string) => void;
@@ -49,7 +50,7 @@ export function usePinnedReferenceOutlet(scope: string, enabled: boolean) {
     const opener = isWorkspaceFocusTarget(focus) && !focus.closest('[data-pinned-reference-host="true"]') ?
       focus : current.current?.opener ?? null;
     returnFocus.current = null;
-    const next: ReferenceVisit = { scope,generation, sequence: ++counter.current, reference:structuredClone(reference), expectedDocumentSha, opener };
+    const next: ReferenceVisit = { scope,generation, sequence: ++counter.current, reference:copyReaderReference(reference), expectedDocumentSha, opener };
     current.current = next;
     setVisit(next);
     return true;

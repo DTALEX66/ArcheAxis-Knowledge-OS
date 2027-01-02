@@ -128,7 +128,7 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
   finally{if(current===epoch.current&&flight.current===current){flight.current=null;setBusy(false);}}
  }
  const alreadySaved=needsPreview&&preview!==null&&savedBindings.current.has(preview.binding);
- return <section aria-label="转换结构引用">{isOds?<div>
+ return <section aria-label="转换结构引用" data-context-surface="structure-citation" data-context-identity={JSON.stringify([sourceId,revision,jobId,kind,ordinal,!!preview])}>{isOds?<div>
    <p>按工作表和单元格选择，预览后再引用。</p>
    <button disabled={busy} onClick={()=>void cite(true,true)}>浏览单元格</button>
    {cells?<div role="group" aria-label="按地址选择单元格">
@@ -137,5 +137,5 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
      {!matching.length?<p>没有匹配的非空单元格。</p>:matching.length>12?<p>已显示前 12 项，请输入更完整的地址。</p>:null}
      {cells.addresses[Number(ordinal)-1]?<p>已选 {cells.addresses[Number(ordinal)-1]}</p>:null}
    </div>:null}
- </div>:<p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p>}<label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>selectOrdinal(event.target.value)}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre>{!alreadySaved&&<p>引用时会再次核对内容。</p>}</div>:null}<button disabled={busy||alreadySaved||(needsPreview&&!preview)} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
+ </div>:<p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p>}<label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>selectOrdinal(event.target.value)}/></label><button data-context-command="inspect" data-context-reason="正在读取结构位置" disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre>{!alreadySaved&&<p>引用时会再次核对内容。</p>}</div>:null}<button data-context-command="cite" data-context-reason={busy?"正在核对引用":alreadySaved?"此位置已引用":"请先预览位置"} disabled={busy||alreadySaved||(needsPreview&&!preview)} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
 }

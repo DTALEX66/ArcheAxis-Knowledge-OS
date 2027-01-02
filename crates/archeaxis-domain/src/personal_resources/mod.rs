@@ -148,3 +148,25 @@ pub fn organize(conn: &mut Connection, request: Organize) -> Result<Value, Error
         json!({"schema": SCHEMA, "workspace_id":saved.workspace_id, "restore_epoch":epoch, "revision":revision}),
     )
 }
+
+// Test-only reference execution of the original unfiltered grant evaluation.
+// No runtime switch or capability flag in production builds.
+#[cfg(test)]
+thread_local! {
+    static REFERENCE_ALL_GRANTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+#[cfg(test)]
+fn unfiltered_grants_reference() -> bool {
+    REFERENCE_ALL_GRANTS.with(std::cell::Cell::get)
+}
+#[cfg(test)]
+fn with_unfiltered_grants<T>(read: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            REFERENCE_ALL_GRANTS.with(|flag| flag.set(self.0));
+        }
+    }
+    let _reset = Reset(REFERENCE_ALL_GRANTS.with(|flag| flag.replace(true)));
+    read()
+}

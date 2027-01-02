@@ -160,7 +160,7 @@ it.each(["execute","status","history","history-unavailable"])("keeps failed comp
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="conversation_request"&&!p.body.preview)).toHaveLength(mode==="history"?0:1);
 });
 
-it("requires separate upload and unknown-cost grants for the exact external preview",async()=>{
+it.each(["full","reader"] as const)("requires separate upload and unknown-cost grants for the exact external preview (%s)",async(slot)=>{
  const config={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"b".repeat(64),purpose:"companion",lane:"fast",profile_id:"cloud",profile:{endpoint:"https://api.openai.com/v1",protocol:"openai-buffered",model:"user-cloud",credential_ref:"aak_cred_"+"a".repeat(32),max_tokens:128,timeout_s:10}};
  bridge.configuration={revision:1,workspace_id:config.workspace_id,restore_epoch:"initial"};
  const {createHash}=await import("node:crypto");
@@ -169,19 +169,47 @@ it("requires separate upload and unknown-cost grants for the exact external prev
   if(op==="model_configuration_resolve")return config;
   if(op==="conversation_request"&&p.body.preview){
    const external_context="Synthetic exact private context";
-   const plan={request:{...p.body,preview:false,confirmed_plan_sha256:null},destination:"PUBLIC_HTTPS",model_binding:"frozen_conversation_provider",workspace_id:config.workspace_id,restore_epoch:"initial",destination_candidates:[config.profile.endpoint],context_sha256:sha(external_context)};
+   const plan={schema:"archeaxis.conversation-plan/v1",consumer:"archeaxis",delivery:"BUFFERED",material_proof:null,request:{...p.body,preview:false,confirmed_plan_sha256:null},destination:"PUBLIC_HTTPS",model_binding:"frozen_conversation_provider",workspace_id:config.workspace_id,restore_epoch:"initial",destination_candidates:[config.profile.endpoint],context_sha256:sha(external_context)};
    return {schema:"archeaxis.conversation-preview/v1",plan,plan_sha256:sha(JSON.stringify(plan)),network_performed:false,external_context};
   }
   return normal(op,p);
  });
- render(<ConversationPanel/>);await selectSession();
+ render(<ConversationPanel slot={slot}/>);if(slot==="reader")fireEvent.click(screen.getByText("会话与历史管理"));await selectSession();
  fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"question"}});
  fireEvent.click(screen.getByText("预览会话请求"));
  const confirm=await screen.findByText("确认发送本次会话");expect(confirm).toBeDisabled();
+ if(slot==="reader"){expect(screen.getByRole("status",{name:"本次权限范围"})).toHaveTextContent("本次外发待确认");expect(screen.getByRole("region",{name:"待确认请求"})).toBeVisible();expect(screen.getByLabelText("我确认向上述目的地发送本次会话与上下文")).toBeVisible();}
  expect(screen.getByText("Synthetic exact private context")).toBeInTheDocument();
  fireEvent.click(screen.getByLabelText("我确认向上述目的地发送本次会话与上下文"));expect(confirm).toBeDisabled();
  fireEvent.click(screen.getByLabelText("我确认费用未知并继续本次请求"));expect(confirm).toBeEnabled();
  fireEvent.click(confirm);
  await waitFor(()=>expect(bridge.call.mock.calls.filter(c=>c[0]==="conversation_request")).toHaveLength(2));
  expect(bridge.call.mock.calls.filter(c=>c[0]==="conversation_request")[1][1].body).toMatchObject({cloud_upload_confirmed:true,cloud_unknown_cost_confirmed:true,preview:false});
+});
+
+it("keeps current input and latest receipt ahead of older saved query controls",async()=>{
+  const history={...session,requests:[
+    {request_id:"request_older",state:"failed",receipt:null},
+    {request_id:"request_latest",state:"completed",receipt:null}
+  ]};
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op==="conversation_history")return p.body.session_id?history:catalog;
+    if(op==="conversation_status")return {schema:"archeaxis.conversation-receipt/v1",session_id:"session_a",request_id:p.body.request_id,state:"completed",answer:{answer:"SYNTHETIC historical receipt"},delivery:"BUFFERED"};
+    return normal(op,p);
+  });
+  render(<ConversationPanel/>);await selectSession();
+  const question=screen.getByLabelText("会话问题");
+  const latest=screen.getByRole("button",{name:"查询第 2 次提问 · 已完成"});
+  expect(latest).toBeVisible();
+  expect(question.compareDocumentPosition(latest)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const summary=screen.getByText("较早历史提问 · 1 次");
+  const disclosure=summary.closest("details")!;
+  expect(disclosure).not.toHaveAttribute("open");
+  expect(screen.getByText("查询第 1 次提问 · 未完成")).not.toBeVisible();
+  summary.focus();expect(summary).toHaveFocus();
+  fireEvent.click(summary);
+  const old=screen.getByRole("button",{name:"查询第 1 次提问 · 未完成"});
+  expect(old).toBeVisible();fireEvent.click(old);
+  await waitFor(()=>expect(bridge.call.mock.calls.filter(c=>c[0]==="conversation_status").map(c=>c[1].body)).toEqual([{session_id:"session_a",request_id:"request_older"}]));
+  expect(bridge.call.mock.calls.some(c=>c[0]==="conversation_request")).toBe(false);
 });

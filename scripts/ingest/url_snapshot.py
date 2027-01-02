@@ -56,6 +56,16 @@ def snapshot_name(url: str) -> str:
     return f"{(parts.hostname or 'host').strip('[]')}-{safe}"[:120]
 
 
+def _verified_snapshot_bytes(snapshot: dict) -> bytes:
+    """Reject stale or mismatched worker bytes before any Core operation."""
+    body = Path(snapshot["path"]).read_bytes()
+    if type(snapshot["bytes"]) is not int or len(body) != snapshot["bytes"]:
+        raise ValueError("snapshot byte length mismatch")
+    if hashlib.sha256(body).hexdigest() != snapshot["sha256"]:
+        raise ValueError("snapshot SHA-256 mismatch")
+    return body
+
+
 def run_snapshot(url: str, core_call, *, workspace: Path, dry_run: bool = False,
                  render: bool = False, scroll_limit: int | None = None) -> dict:
     """Fetch one URL and import the result as a source whose origin carries the capture time.
@@ -83,18 +93,35 @@ def run_snapshot(url: str, core_call, *, workspace: Path, dry_run: bool = False,
     except Exception as exc:  # noqa: BLE001 - a capture that did not happen is recorded, not faked
         record.update(status="failed", error=f"{type(exc).__name__}: {exc}", source_id=None, job_id=None)
         return record
-    body_source = capture["rendered"] if render else capture["snapshot"]
-    body = Path(body_source["path"]).read_bytes()
-    received_at = capture["fetched_at"]
+    # A worker receipt identifies bytes, not merely a file path. Recheck the
+    # captured file before handing these exact in-memory bytes to Core.
+    try:
+        served_source = capture["snapshot"]
+        served_body = _verified_snapshot_bytes(served_source)
+        body_source = capture["rendered"] if render else served_source
+        body = _verified_snapshot_bytes(body_source) if render else served_body
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        record.update(status="failed", error=f"snapshot verification failed: {type(exc).__name__}: {exc}",
+                      source_id=None, job_id=None)
+        return record
+    # The imported body may be a different browser navigation. Keep the served
+    # identity separate from the rendered derivative instead of attributing its
+    # bytes to the first request's URL, status and capture time.
+    final_url = body_source["final_url"] if render else capture["final_url"]
+    received_at = body_source["rendered_at"] if render else capture["fetched_at"]
+    http_status = body_source["navigation_http_status"] if render else capture["http_status"]
     record.update(
-        final_url=capture["final_url"],
-        http_status=capture["http_status"],
+        final_url=final_url,
+        http_status=http_status,
         sha256=body_source["sha256"],
         bytes=body_source["bytes"],
         received_at=received_at,
     )
     if render:
         record.update(
+            served_final_url=capture["final_url"],
+            served_http_status=capture["http_status"],
+            served_received_at=capture["fetched_at"],
             served_sha256=capture["snapshot"]["sha256"],
             served_bytes=capture["snapshot"]["bytes"],
             title=capture["title"],
@@ -108,7 +135,7 @@ def run_snapshot(url: str, core_call, *, workspace: Path, dry_run: bool = False,
         "name": record["name"],
         "content_base64": base64.b64encode(body).decode("ascii"),
         "origin_kind": "url",
-        "origin_ref": capture["final_url"],
+        "origin_ref": final_url,
         "origin_name": record["name"],
         "received_at": received_at,
     })

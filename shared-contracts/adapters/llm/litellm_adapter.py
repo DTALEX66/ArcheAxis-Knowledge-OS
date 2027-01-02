@@ -67,6 +67,15 @@ def complete(
         raise RuntimeError("LiteLLM returned no choices")
     choice = choices[0]
     message = _value(choice, "message", {})
+    # LiteLLM 1.91 carries refusal under provider_specific_fields; newer SDKs
+    # expose it on the message. A refusal cannot qualify as a usable verdict,
+    # even when the provider also returns text with finish_reason="stop".
+    refusals = (
+        _value(message, "refusal"),
+        _value(_value(message, "provider_specific_fields"), "refusal"),
+    )
+    if any(isinstance(refusal, str) and refusal.strip() for refusal in refusals):
+        raise RuntimeError("LiteLLM returned a provider refusal")
     content = _value(message, "content", "") or ""
     usage = _value(response, "usage", {})
     return LLMResponse(

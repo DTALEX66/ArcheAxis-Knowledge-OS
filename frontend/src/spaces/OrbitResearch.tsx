@@ -9,11 +9,32 @@ import type { ResearchDocument, ResearchMaterial, ObjectReference } from "../api
 type Original = Extract<ObjectReference,{kind:"source"}>;
 type Material = ResearchMaterial & {reference:Original; publicInfo?:ReturnType<typeof publicInfo>};
 
+// A complete, Core-bound public snapshot includes the raw response identity.
+// Use only that immutable pairing; a partial quote or changed identity is not
+// enough. Material notes are freely editable and cannot be the only such proof.
+function capturedRawPair(raw:Original, snapshot:ResearchMaterial) {
+  const ref=snapshot.reference;
+  if(!/^(cmp_material|public_snapshot)_[0-9a-f]{64}$/.test(snapshot.id) ||
+    ref.kind!=="source" || ref.source_id===raw.source_id ||
+    snapshot.citation?.quote_sha256!==ref.sha256)return false;
+  const quote=boundQuote(snapshot),cut=quote.indexOf("\n\n内容：\n");
+  if(cut<0)return false;
+  const [intro,...fields]=quote.slice(0,cut).split("\n");
+  const labels=["来源：","标题：","地址：","取得时间：","原API来源：","原API内容指纹：",
+    "表示：","内容范围：","许可：","截断：","定位说明："];
+  return intro==="AAOS 派生内容快照（不是上游原始字节；未作专业核验）" && fields.length===labels.length &&
+    labels.every((label,index)=>fields[index].startsWith(label)) &&
+    fields[4]==="原API来源："+raw.source_id && fields[5]==="原API内容指纹："+raw.sha256;
+}
+
 // A response and its text projection are one piece of evidence. Keep both
 // records in the editor. Only collapse a pair bound to the same saved source.
 function pairedResponse(m:ResearchMaterial, value:ResearchDocument) {
-  if(!/^(cmp|public)_raw_[0-9a-f]{64}$/.test(m.id) || !m.note.startsWith("原始 API 响应字节已保全"))return false;
-  return value.materials.some(({reference:ref})=>ref.kind==="source" &&
+  const raw=m.reference;
+  if(!/^(cmp|public)_raw_[0-9a-f]{64}$/.test(m.id) || raw.kind!=="source")return false;
+  if(value.materials.some(snapshot=>capturedRawPair(raw,snapshot)))return true;
+  // Selection-only and legacy records still use their existing saved provenance.
+  return m.note.startsWith("原始 API 响应字节已保全") && value.materials.some(({reference:ref})=>ref.kind==="source" &&
     m.note.endsWith("对应派生快照："+ref.source_id+" / "+ref.sha256));
 }
 
@@ -242,14 +263,15 @@ function ResearchVersionComparison({doc,decode,history}:{
    fields.set("document-title",{label:"研究标题",text:record.title});
    return fields;
  }) as [Map<string,Field>,Map<string,Field>]):undefined;
- return <section aria-label="研究版本对照" className="orbit-compare">
+ return <section aria-label="研究版本对照" className="orbit-compare" data-context-surface="research"
+   data-context-identity={JSON.stringify([doc.document_id,doc.version,doc.content_sha256,...versions.map(v=>/^[1-9]\d*$/.test(v.trim())?Number(v):null)])}>
    <h3>版本对照</h3>
    <p>只读比较同一研究的两个已存版本。差异不代表核对、采纳或回退。</p>
    {doc.version<2?<p>仅有一版研究记录。</p>:<>
      <form className="orbit-compare-controls" onSubmit={e=>{e.preventDefault();void compare();}}>
        <label>A 版<input inputMode="numeric" value={versions[0]} onChange={e=>edit(0,e.target.value)}/></label>
        <label>B 版<input inputMode="numeric" value={versions[1]} onChange={e=>edit(1,e.target.value)}/></label>
-       <button type="submit" disabled={status==="reading"}>读取并比较版本</button>
+       <button type="submit" data-context-command="compare" data-context-reason="正在读取两个版本" disabled={status==="reading"}>读取并比较版本</button>
      </form>
      {status==="reading"?<p role="status">正在读回 A / B 版本…</p>:null}
      {status==="invalid"?<p role="alert">请选择两个不同的已存版本（1–{doc.version}）。</p>:null}
@@ -264,10 +286,11 @@ function ResearchVersionComparison({doc,decode,history}:{
          </article>)}</div>
        </section>)}
        <section className="orbit-version-identities" aria-label="对照版本记录">
-         {pair.map(({doc:record},i)=><div key={i} className="orbit-version-identity">
+         {pair.map(({doc:record},i)=><div key={i} className="orbit-version-identity"
+           data-context-surface="research" data-context-identity={JSON.stringify([record.document_id,record.version,record.content_sha256])}>
            <div>
              <h4>{i?"B":"A"} · V{record.version} 研究记录</h4>
-             <button type="button" className="study-link" aria-label={`查看 ${i?"B":"A"} 版记录`} onClick={()=>history(record.version,record.content_sha256)}>查看记录<ChevronRight size={14}/></button>
+             <button type="button" className="study-link" data-context-command="history" aria-label={`查看 ${i?"B":"A"} 版记录`} onClick={()=>history(record.version,record.content_sha256)}>查看记录<ChevronRight size={14}/></button>
            </div>
            <details>
              <summary>查看完整内容指纹</summary>
@@ -299,7 +322,8 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
   const [checked,setChecked]=useState<string[]>([]);
   const [stacked,setStacked]=useState(false);
   const groups=distinct(value);
-  const [claim,...sources]=groups.slice(0,3);
+  const shown=groups.slice(0,3);
+  const [claim,...sources]=shown;
   const visit=useMaterialVisit();
   const {document_id,version}=doc;
   useEffect(()=>{
@@ -324,7 +348,10 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
   const key=(ref:Original)=>ref.source_id+":"+ref.sha256;
   const name=(ref:Original)=>names.get(key(ref))??"原件名称待核";
   const unreadable=(ref:Original)=>failed.some(f=>key(f)===key(ref));
-  const allChecked=!!claim&&sources.length===2 && [claim,...sources].every(m=>!unreadable(m.reference)&&checked.includes(key(m.reference)));
+  const openedCount=shown.filter(m=>!unreadable(m.reference)&&seen.includes(key(m.reference))).length;
+  const checkedCount=shown.filter(m=>!unreadable(m.reference)&&checked.includes(key(m.reference))).length;
+  const pin=(m:Material)=>JSON.stringify([document_id,version,doc.content_sha256,m.id,m.reference.source_id,
+    m.reference.sha256,m.citation?.anchor_id,m.citation?.anchor_position_sha256]);
   function status(ref:Original) {
     const id=key(ref);
     if(unreadable(ref))return <small className="orbit-source-failure" role="status">原件暂未打开</small>;
@@ -339,25 +366,33 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
       {done?"人工已核对":"已打开原文 · 标记核对"}
     </label>;
   }
-  return <section className="orbit-research" aria-label="固定原件与来源对照">
-    {claim?<><div className="orbit-claim">
-      <div><small>{claim.publicInfo?.lead?"固定来源":boundQuote(claim)?"原文引文":"原件说明"}</small>{status(claim.reference)}</div>
-      <h3>{excerpt(claim)}</h3>
-      <button onClick={event=>open(claim,event.currentTarget)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · {unreadable(claim.reference)?"重试原文":"打开原文"}</button>
-    </div>
-    <header className="source-comparison-heading">
+  return <section className="orbit-research" aria-label="固定原件与来源对照" data-context-surface="research"
+    data-paired={sources.length===1&&!stacked} data-context-identity={JSON.stringify([document_id,version,doc.content_sha256])}>
+    {claim?<><header className="source-comparison-heading">
       <h3>对照来源</h3>
-      <small>{allChecked&&"本次已核对当前展示的 3 项 · "}来源独立性待人工确认</small>
-      {sources.length===2 && <div role="group" aria-label="对照排列">
-        <button type="button" aria-pressed={!stacked} onClick={()=>setStacked(false)}>并排对照</button>
-        <button type="button" aria-pressed={stacked} onClick={()=>setStacked(true)}>上下对照</button>
+      <div className="research-check-counts">
+        <span>本次已打开 {openedCount} / {shown.length} 项</span>
+        <span>{checkedCount===3?"本次已核对当前展示的 3 项":`已核对 ${checkedCount} 项`}</span>
+      </div>
+      <small>来源独立性待人工确认</small>
+      {sources.length>0 && <div role="group" aria-label="对照排列">
+        <button type="button" data-context-command="view" aria-pressed={!stacked} onClick={()=>setStacked(false)}>并排对照</button>
+        <button type="button" data-context-command="view" aria-pressed={stacked} onClick={()=>setStacked(true)}>上下对照</button>
       </div>}
     </header>
     {groups.length>3&&<p>共 {groups.length} 组，当前展示前 3 组。其余请在「证据对比」中查看。</p>}
+    <div className="orbit-claim" data-context-surface="research" data-context-identity={pin(claim)}
+      data-opened={opened&&key(opened)===key(claim.reference)}>
+      <div><small>{claim.publicInfo?.lead?"固定来源":boundQuote(claim)?"原文引文":"原件说明"}</small>{status(claim.reference)}</div>
+      <h3 tabIndex={0}>{excerpt(claim)}</h3>
+      <button type="button" data-context-command={unreadable(claim.reference)?"retry":"source"}
+        data-context-label={unreadable(claim.reference)?"重试固定原件":"打开固定原件"}
+        onClick={event=>open(claim,event.currentTarget)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · {unreadable(claim.reference)?"重试原文":"打开原文"}</button>
+    </div>
     <div className="orbit-pair source-comparison" data-stacked={stacked}>{sources.map((m,i)=>
-      <article key={m.id} data-opened={opened && key(opened)===key(m.reference)}
+      <article key={m.id} data-context-surface="research" data-context-identity={pin(m)} data-opened={opened && key(opened)===key(m.reference)}
         data-checked={!unreadable(m.reference) && checked.includes(key(m.reference))}>
-        <button onClick={event=>open(m,event.currentTarget)} aria-label={(unreadable(m.reference)?"重试来源 ":"打开来源 ")+(i+1)+" 原文"}>
+        <button type="button" data-context-command={unreadable(m.reference)?"retry":"source"} onClick={event=>open(m,event.currentTarget)} aria-label={(unreadable(m.reference)?"重试来源 ":"打开来源 ")+(i+1)+" 原文"}>
           <i><FileText size={16}/></i><span><b title={name(m.reference)}>{i===0?"A · ":"B · "}{m.publicInfo?.title||name(m.reference)}</b>
           <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>
           <span className="source-open-label">{unreadable(m.reference)?"重试原文":"打开原文"}<ChevronRight size={14} aria-hidden="true"/></span>
@@ -365,7 +400,7 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
         {status(m.reference)}
         <p tabIndex={0}>{excerpt(m)}</p>
       </article>)}
-      {sources.length<2&&<p>还需绑定不同的来源原件。</p>}
+      {!sources.length&&<p>还需绑定不同的来源原件。</p>}
     </div>
     </>:null}
     <ResearchVersionComparison key={doc.document_id+":"+doc.version+":"+doc.content_sha256} doc={doc} decode={decode} history={history}/>

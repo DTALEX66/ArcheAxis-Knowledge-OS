@@ -20,6 +20,7 @@ import { coreFailureReason, failureMessage } from "../presentation/labels";
 import { reviewDeadline, workspaceReviews } from "../presentation/workspaceReview";
 import { localDateTime } from "../presentation/display";
 import "./stitch-learning.css";
+import "./learning-workspace.css";
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid response");
   return value as Record<string, unknown>;
@@ -54,7 +55,12 @@ import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentatio
 
 export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void; openFixedLabel?:string;
   onExplore?:(page:"07"|"08")=>void; onStartNew?:()=>void; firstMaterial?:boolean };
-type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
+type LearningOverview = LearningStart & {
+  onPractice:(key:string,resume?:LearningDraft)=>void;
+  onReview:(key:string)=>void;
+  study?:ReactNode;
+  resumeIdentity?:string;
+};
 const emptyLearningItems: LearningItemsDto["items"] = [];
 // Keep native disclosure keyboard activation. Its closed content remains
 // mounted for draft state and labels, but is explicitly hidden from interaction.
@@ -411,10 +417,10 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   },[overviewVisible]);
   const projected=useLearningQueue(items,overviewVisible&&queueAllowed&&queueStatus==="ready",queueScope);
   if(overview&&!queueAllowed) {
-    return <section className="learning-path-overview" data-learning-path-state="recovery" aria-label="学习路径总览">
+    return <section className="learning-path-overview" data-context-surface="learning" data-context-identity={queueScope} data-learning-path-state="recovery" aria-label="学习路径总览">
       <header className="learning-path-lead"><div><p className="learning-path-eyebrow">下一步</p>
         <h2>学习位置待确认</h2><p>当前工作区待核对，原学习位置和作答记录已保留。</p></div>
-        <button type="button" className="learning-path-primary" disabled={!overview.saved||overview.checking} onClick={overview.onStart}>重新核对</button>
+        <button type="button" data-context-command="retry" className="learning-path-primary" disabled={!overview.saved||overview.checking} onClick={overview.onStart}>重新核对</button>
       </header>
     </section>;
   }
@@ -487,8 +493,10 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
       const Status=check==="history"?History:check!=="current"?CircleHelp:due.includes(item)?CalendarClock:item.next_review===null?ListChecks:Clock3;
       const sameTitle=items.some(row=>row!==item&&row.display_title===item.display_title);
       const heading=check==="restricted"?"暂不可用的学习项目":check==="unchecked"?"待核对的学习项目":learningTitle(item.display_title,"学习项目（标题待核对）");
-      return <li key={item.item_key}>
+      return <li key={item.item_key} data-context-surface="learning" data-context-identity={JSON.stringify([queueScope,item.item_key,check,item.next_review])}>
         <button type="button"
+          data-context-command={check==="current"||check==="history"?"inspect":"verify"}
+          data-context-label={check==="current"?"选择学习项目":check==="history"?"选择历史答卷":"重新核对学习项目"}
           aria-pressed={state?.item_key===item.item_key} data-learning-item-key={item.item_key}
           onClick={event=>{
             // This item leaves the list on selection. Preserve the keyboard path
@@ -514,37 +522,55 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     const explore=!itemKey && !waiting && !needsCheck && !retryList && !resume && !upcoming && !candidates.length
       ? overview.onExplore : undefined;
     const MaterialIcon=overview.firstMaterial?FileInput:BookOpen;
-    return <section className="learning-path-overview" aria-label="学习路径总览">
+    const study=!explore&&!waiting&&!needsCheck&&!retryList&&overview.study;
+    const hasQueue=candidates.length>0||projected.more||ready&&!unavailable||retryQueueSeparately||independentQueueLoading;
+    const primaryIdentity=JSON.stringify([queueScope,itemKey||(!resume&&upcoming?.item_key)||undefined,
+      onlyBlocked?rows[0].item_key:undefined,assessment?.assessment_id,assessment?.knowledge_version,
+      assessment?.question_version,overview.resumeIdentity,primary]);
+    return <section className="learning-path-overview" aria-label="学习路径总览" data-context-surface="learning"
+      data-context-identity={primaryIdentity} data-study-shelf={study?"true":undefined}>
       {explore ? <section className="learning-path-start" aria-label="选择学习方式">
         <h2>{title}</h2>
         <div className="learning-path-options">
-          <button type="button" ref={nextAction} onClick={chooseNext} aria-label={primary} aria-describedby={startHint+"-material"}>
+          <button type="button" data-context-command="open" ref={nextAction} onClick={chooseNext} aria-label={primary} aria-describedby={startHint+"-material"}>
             <MaterialIcon aria-hidden size={21}/><span><strong>{primary}</strong>
             <small id={startHint+"-material"}>{overview.firstMaterial?"从本机文件开始阅读":"选择已有文章或笔记"}</small></span>
           </button>
-          <button type="button" onClick={()=>explore("08")} aria-label="写下学习目标" aria-describedby={startHint+"-goal"}>
+          <button type="button" data-context-command="edit" onClick={()=>explore("08")} aria-label="写下学习目标" aria-describedby={startHint+"-goal"}>
             <NotebookPen aria-hidden size={21}/><span><strong>写下学习目标</strong><small id={startHint+"-goal"}>先记下问题，稍后再选资料</small></span>
           </button>
-          <button type="button" onClick={()=>explore("07")} aria-label="查看课程" aria-describedby={startHint+"-course"}>
+          <button type="button" data-context-command="open" onClick={()=>explore("07")} aria-label="查看课程" aria-describedby={startHint+"-course"}>
             <GraduationCap aria-hidden size={21}/><span><strong>查看课程</strong><small id={startHint+"-course"}>浏览课件或打开外部课程</small></span>
           </button>
         </div>
       </section> : <header className="learning-path-lead">
+        {study&&<span aria-hidden="true" className="learning-resume-icon">
+          {hasIndependentPosition?<BookOpen size={24}/>:<ListChecks size={24}/>}
+        </span>}
         <div><p className="learning-path-eyebrow">{historical?"历史版 · 只读":draft?"上次的练习":resume&&primary==="继续学习"?"上次学到":"下一步"}</p>
           <h2 title={title}>{title}</h2>
           {hint&&<p aria-live="polite">{hint}</p>}
-          {resume&&overview.onOpenFixed?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>{overview.openFixedLabel??"打开固定版本（不恢复原位置）"}</AaosButton>:null}
-          {resume&&!hasIndependentPosition&&overview.onStartNew?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onStartNew}>从资料库开始新学习（保留原位置）</AaosButton>:null}
+          {resume&&overview.onOpenFixed?<AaosButton type="button" data-context-command="read" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>{overview.openFixedLabel??"打开固定版本（不恢复原位置）"}</AaosButton>:null}
+          {resume&&!hasIndependentPosition&&overview.onStartNew?<AaosButton type="button" data-context-command="open" variant="secondary" disabled={waiting} onClick={overview.onStartNew}>从资料库开始新学习（保留原位置）</AaosButton>:null}
         </div>
         <button type="button" className="learning-path-primary" ref={nextAction} onClick={chooseNext}
+          data-context-command={needsCheck||retryList||primary==="重新核对"?"retry":pending||historical?"review":resume||draft?"resume":"open"}
+          data-context-reason="正在核对学习记录"
           aria-disabled={waiting} aria-busy={picking||loading} aria-label={needsCheck?"重新核对学习项目":undefined}>
           {picking||loading?"正在核对…":primary}
         </button>
       </header>}
-      {(candidates.length>0||projected.more||ready&&!unavailable||retryQueueSeparately||independentQueueLoading)&&
+      {study}
+      {(hasQueue||study)&&
         <section className="learning-path-queue" aria-label="今日与其它学习项目">
+          {study&&<header className="learning-shelf-heading"><h3>复习与练习</h3>
+            {due.length>0&&<small>{projected.more?"当前列表 · ":""}{due.length} 项到期</small>}
+          </header>}
+          {study&&!hasQueue&&<p className="learning-queue-hint">
+            {projected.checking?"正在核对学习项目…":"当前列表没有待复习的项目。"}
+          </p>}
           {(retryQueueSeparately||independentQueueLoading)&&<div className="learning-queue-retry"><p role="status">{independentQueueLoading?"正在核对复习队列…":"复习队列未能读取，原记录已保留。"}</p>
-            <button type="button" disabled={independentQueueLoading} onClick={()=>void refresh()}>刷新学习队列</button></div>}
+            <button type="button" data-context-command="refresh" disabled={independentQueueLoading} onClick={()=>void refresh()}>刷新学习队列</button></div>}
           {due.length>0&&<><h3>今日复习</h3>
             {hasSavedAction&&!hasIndependentPosition&&<p className="learning-queue-hint">也可以先选择已核对的复习项目，保存的学习位置不会因此更换。</p>}
             <ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
@@ -552,28 +578,28 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
             <summary>{archived.length?"其他练习与历史项目":"更多练习"} · {moreItems.length}</summary>
             <ul>{moreItems.map(itemRow)}</ul>
           </details>}
-          {projected.more&&<button type="button" disabled={projected.checking} onClick={projected.showMore}>查看更多项目</button>}
+          {projected.more&&<button type="button" data-context-command="view" disabled={projected.checking} onClick={projected.showMore}>查看更多项目</button>}
           {ready&&!unavailable&&<div className="learning-path-context" aria-label="所选学习项目的相关操作">
-            {!pending&&!historical&&<button type="button" onClick={()=>overview.onReview(itemKey)}>查看复习</button>}
-            {onReturnCourse&&typeof know==="string"&&courseLearningTarget(itemKey)&&<button type="button"
+            {!pending&&!historical&&<button type="button" data-context-command="review" onClick={()=>overview.onReview(itemKey)}>查看复习</button>}
+            {onReturnCourse&&typeof know==="string"&&courseLearningTarget(itemKey)&&<button type="button" data-context-command="revisit"
               aria-label="返回原课程与绑定版本" onClick={()=>onReturnCourse(itemKey,know,know)}>回原课</button>}
           </div>}
         </section>}
-      <details className="learning-path-tools">
+      <details className="learning-path-tools" data-context-surface="learning" data-context-identity={queueScope}>
         <summary>学习工具</summary>
         <p>以下方式均可按需使用，无需按顺序完成课程或练习。</p>
         <ol className="learning-path-steps" aria-label="学习流程">
           <li>选材料或课程</li><li>学习课时</li><li>独立练习</li><li>复习回源</li>
         </ol>
-        {!retryQueueSeparately&&!independentQueueLoading&&<button type="button" disabled={!queueAllowed||queueStatus==="loading"} onClick={()=>void refresh()}>刷新学习队列</button>}
+        {!retryQueueSeparately&&!independentQueueLoading&&<button type="button" data-context-command="refresh" disabled={!queueAllowed||queueStatus==="loading"} onClick={()=>void refresh()}>刷新学习队列</button>}
         {currentItem?.next_review&&reviewDeadline(currentItem.next_review)!==null&&<p>所选项目安排：{nextReviewTime(currentItem.next_review)}</p>}
         <form onSubmit={event=>{event.preventDefault();const key=new FormData(event.currentTarget).get("itemKey");if(typeof key==="string"&&key.trim())void open(key.trim());}}>
           <label>学习项目键 <input name="itemKey" disabled={busy||reviewPending}/></label>
           <button type="submit" disabled={busy||reviewPending}>读取项目</button>
         </form>
-        {Object.values(learningDrafts).map(d=><div key={d.assessment_id}><span>未提交作答 · {learningTitle(items.find(i=>i.item_key===d.item_key)?.display_title,"保留的学习项目")}</span>
-          <button type="button" disabled={busy} onClick={()=>void open(d.item_key)}>读取草稿题目</button></div>)}
-        {pendingReviews.filter(entry=>entry.item_key!==itemKey).map(entry=><button type="button" key={entry.client_event_id} disabled={busy}
+        {Object.values(learningDrafts).map(d=><div key={d.assessment_id} data-context-surface="learning" data-context-identity={JSON.stringify([queueScope,d.item_key,d.assessment_id,d.knowledge_version,d.question_version])}><span>未提交作答 · {learningTitle(items.find(i=>i.item_key===d.item_key)?.display_title,"保留的学习项目")}</span>
+          <button type="button" data-context-command="read" disabled={busy} onClick={()=>void open(d.item_key)}>读取草稿题目</button></div>)}
+        {pendingReviews.filter(entry=>entry.item_key!==itemKey).map(entry=><button type="button" key={entry.client_event_id} data-context-surface="learning" data-context-command="read" data-context-identity={JSON.stringify([queueScope,entry.item_key,entry.client_event_id])} disabled={busy}
           onClick={()=>void open(entry.item_key)}>读取未确认复习请求</button>)}
       </details>
       {(queueError||failureDetails)&&<details className="learning-path-tools">
@@ -588,7 +614,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   const learner=state?record(state.learner):null;
   const assessment=learner?.assessment?record(learner.assessment):null;
   const ids={item_key:itemKey,...Object.fromEntries(["assessment_id","question_version","knowledge_id","knowledge_version","source_id","anchor_id"].filter(field=>assessment?.[field]!==undefined).map(field=>[field,assessment![field]]))};
-  const focusAction=<button type="button" aria-pressed={focusMode} onClick={()=>{
+  const focusAction=<button type="button" data-context-command="view" aria-pressed={focusMode} onClick={()=>{
     const next=!focusMode;
     setFocusMode(next);
     window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:next}));
@@ -638,6 +664,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   </p>:null;
   const resultMessage=message&&!(expectedJourney&&reviewPending&&state)?<p className="practice-status" role="status">{message}</p>:null;
   return <section className="stitch-learning-review" data-focus={focusMode}
+      data-context-surface="learning" data-context-identity={JSON.stringify([queueScope,ids,recap&&recap.eventId])}
       data-pinned={!!expectedJourney} aria-label={expectedJourney?"练习与复习":"学习"}>
     {!expectedJourney&&<>
       <header className="stitch-learning-review-heading"><h2>{onReturnCourse?"练习与复习":"学习"}</h2>{focusAction}</header>
@@ -650,7 +677,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         <h3>复习题</h3>
         {onReturnCourse && courseLearningTarget(itemKey) && assessment && typeof assessment.knowledge_id==="string" &&
           assessment.knowledge_id.length>0 && assessment.knowledge_version===assessment.knowledge_id ?
-          <button type="button" disabled={busy||reviewPending||!!refused} onClick={()=>onReturnCourse(itemKey,assessment.knowledge_id as string,assessment.knowledge_version as string)}>返回原课程与绑定版本</button>:null}
+          <button type="button" data-context-command="revisit" disabled={busy||reviewPending||!!refused} onClick={()=>onReturnCourse(itemKey,assessment.knowledge_id as string,assessment.knowledge_version as string)}>返回原课程与绑定版本</button>:null}
         <RawReceiptButton label="学习项目与题目版本" category="data" payload={ids}/>
       </>}
       {!expectedJourney&&question}
@@ -662,7 +689,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           <div><h4>核对内容</h4><p>{typeof assessment?.content==="string"?assessment.content:"未能读回核对内容"}</p></div>
         </div>
         {!savedAnswer&&<p>下次复习 · {nextReviewTime(recap.nextReview)}</p>}
-        <button type="button" className="learning-primary" onClick={()=>{
+        <button type="button" data-context-command="review" className="learning-primary" onClick={()=>{
           setRepeat(true);setMessage("");setResultId(null);focusAnswer.current=true;
         }}>再练一次</button>
       </section>:<>
@@ -672,6 +699,11 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
               placeholder="用自己的话写下答案…" disabled={busy||reviewPending||!!refused||!assessment||!!working&&!working.server}
               onChange={event=>{setAnswerEdited(true);edit({answer:event.target.value,checked_correct:null,rating:null});}}/>
           </label>
+          {expectedJourney&&!answerRevealed&&!refused&&<aside className="practice-writing-guide" aria-label="独立作答提示">
+            <strong>先独立回忆</strong>
+            <p>试着写下关键要点，再用一个例子解释。写完后再查看原题依据，自行核对。</p>
+            <small>已输入 {Array.from(answer).length} 字符</small>
+          </aside>}
           {refused&&<section aria-label="未应用的输入">
             <p role="alert">新输入未保存，仅保留在当前页面。复制后可明确丢弃这段输入，再继续编辑原答案。</p>
             <label>未应用的输入（只读）<textarea ref={refusedInput} rows={4} readOnly value={refused.text}/></label>
@@ -704,7 +736,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           </label>
           {rating&&checkedCorrect!==null&&!ratingConsistent?<p role="alert">{checkedCorrect?"答对请选择其他难度。":"答错请选择“忘记”。"}</p>:null}
           {expectedJourney&&reviewPending&&!busy?
-            <button type="button" ref={recheckAction} className="learning-primary" onClick={event=>{
+            <button type="button" data-context-command="verify" ref={recheckAction} className="learning-primary" onClick={event=>{
               returnToReview.current=document.activeElement===event.currentTarget?itemKey:null;
               void open(itemKey,journalReview.current??undefined);
             }}>重新核对</button>:
@@ -739,7 +771,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{String(readIssue.submission.body.answer)}</p>
         <small>回执中的复习安排 · {nextReviewTime(readIssue.submission.receipt.next_review)}</small>
       </details>}
-      <button type="button" disabled={busy} onClick={()=>void open(itemKey,undefined,readIssue.submission)}>重新读取复习记录</button>
+      <button type="button" data-context-command="retry" disabled={busy} onClick={()=>void open(itemKey,undefined,readIssue.submission)}>重新读取复习记录</button>
     </>}
     {failureReason?<p className="state-reason">{failureReason}</p>:null}
     {expectedJourney?<>

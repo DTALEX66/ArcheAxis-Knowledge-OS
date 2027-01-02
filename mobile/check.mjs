@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {checkNavigationBrand} from './check-navigation-brand.mjs'
 import {execFileSync} from 'node:child_process'
 import {root,python,coreBin,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
 import {join} from 'node:path'
@@ -51,23 +52,7 @@ async function shot(name,width=390){
   await p.waitForTimeout(100)
   const [w,client]=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth])
   assert.equal(w,width);assert.equal(client,width)
-  const logo=await p.locator('header .brand .aaos-brand-mark').evaluate(async img=>{
-    const rect=img.getBoundingClientRect(),tools=document.querySelector('.tools').getBoundingClientRect()
-    const head=document.querySelector('header').getBoundingClientRect()
-    const back=document.querySelector('header [data-a="back"]')?.getBoundingClientRect()
-    const bytes=await (await fetch(img.src)).arrayBuffer()
-    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
-    return {hash,theme:document.documentElement.dataset.theme,width:rect.width,height:rect.height,
-      fits:rect.left>=(back?.right??head.left)&&rect.right<=tools.left&&rect.top>=head.top&&rect.bottom<=head.bottom,
-      filter:getComputedStyle(img).filter,clear:[img,img.parentElement].every(el=>{
-        const s=getComputedStyle(el)
-        return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'&&s.boxShadow==='none'&&!el.hasAttribute('data-aaos-wall-readable')
-      })}
-  })
-  assert.equal(logo.hash,'605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f')
-  assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*557/1772)<1)
-  assert.equal(logo.filter,'none')
-  assert.equal(logo.clear,true)
+  const logo=await checkNavigationBrand(p)
   const cards=await p.locator('.cards .card').evaluateAll(buttons=>buttons.map(button=>{
     const rect=tag=>button.querySelector(tag).getBoundingClientRect()
     return [button.getBoundingClientRect().bottom,rect('img').top,rect('strong').top,rect('small').bottom]

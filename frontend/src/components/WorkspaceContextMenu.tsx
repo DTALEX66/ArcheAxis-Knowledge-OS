@@ -1,13 +1,21 @@
-import { workspaceDialogOpen } from "../presentation/focus";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Menu, MenuOptions } from "@tauri-apps/api/menu";
+import { useAaosConfirm } from "../design-system/AaosPrimitives";
+import { focusVisibleTarget, workspaceDialogOpen } from "../presentation/focus";
+import { contextAvailable, keepNativeMenu, surfaceCommands, type ContextAction } from "../presentation/contextActions";
 import { useConsoleWindow } from "./ConsoleWindow";
 import "./WorkspaceContextMenu.css";
 
-type EditCommand = "Copy" | "Cut" | "Paste" | "SelectAll";
-type Action = { id: string; label: string; run: () => void | Promise<void>; disabled?: boolean; native?: EditCommand; group: string };
-type Context = { x: number; y: number; target: HTMLElement; restore: () => void; actions: Action[] };
+type Context = {
+  x: number;
+  y: number;
+  target: HTMLElement;
+  ticket: number;
+  restore: () => void;
+  ownerCurrent: () => boolean;
+  actions: ContextAction[];
+};
 type Props = {
   onPage: (page: string) => void;
   onCompanion: () => void;
@@ -18,7 +26,6 @@ type Props = {
   workspaceActions?: boolean;
 };
 
-/** Reuses the current toolbar's guarded actions; the menu never writes document state itself. */
 export function WorkspaceContextMenu(props: Props) {
   const consoleWindow = useConsoleWindow();
   const current = useRef({ props, consoleWindow });
@@ -28,162 +35,236 @@ export function WorkspaceContextMenu(props: Props) {
   const menuElement = useRef<HTMLDivElement>(null);
   const nativeMenu = useRef<Menu | null>(null);
   const generation = useRef(0);
+  const { request, dialog } = useAaosConfirm();
+
+  const closeNative = useCallback(() => {
+    const previous = nativeMenu.current;
+    nativeMenu.current = null;
+    if (previous) void previous.close().catch(() => {});
+  }, []);
+  const dismiss = useCallback(() => {
+    ++generation.current;
+    setContext(null);
+    closeNative();
+  }, [closeNative]);
+
+  const invoke = useCallback(async (action: ContextAction, snapshot: Context) => {
+    if (action.reason || snapshot.ticket !== generation.current) return;
+    const ticket = ++generation.current;
+    setContext(null);
+    if (contextAvailable(snapshot.target)) snapshot.restore();
+    try {
+      if (action.confirm) {
+        if (!action.current() || current.current.props.disabled) {
+          setFeedback("对象或权限已变化，请重新打开菜单。");
+          return;
+        }
+        const approved = await request({
+          title: action.label, description: action.confirm, confirmLabel: action.label, tone: "danger",
+        });
+        if (!approved) return;
+        // Let the dialog release its focus trap and restore the owner's aria state.
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
+      if (ticket !== generation.current) return;
+      if (current.current.props.disabled || !contextAvailable(snapshot.target) || !action.current()) {
+        setFeedback("对象或权限已变化，请重新打开菜单。");
+        return;
+      }
+      await action.run();
+    } catch {
+      if (ticket === generation.current) setFeedback("此操作未完成，请在原位置重试。");
+    }
+  }, [request]);
 
   useEffect(() => {
-    let mounted = true;
-    const closeNative = () => {
-      const previous = nativeMenu.current;
-      nativeMenu.current = null;
-      if (previous) void previous.close().catch(() => {});
-    };
-    const invoke = (entry: Action, snapshot: Context) => {
-      if (entry.disabled || !mounted) return;
-      setContext(null);
-      snapshot.restore();
-      Promise.resolve().then(entry.run).catch(() => {
-        if (mounted) setFeedback("此操作未完成。文字编辑可使用 Ctrl+C、Ctrl+X 或 Ctrl+V 重试。");
-      });
-    };
-    const show = async (target: HTMLElement, x: number, y: number) => {
-      if (target.closest(".workspace-context-menu")) return;
-      const ticket = ++generation.current;
-      closeNative();
-      setContext(null); setFeedback("");
-      const input = target.closest<HTMLInputElement | HTMLTextAreaElement>("textarea,input:not([type]),input[type=text],input[type=search],input[type=url],input[type=tel],input[type=password]");
-      const rich = target.closest<HTMLElement>('[contenteditable="true"]');
-      const editor = input ?? rich;
-      const focusTarget = target.closest<HTMLElement>("button,a[href],input,textarea,select,[tabindex]") ?? (document.activeElement instanceof HTMLElement ? document.activeElement : target);
-      const password = input instanceof HTMLInputElement && input.type === "password";
-      const range = !input && window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).cloneRange() : null;
-      const start = input?.selectionStart ?? 0, end = input?.selectionEnd ?? 0;
-      const selected = password ? "" : input ? input.value.slice(start, end) : range && (target.contains(range.commonAncestorContainer) || target.parentElement?.contains(range.commonAncestorContainer)) ? range.toString() : "";
-      const restore = () => {
-        if (!target.isConnected) return;
-        (editor ?? focusTarget).focus({ preventScroll: true });
-        if (input) input.setSelectionRange(start, end);
-        else if (range && range.commonAncestorContainer.isConnected) {
-          const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
-        }
-      };
-      const actions: Action[] = [];
-      // Browser preview uses editing commands so rich-text edits still pass through the editor.
-      // The installed host uses OS clipboard commands, with no clipboard permission expansion.
-      const edit = (command: EditCommand) => {
-        if (command === "SelectAll" && input) { input.select(); return; }
-        if (command === "SelectAll" && rich) {
-          const selection = window.getSelection(), all = document.createRange();
-          all.selectNodeContents(rich); selection?.removeAllRanges(); selection?.addRange(all); return;
-        }
-        const name = command.toLowerCase();
-        if (!document.execCommand?.(name)) throw new Error("Editing command unavailable");
-      };
-      if (selected) actions.push({ id: "copy", label: "复制", group: "edit", native: editor ? "Copy" : undefined, run: () => edit("Copy") });
-      if (editor && !(input?.readOnly || input?.disabled)) {
-        if (selected && !password) actions.push({ id: "cut", label: "剪切", group: "edit", native: "Cut", run: () => edit("Cut") });
-        actions.push({ id: "paste", label: "粘贴", group: "edit", native: "Paste", run: () => edit("Paste") });
-      }
-      if (editor) actions.push({ id: "select-all", label: "全选", group: "edit", native: "SelectAll", run: () => edit("SelectAll") });
-
-      const surface = target.closest<HTMLElement>("[data-context-surface]");
-      if (!input) surface?.querySelectorAll<HTMLButtonElement>("button[data-context-command]").forEach((button, index) => {
-        if (button.closest("[data-context-surface]") !== surface || button.hidden) return;
-        actions.push({ id: `surface-${index}`, label: button.dataset.contextLabel || button.textContent?.trim() || button.getAttribute("aria-label") || "操作", group: "surface", disabled: button.disabled,
-          run: () => { if (button.isConnected && !button.disabled) button.click(); } });
-      });
+    let dragging = false;
+    const startDrag = () => { dragging = true; dismiss(); };
+    const endDrag = () => { dragging = false; };
+    const windowActions = (): ContextAction[] => {
       const state = current.current;
-      const modalOpen = workspaceDialogOpen();
-      if (!modalOpen && !editor && !surface && !selected && state.props.workspaceActions !== false) {
-        if (state.consoleWindow && state.consoleWindow.mode !== "compact") actions.push(
-          { id: "expand", label: state.consoleWindow?.mode === "full" ? "还原主控台" : "铺满主控台", group: "window", run: () => current.current.consoleWindow?.toggle() },
-          { id: "reset", label: "复位主控台位置与大小", group: "window", run: () => current.current.consoleWindow?.reset() },
-        );
-        actions.push(
-          { id: "companion", label: state.props.companionOpen ? "收起知知" : "显示知知", group: "window", disabled: state.props.disabled, run: () => { if (!current.current.props.disabled) current.current.props.onCompanion(); } },
-          { id: "inspector", label: state.props.inspectorOpen ? "收起相关资料" : "显示相关资料", group: "window", disabled: state.props.disabled, run: () => { if (!current.current.props.disabled) current.current.props.onInspector(); } },
-        );
+      if (workspaceDialogOpen() || state.props.workspaceActions === false) return [];
+      const actions: ContextAction[] = [];
+      const add = (id: string, label: string, run: ContextAction["run"]) =>
+        actions.push({ id, label, run, group: "window",
+          current: () => !workspaceDialogOpen() && current.current.props.workspaceActions !== false &&
+            (id === "companion" ? state.props.companionOpen === current.current.props.companionOpen
+              : id === "inspector" ? state.props.inspectorOpen === current.current.props.inspectorOpen
+              : state.consoleWindow?.mode === current.current.consoleWindow?.mode) });
+      if (state.consoleWindow && state.consoleWindow.mode !== "compact") {
+        add("expand", state.consoleWindow.mode === "full" ? "还原主控台" : "铺满主控台", () => current.current.consoleWindow?.toggle());
+        add("reset", "复位主控台位置与大小", () => current.current.consoleWindow?.reset());
       }
-      if (!actions.length) return;
-      const snapshot: Context = { target, x, y, restore, actions };
-      if ("__TAURI_INTERNALS__" in window) {
+      add("companion", state.props.companionOpen ? "收起知知" : "显示知知", () => current.current.props.onCompanion());
+      add("inspector", state.props.inspectorOpen ? "收起相关资料" : "显示相关资料", () => current.current.props.onInspector());
+      return actions;
+    };
+
+    // Keep the existing OS window menu. Object commands share the app's accessible
+    // popover on both hosts so their disabled reasons and confirmation are visible.
+    const popup = async (snapshot: Context, native: boolean) => {
+      const { actions, ticket, x, y } = snapshot;
+      if (native) {
         let created: Menu | null = null;
         try {
           const [{ Menu }, { LogicalPosition }] = await Promise.all([import("@tauri-apps/api/menu"), import("@tauri-apps/api/dpi")]);
-          if (!mounted || ticket !== generation.current) return;
-          const items: NonNullable<MenuOptions["items"]> = [];
-          actions.forEach((action, index) => {
-            if (index && actions[index - 1].group !== action.group) items.push({ item: "Separator" });
-            items.push(action.native ? { item: action.native, text: action.label } : { id: action.id, text: action.label, enabled: !action.disabled, action: () => invoke(action, snapshot) });
-          });
+          if (ticket !== generation.current) return;
+          const items: NonNullable<MenuOptions["items"]> = actions.map(action => ({
+            id: action.id, text: action.label, enabled: !action.reason, action: () => void invoke(action, snapshot),
+          }));
           created = await Menu.new({ items });
-          if (!mounted || ticket !== generation.current) { await created.close(); return; }
+          if (ticket !== generation.current) { await created.close(); return; }
           nativeMenu.current = created;
-          restore();
           await created.popup(new LogicalPosition(x, y));
-          // popup resolves when shown. Keep its resources until the next popup or unmount.
+          // The OS popup holds its menu resource until the next invocation or unmount.
           return;
         } catch {
           if (nativeMenu.current === created) closeNative();
           else if (created) void created.close().catch(() => {});
         }
       }
-      if (mounted && ticket === generation.current) setContext(snapshot);
+      if (ticket === generation.current) setContext(snapshot);
     };
-    const contextMenu = (event: MouseEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : event.target instanceof Element ? event.target.parentElement : null;
-      if (!target) return;
+
+    const open = (event: MouseEvent | KeyboardEvent) => {
+      const hit = event.target;
+      if (!(hit instanceof Element) || event.defaultPrevented || hit.closest(".workspace-context-menu")) return;
+      dismiss();
+      setFeedback("");
+      // Check the actual hit first. A viewer, editable region or selection inside
+      // a button keeps its own context menu, including on decorative descendants.
+      if (dragging || current.current.props.disabled || keepNativeMenu(hit) || hit.closest("[hidden],[inert]")) return;
+      const owner = hit.closest("button");
+      const decoration = hit.closest('svg,[aria-hidden="true"]');
+      const target = owner && decoration && owner.contains(decoration) &&
+        owner.closest("[data-context-surface]") === hit.closest("[data-context-surface]")
+        ? owner : hit instanceof HTMLElement ? hit : null;
+      if (!target || !contextAvailable(target)) return;
+      const surface = target.closest<HTMLElement>("[data-context-surface]");
+      const actions = surface ? surfaceCommands(surface) : windowActions();
+      if (!actions.length) return;
       event.preventDefault();
-      void show(target, event.clientX, event.clientY);
+      const rect = target.getBoundingClientRect();
+      const keyboard = event instanceof KeyboardEvent;
+      const x = keyboard ? rect.left + 12 : event.clientX;
+      const y = keyboard ? rect.top + Math.min(rect.height, 28) : event.clientY;
+      const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const opener = target.closest<HTMLElement>("button,a[href],[tabindex],summary") ?? previous;
+      const restore = () => focusVisibleTarget(opener, previous);
+      const surfaceOwner = surface?.dataset.contextSurface, identity = surface?.dataset.contextIdentity;
+      const ownerCurrent = () => contextAvailable(target) && target.closest("[data-context-surface]") === surface &&
+        surface?.dataset.contextSurface === surfaceOwner && surface?.dataset.contextIdentity === identity;
+      void popup({ x, y, target, ticket: generation.current, restore, ownerCurrent, actions }, !surface && "__TAURI_INTERNALS__" in window);
+    };
+    const rightClick = (event: MouseEvent) => {
+      if ("pointerType" in event && event.pointerType === "touch") return;
+      open(event);
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-      if (!(event.target instanceof HTMLElement)) return;
-      event.preventDefault();
-      const rect = event.target.getBoundingClientRect();
-      void show(event.target, rect.left + 12, rect.top + Math.min(rect.height, 28));
+      if (event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) open(event);
     };
-    document.addEventListener("contextmenu", contextMenu);
+    document.addEventListener("contextmenu", rightClick);
     document.addEventListener("keydown", keyboard);
+    document.addEventListener("dragstart", startDrag);
+    document.addEventListener("dragend", endDrag);
+    document.addEventListener("drop", endDrag);
+    window.addEventListener("blur", endDrag);
     return () => {
-      mounted = false; generation.current++; closeNative();
-      document.removeEventListener("contextmenu", contextMenu);
+      ++generation.current;
+      closeNative();
+      document.removeEventListener("contextmenu", rightClick);
       document.removeEventListener("keydown", keyboard);
+      document.removeEventListener("dragstart", startDrag);
+      document.removeEventListener("dragend", endDrag);
+      document.removeEventListener("drop", endDrag);
+      window.removeEventListener("blur", endDrag);
     };
-  }, []);
+  }, [closeNative, dismiss, invoke]);
 
   useLayoutEffect(() => {
     const menu = menuElement.current;
     if (!context || !menu) return;
+    // A parked view, replaced fixed object or newly opened dialog may invalidate
+    // an already visible menu without a pointer event. Close that snapshot,
+    // but do not return focus to an obsolete owner or a different object.
+    const dismissStaleOwner = () => {
+      if (context.ticket === generation.current && !context.ownerCurrent()) dismiss();
+    };
+    if (!context.ownerCurrent()) { dismissStaleOwner(); return; }
+    const ownerObserver = new MutationObserver(dismissStaleOwner);
+    ownerObserver.observe(document.body, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ["hidden", "inert", "aria-hidden", "style", "class", "open", "role",
+        "data-context-surface", "data-context-identity"],
+    });
+    // A dialog keeps focus inside its own portal. The browser top layer avoids
+    // its transform or scroll container clipping a nested context menu.
+    if (menu.closest('[role="dialog"],[role="alertdialog"],dialog[open]') && typeof menu.showPopover === "function") {
+      menu.setAttribute("popover", "manual");
+      try { menu.showPopover(); } catch { menu.removeAttribute("popover"); }
+    }
     const rect = menu.getBoundingClientRect();
-    // Keep the fallback inside the same horizontal inset as the business
-    // surface, including after the browser shifts a menu near the right edge.
-    const gutter=Math.max(8,Math.min(24,(window.innerWidth-rect.width)/2));
-    menu.style.left = Math.max(gutter,Math.min(context.x,window.innerWidth-rect.width-gutter))+"px";
-    menu.style.top = Math.max(8,Math.min(context.y,window.innerHeight-rect.height-8))+"px";
-    menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-  }, [context]);
-  useEffect(() => {
-    if (!context) return;
-    const dismiss = () => setContext(null);
-    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !menuElement.current?.contains(event.target)) dismiss(); };
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", dismiss); window.addEventListener("blur", dismiss);
-    return () => { document.removeEventListener("pointerdown", outside); window.removeEventListener("resize", dismiss); window.removeEventListener("blur", dismiss); };
-  }, [context]);
+    const gutter = Math.max(8, Math.min(24, (window.innerWidth - rect.width) / 2));
+    menu.style.left = Math.max(gutter, Math.min(context.x, window.innerWidth - rect.width - gutter)) + "px";
+    menu.style.top = Math.max(8, Math.min(context.y, window.innerHeight - rect.height - 8)) + "px";
+    (menu.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? menu).focus({ preventScroll: true });
+    const outside = (event: Event) => { if (event.target instanceof Node && !menu.contains(event.target)) dismiss(); };
+    const escape = (event: KeyboardEvent) => {
+      if (!event.isComposing && event.keyCode !== 229 && event.key === "Escape" && menu.contains(document.activeElement)) {
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+        context.restore();
+      }
+    };
+    window.addEventListener("keydown", escape, true);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("scroll", outside, true);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("blur", dismiss);
+    return () => {
+      ownerObserver.disconnect();
+      window.removeEventListener("keydown", escape, true);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("scroll", outside, true);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("blur", dismiss);
+    };
+  }, [context, dismiss]);
 
-  return createPortal(<>
-    {context ? <div ref={menuElement} className="workspace-context-menu" role="menu" aria-label="当前位置操作" style={{ left: context.x, top: context.y }} onContextMenu={event => event.preventDefault()} onKeyDown={event => {
-      if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); setContext(null); context.restore(); return; }
-      const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
-      const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : event.key === "ArrowDown" ? (index + 1) % buttons.length : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length : -1;
-      if (next >= 0) { event.preventDefault(); event.stopPropagation(); buttons[next]?.focus(); }
-    }}>{context.actions.map((action, index) => <div key={action.id}>
-      {index > 0 && context.actions[index - 1].group !== action.group ? <div role="separator"/> : null}
-      <button role="menuitem" type="button" disabled={action.disabled} onClick={() => {
-        setContext(null); context.restore();
-        Promise.resolve().then(action.run).catch(() => setFeedback("此操作未完成。文字编辑可使用 Ctrl+C、Ctrl+X 或 Ctrl+V 重试。"));
-      }}>{action.label}</button>
-    </div>)}</div> : null}
-    {feedback ? <div className="workspace-context-feedback" role="status">{feedback}<button type="button" aria-label="关闭操作提示" onClick={() => setFeedback("")}>×</button></div> : null}
-  </>, document.body);
+  return <>
+    {dialog}
+    {createPortal(<>
+      {context && <div ref={menuElement} className="workspace-context-menu" role="menu" tabIndex={-1}
+        aria-label="当前位置操作" style={{ left: context.x, top: context.y }}
+        onContextMenu={event => event.preventDefault()} onKeyDown={event => {
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          if (event.key === "Escape" || event.key === "Tab") {
+            event.preventDefault(); event.stopPropagation(); dismiss(); context.restore(); return;
+          }
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+          const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          if (!buttons.length) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault(); event.stopPropagation();
+            if (!event.repeat && index >= 0) buttons[index].click();
+            return;
+          }
+          const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+            : event.key === "ArrowDown" ? (index + 1) % buttons.length
+            : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length : -1;
+          if (next >= 0) { event.preventDefault(); event.stopPropagation(); buttons[next].focus(); }
+        }}>
+        {context.actions.map((action, index) => <div key={action.id} role="none">
+          {index > 0 && context.actions[index - 1].group !== action.group && <div role="separator"/>}
+          <button role="menuitem" aria-label={action.label} aria-description={action.reason} tabIndex={-1} type="button" disabled={!!action.reason}
+            onClick={() => void invoke(action, context)}>
+            {action.label}{action.reason && <small>{action.reason}</small>}
+          </button>
+        </div>)}
+      </div>}
+      {feedback && <div className="workspace-context-feedback" role="status">{feedback}<button type="button" aria-label="关闭操作提示" onClick={() => setFeedback("")}>×</button></div>}
+    </>, context?.target.closest('[role="dialog"],[role="alertdialog"],dialog[open]') ?? document.body)}
+  </>;
 }

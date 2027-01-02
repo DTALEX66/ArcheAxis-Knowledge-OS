@@ -1,6 +1,7 @@
+import { brandArtwork } from "../design-system/theme";
 import { productEdition } from "../presentation/productIdentity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, FileInput, House, Play, RotateCcw } from "lucide-react";
+import { ArrowRight, BookOpen, FileInput, House, Play, RotateCcw, Search } from "lucide-react";
 import { focusVisibleTarget } from "../presentation/focus";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
 import { beginFirstUseTour, type GuideStage } from "../presentation/firstUseTour";
@@ -71,11 +72,23 @@ export function FirstUseGuide({ onPage, onVisit, onSettingsSection, page, inPrac
   const routeButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const chapter = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLElement>(null);
+  const searchRequested = useRef(false);
   const navigating = useRef(false);
   const generation = useRef(0);
   const stopTour = useRef<(() => void) | undefined>();
   const referenceOpen = mode === "reference";
   const isCenter = mode === "center" || mode === "context";
+  function findTask() {
+    searchRequested.current=true;
+    setNotice("");
+    setMode("center");
+  }
+  useLayoutEffect(()=>{
+    if(!searchRequested.current)return;
+    searchRequested.current=false;
+    if(open&&isCenter)heading.current?.closest(".first-use-guide")?.querySelector<HTMLInputElement>(".guide-search input")?.focus();
+  },[open,mode,isCenter]);
   useLayoutEffect(() => {
     if (!open || !referenceOpen || !chapter.current) return;
     chapter.current.scrollTop = 0;
@@ -243,34 +256,41 @@ export function FirstUseGuide({ onPage, onVisit, onSettingsSection, page, inPrac
         if (!navigating.current) focusVisibleTarget(closeTarget.current, document.querySelector('.fusion-rail [aria-current="page"]'));
         navigating.current = false;
       }}>
-      <header className="first-use-guide-progress">
+      <header ref={heading} className="first-use-guide-progress" data-context-surface="guide" data-context-identity={"header-"+mode}>
+        {mode==="welcome"&&<AaosButton variant="ghost" data-context-command="search" data-context-label="按任务查找" onClick={findTask}>
+          <Search size={16} aria-hidden/>按任务查找
+        </AaosButton>}
         {referenceOpen && <span>{requiredCompleted} / {requiredSteps.length} 步已手动记录 · 蓝图可选</span>}
         <AaosButton variant="ghost" onClick={close} aria-label="暂时跳过，暂停并关闭首次使用引导">暂时跳过</AaosButton>
       </header>
-      {mode === "welcome" ? <section className="guide-welcome" aria-label="快速开始">
-        <div className="guide-greeting"><img src={qiPortrait} alt="" width={90} height={90}/>
+      {mode === "welcome" ? <section className="guide-welcome" aria-label="快速开始" data-context-surface="guide" data-context-identity="welcome">
+        <div className="guide-landscape" aria-hidden="true">
+          <img {...brandArtwork(false)} alt="" className="guide-lockup"/>
+          <img src={qiPortrait} alt="" className="guide-portrait" width={132} height={132}/>
+        </div>
+        <div className="guide-greeting">
           <div><h3>欢迎使用星环知识系统</h3><small>{productEdition}</small><p>读一份资料，写下第一个发现。</p></div>
         </div>
-        <AaosButton ref={startButton} variant="primary" onClick={()=>practice()} aria-label="带我体验">
+        <AaosButton ref={startButton} variant="primary" data-context-command="open" data-context-label="体验隔离演示" onClick={()=>practice()} aria-label="带我体验">
           <BookOpen size={21} aria-hidden/><span>带我体验<small>约 3 分钟 · 演示资料与个人资料隔离</small></span><ArrowRight size={18} aria-hidden/>
         </AaosButton>
-        <AaosButton onClick={()=>startTour()} aria-label="导入自己的资料">
+        <AaosButton data-context-command="open" data-context-label="打开导入引导" onClick={()=>startTour()} aria-label="导入自己的资料">
           <FileInput size={21} aria-hidden/><span>导入自己的资料<small>打开正式导入页，由你选择文件</small></span><ArrowRight size={18} aria-hidden/>
         </AaosButton>
-        <AaosButton onClick={()=>page==="01" || !page ? close() : visit("01")} aria-label="直接进入工作台">
+        <AaosButton data-context-command="open" data-context-label="直接进入工作台" onClick={()=>page==="01" || !page ? close() : visit("01")} aria-label="直接进入工作台">
           <House size={21} aria-hidden/><span>直接进入工作台<small>不需要登录或配置模型</small></span><ArrowRight size={18} aria-hidden/>
         </AaosButton>
         <p>按 F1 看本页提示，也可从「设置」重开使用引导。</p>
       </section> : <>
-        <div className="guide-shortcuts">
-          {isCenter && progress.resume && resumeName && <AaosButton variant="primary" onClick={resume} title={resumeName}>
+        <div className="guide-shortcuts" data-context-surface="guide" data-context-identity={"guide-"+mode+"-"+(page??"home")}>
+          {isCenter && progress.resume && resumeName && <AaosButton variant="primary" data-context-command="resume" data-context-label="继续上次引导" onClick={resume} title={resumeName}>
             <Play size={15} aria-hidden/><span>继续 · {resumeName}</span>
           </AaosButton>}
-          <AaosButton onClick={()=>{setNotice("");setMode("welcome");requestAnimationFrame(()=>startButton.current?.focus());}}>
+          <AaosButton data-context-command="revisit" data-context-label="回到快速开始" onClick={()=>{setNotice("");setMode("welcome");requestAnimationFrame(()=>startButton.current?.focus());}}>
             <RotateCcw size={15} aria-hidden/>快速开始
           </AaosButton>
-          {referenceOpen ? <AaosButton onClick={()=>{setMode("center");setNotice("");}}>按任务查找</AaosButton> :
-            <AaosButton onClick={reference}>查看完整10步流程参考</AaosButton>}
+          {referenceOpen ? <AaosButton data-context-command="search" data-context-label="按任务查找" onClick={findTask}>按任务查找</AaosButton> :
+            <AaosButton data-context-command="read" data-context-label="查看完整流程参考" onClick={reference}>查看完整10步流程参考</AaosButton>}
         </div>
         {isCenter && <GuideTopics page={page} contextual={mode==="context"} progress={progress}
           receiptFor={id=>receipts[id]}
@@ -284,12 +304,12 @@ export function FirstUseGuide({ onPage, onVisit, onSettingsSection, page, inPrac
           </section>
     <div className="first-use-guide-layout">
       <nav aria-label="引导步骤"><ol>{FIRST_USE_STEPS.map((entry, index) => <li key={entry.id}><button type="button" aria-current={progress.current === index ? "step" : undefined} onClick={() => { save({ ...progress, current: index }); setNotice(""); }}><span aria-hidden="true">{progress.completed.includes(entry.id) ? "✓" : index + 1}</span><span>{entry.label}</span>{entry.id==="discover"&&<small aria-hidden="true">可选</small>}{progress.completed.includes(entry.id) ? <span className="aaos-sr-only">已手动记录</span> : null}</button></li>)}</ol></nav>
-      <section ref={chapter} tabIndex={0} className="first-use-guide-step" aria-labelledby="first-use-guide-step-title">
+      <section ref={chapter} tabIndex={0} className="first-use-guide-step" data-context-surface="guide" data-context-identity={step.id} aria-labelledby="first-use-guide-step-title">
         <p className="first-use-guide-eyebrow">{step.id==="discover"?"可选参考":`第 ${progress.current + 1} 步`}</p><h3 id="first-use-guide-step-title">{step.label}</h3><p>{step.description}</p>
         <ol className="first-use-guide-todo" aria-label="现在做什么">{help.todo.map(item => <li key={item}>{item}</li>)}</ol>
         <dl className="first-use-guide-help"><div><dt>保存后在哪找</dt><dd>{help.where}</dd></div><div><dt>没有成功怎么办</dt><dd>{help.retry}</dd></div></dl>
         <details className="first-use-guide-check" key={step.id}><summary>核对结果与名词说明</summary><p>{step.check}</p><dl>{help.terms.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl></details>
-        <div className="first-use-guide-routes">{step.routes.map((route, index) => <button key={route.page} ref={index === 0 ? routeButton : undefined} type="button" onClick={() => go(route.page, "section" in route ? route.section : undefined)}>{route.label}<span aria-hidden="true"> ↗</span></button>)}</div>
+        <div className="first-use-guide-routes">{step.routes.map((route, index) => <button key={route.page} ref={index === 0 ? routeButton : undefined} type="button" data-context-command={step.id==="model"?undefined:"open"} data-context-label={route.label} onClick={() => go(route.page, "section" in route ? route.section : undefined)}>{route.label}<span aria-hidden="true"> ↗</span></button>)}</div>
       </section>
     </div>
     <footer className="first-use-guide-footer">

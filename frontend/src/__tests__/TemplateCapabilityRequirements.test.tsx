@@ -335,7 +335,8 @@ describe("capability detail is the plugin side of the same join", () => {
     const onNavigate = vi.fn();
     render(<CanonicalCapabilitiesSpace onNavigate={onNavigate} />);
     expect(api.call).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole("button", { name: /多格式转换/ }));
+    await userEvent.setup().click(screen.getByText(/多格式转换/,{selector:".capability-family-name"}));
+    await userEvent.setup().click(screen.getByRole("button", { name: /多格式转换.*查看详情/ }));
     await screen.findByText(/已读取当前视图权限/);
     const detail = screen.getByRole("article", { name: "能力详情" });
     const templates=within(detail).getByText(/查看关联的学科模板/,{selector:"summary"});
@@ -352,7 +353,8 @@ describe("capability detail is the plugin side of the same join", () => {
   it("says plainly when no template requires the capability, and offers no dead route", async () => {
     render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} />);
     expect(api.call).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole("button", { name: /搜索、图谱与索引/ }));
+    await userEvent.setup().click(screen.getByText(/搜索、图谱与索引/,{selector:".capability-family-name"}));
+    await userEvent.setup().click(screen.getByRole("button", { name: /搜索、图谱与索引.*查看详情/ }));
     const detail = screen.getByRole("article", { name: "能力详情" });
     expect(detail.textContent).toContain("尚无关联模板。");
     expect(screen.queryByRole("button", { name: "到资料库打开学科模板" })).toBeNull();
@@ -360,7 +362,8 @@ describe("capability detail is the plugin side of the same join", () => {
   it("shows each joined absorption source with its own class, and does not call them all plugins", async () => {
     render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} />);
     expect(api.call).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole("button", { name: /多格式转换/ }));
+    await userEvent.setup().click(screen.getByText(/多格式转换/,{selector:".capability-family-name"}));
+    await userEvent.setup().click(screen.getByRole("button", { name: /多格式转换.*查看详情/ }));
     await screen.findByText(/已读取当前视图权限/);
     const detail = screen.getByRole("article", { name: "能力详情" });
     // The class now comes from the generated crosswalk projection, so a joined capability names its
@@ -376,7 +379,8 @@ describe("capability detail is the plugin side of the same join", () => {
   it("still says 分类未确认 for a capability the crosswalk does not join", async () => {
     render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} />);
     expect(api.call).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole("button", { name: /LER 视觉教学与课件/ }));
+    await userEvent.setup().click(screen.getByText(/LER 视觉教学与课件/,{selector:".capability-family-name"}));
+    await userEvent.setup().click(screen.getByRole("button", { name: /LER 视觉教学与课件.*查看详情/ }));
     const detail = screen.getByRole("article", { name: "能力详情" });
     expect(detail.textContent).toContain("吸收来源分类：分类未确认");
     expect(detail.textContent).toContain("候选类别为");

@@ -12,7 +12,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
   "sources": [
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "947cc1930e0ce6efddb5b6b9c0b9f8ea0ae58f2bfc87527b268fd69831f440ed"
+      "sha256": "a4c10bbe8b5741cd81e8ba103b0a5b87bbb9a4b56ef2b20886f266b8cd8cfbe8"
     },
     {
       "path": "config/capability-map.v1.json",
@@ -20,7 +20,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "config/capability-packages/pdf-extract.manifest.json",
-      "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
+      "sha256": "5949140039347423f64838fa33c1319d9666a961152197c80e3d579182d51bba"
     },
     {
       "path": "crates/archeaxis-api/Cargo.toml",
@@ -44,7 +44,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "pyproject.toml",
-      "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
+      "sha256": "c18c902b7e80e12d201b7693f68d2de41fb59f01004e58ca2b1c044ea816d665"
     },
     {
       "path": "scripts/contracts/check_capability_package_details.mjs",
@@ -64,7 +64,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "uv.lock",
-      "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
+      "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
     }
   ],
   "entries": [
@@ -73,7 +73,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         "schema": "archeaxis.capability-package/v1",
         "package_id": "archeaxis.pdf-extract",
         "version": "0.2.0",
-        "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
+        "sha256": "5949140039347423f64838fa33c1319d9666a961152197c80e3d579182d51bba"
       },
       "manifest": {
         "schema": "archeaxis.capability-package/v1",
@@ -148,7 +148,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
           "notice_refs": [
             {
               "path": "THIRD_PARTY_NOTICES.md",
-              "sha256": "947cc1930e0ce6efddb5b6b9c0b9f8ea0ae58f2bfc87527b268fd69831f440ed"
+              "sha256": "a4c10bbe8b5741cd81e8ba103b0a5b87bbb9a4b56ef2b20886f266b8cd8cfbe8"
             }
           ]
         },

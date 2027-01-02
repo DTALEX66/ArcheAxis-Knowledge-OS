@@ -101,3 +101,136 @@
 .workspace-usage .stitch-storage-facts strong {color:var(--ax-accent);}
 .workspace-usage .stitch-settings-shortcuts {padding:4px 0;}
 .workspace-usage button[aria-disabled="true"] {cursor:wait;opacity:.7;}
+
+/* P19. The original controls and the visual choices share the field's state.
+   The sample stays inside the settings scroll region, reachable by keyboard. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="19"] .stitch-settings-layout[data-sideglass-dock-frame]
+.stitch-settings-general .sideglass-full-appearance {
+  grid-template-columns:minmax(0,1fr);
+  gap:0;
+  & .appearance-preference-heading > :first-child {flex:1 1 12rem;min-inline-size:0}
+  & .appearance-preference-scroll {gap:18px;grid-template-columns:minmax(0,1fr)}
+  & .appearance-editor {min-inline-size:0;max-inline-size:none;margin:0;background:transparent;border:0;box-shadow:none;padding:0}
+  & .aaos-appearance-preview {inline-size:100%;margin:0;max-block-size:none;overflow:visible;scroll-margin-top:12px}
+  & .aaos-background-file:has(.settings-wall-options) {display:block;grid-column:1/-1;max-inline-size:none}
+  & .aaos-choice:is(.theme-picker,:has(.settings-wall-options)) {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(55%,15rem));
+    gap:12px;align-items:center;min-inline-size:0;max-inline-size:none;
+    & > label {font-size:1rem;font-weight:600}
+    & > .aaos-choice-trigger {min-width:0;max-width:100%}
+  }
+}
+.stitch-settings-general {
+  & .appearance-preference-heading, & .settings-material-link {
+    display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+    & button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+  }
+  & .settings-material-link {padding-block-start:14px;border-block-start:1px solid var(--ax-border)}
+  & .settings-material-link > span {font-weight:600}
+  & .settings-material-controls {min-inline-size:0;scroll-margin-block-start:14px}
+  & :is(.settings-material-controls,.aaos-appearance-preview):focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:-2px}
+  & :is(.settings-theme-options,.settings-wall-options) {
+    display:grid;grid-column:1/-1;gap:clamp(8px,1.15cqi,16px);
+    & > button {
+      display:grid;align-content:start;gap:8px;padding:4px;min-inline-size:0;
+      color:inherit;text-align:center;background:transparent;border:1px solid transparent;
+      border-radius:14px;box-shadow:none;white-space:normal;
+    }
+    & > button > span:last-child {display:flex;align-items:center;gap:6px;justify-content:center;padding-block-end:5px;overflow-wrap:anywhere}
+    & > button > :first-child {inline-size:100%;border:1px solid var(--ax-border);border-radius:10px;box-sizing:border-box}
+    & > button:hover:not(:disabled) {background:var(--ax-panel);border-color:var(--ax-border-strong)}
+    & > button[aria-pressed="true"]:not(:disabled) {border-color:var(--ax-focus-ring);box-shadow:0 0 0 1px var(--ax-focus-ring)}
+    & > button:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:3px}
+  }
+  & .settings-theme-options {grid-template-columns:repeat(3,minmax(0,1fr))}
+  & .settings-wall-options {grid-template-columns:repeat(4,minmax(0,1fr))}
+  & .settings-wall-options img {object-fit:cover;block-size:auto;aspect-ratio:8/5;max-block-size:154px}
+  & .settings-theme-preview {
+    display:grid;grid-template-columns:23% 1fr;gap:5%;align-items:start;
+    block-size:clamp(84px,12cqi,142px);overflow:hidden;
+    padding:8% 10% 0;background:linear-gradient(132deg,#bdcbda,#f5f7fa 48%,#adb8c8);
+    & > span {height:100%;border-radius:7px 7px 0 0;background:#f9fafcd9;box-shadow:0 2px 10px #18253a22}
+    & > span::before {content:"";display:block;margin:12px 12%;height:5px;border-radius:8px;background:#9caabf;box-shadow:0 11px #c6d1df,0 22px #c6d1df}
+    & > span + span::before {margin:12px 9%;box-shadow:0 14px #dbe2ea,0 25px #dbe2ea}
+  }
+  & [data-appearance-tone="black"] .settings-theme-preview,
+  & [data-appearance-tone="system"] .settings-theme-preview {background:linear-gradient(125deg,#0b1421,#566377)}
+  & [data-appearance-tone="black"] .settings-theme-preview > span,
+  & [data-appearance-tone="system"] .settings-theme-preview > span:first-child {background:#151d29e6}
+  & [data-appearance-tone="system"] .settings-theme-preview {background:linear-gradient(119deg,#151c28,#49566a 48%,#e5ebf4 48%,#b4c2d6)}
+}
+.stitch-settings-pane .stitch-settings-shortcuts {
+  display:grid;gap:0;max-inline-size:50rem;border-block:1px solid var(--ax-border);
+  & > button {
+    display:flex;align-items:center;justify-content:space-between;text-align:start;
+    min-block-size:48px;padding:10px 12px;border:none;border-radius:0;background:transparent;box-shadow:none;
+  }
+  & > button + button {border-block-start:1px solid var(--ax-border)}
+  & > button:hover {background:var(--ax-panel)}
+}
+.model-purpose-links {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:6px;margin-block:16px;
+  & > * {display:grid;align-content:center;gap:4px;min-height:56px;white-space:normal;text-align:start;padding:8px 10px}
+  & span {font-size:.8rem;color:var(--ax-fg-secondary)}
+}
+.model-purpose-section :is(h4,th)[tabindex="-1"] {scroll-margin-block-start:20px}
+.model-purpose-section :is(h4,th)[tabindex="-1"]:focus {outline:2px solid var(--ax-focus-ring);outline-offset:-2px}
+@container content (max-width:660px) {
+  .stitch-settings-general .settings-wall-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stitch-settings-general .settings-theme-options > button > span:last-child {flex-wrap:wrap;font-size:.84rem;gap:3px}
+}
+@container content (max-width:420px) {
+  .stitch-settings-general .settings-theme-options {grid-template-columns:1fr}
+}
+@media (forced-colors:active) {
+  .stitch-settings-general :is(.settings-theme-options,.settings-wall-options) > button[aria-pressed="true"] {outline:2px solid Highlight}
+}
+
+/* A bounded editor keeps the visual pickers and text readable on wide
+   displays. Keep the original single scroll region and focus targets. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="19"] .stitch-settings-layout[data-sideglass-dock-frame]
+.stitch-settings-general .sideglass-full-appearance .appearance-preference-controls {
+  & .appearance-preference-heading {
+    border-block-end:1px solid var(--ax-border);padding-block-end:8px;
+  }
+  & .appearance-preference-scroll {
+    gap:9px;grid-template-columns:minmax(0,1fr);box-sizing:border-box;
+    inline-size:100%;max-inline-size:71rem;margin-inline:auto;scroll-padding-block:12px;
+    padding-inline:4px 9px;
+  }
+  & .settings-material-link {padding-block-start:8px}
+  & .aaos-choice:is(.theme-picker,:has(.settings-wall-options)) {gap:7px}
+  & :is(.settings-theme-options,.settings-wall-options) > button {
+    display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;
+    align-content:start;min-width:0;gap:6px;padding:3px;text-align:start;
+    border-color:transparent;box-shadow:none;background:transparent;white-space:normal;
+    & > span:last-child {
+      justify-content:flex-start;gap:6px;padding-block-end:1px;
+      & > svg:last-child:not(:first-child) {margin-inline-start:auto}
+    }
+    &:hover:not(:disabled) {background:var(--ax-hover)}
+    &[aria-pressed="true"]:not(:disabled) {
+      color:var(--ax-accent);border-color:transparent;box-shadow:none;
+      & > :first-child {outline:2px solid var(--ax-focus-ring);outline-offset:2px}
+    }
+    &:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:1px}
+  }
+  & .settings-theme-preview {block-size:clamp(82px,9.3cqi,146px);padding:6% 12% 0}
+  & .settings-wall-options img {max-block-size:clamp(92px,10.6cqi,132px)}
+  & .appearance-editor .aaos-background-file:not(:has(.settings-wall-options)) {align-content:start}
+  & .appearance-editor .aaos-background-file > button {min-height:40px;white-space:normal;padding:5px 10px}
+  @container content (min-width:860px) {
+    & .appearance-editor > header > div {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+    & .appearance-editor > header p {margin:0}
+    & .appearance-editor .appearance-direct-controls {gap:6px;margin-block-start:7px}
+    & .appearance-editor .finish-controls:has(.settings-wall-options) {
+      grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:8px 14px;padding-block:0;
+      & .aaos-background-heading {align-self:center}
+      & .aaos-background-kind {grid-column:2/-1}
+      & .aaos-background-file:has(.settings-wall-options) {grid-column:1/-1}
+    }
+    & .appearance-editor .finish-controls:has(.settings-wall-options) > .aaos-choice {align-content:start;gap:5px}
+  }
+}

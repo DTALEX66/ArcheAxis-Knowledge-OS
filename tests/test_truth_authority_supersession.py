@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from scripts.maintenance.prepare_archive_readbacks import read_truth_navigation_snapshot
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +25,7 @@ def test_truth_spine_routes_current_execution_to_r6_m0_and_marks_august_contract
     # The original explanatory claims belong to the preserved pre-move index.
     manifest = json.loads((ROOT / "docs/history/repository-consolidation-20261019/MANIFEST.json").read_text(encoding="utf-8"))
     snapshot = next(row for row in manifest["navigation_snapshots"] if row["original_path"] == "docs/truth/README.md")
-    raw = (ROOT / snapshot["archive_path"]).read_bytes()
+    raw = read_truth_navigation_snapshot(ROOT, snapshot)
     assert len(raw) == snapshot["bytes"]
     assert hashlib.sha256(raw).hexdigest() == snapshot["sha256"]
     before = raw.decode("utf-8")

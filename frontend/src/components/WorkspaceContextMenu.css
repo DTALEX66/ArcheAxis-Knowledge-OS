@@ -1,51 +1,97 @@
-.workspace-context-menu {
+.workspace-context-menu,
+.workspace-context-feedback {
+  box-sizing: border-box;
   position: fixed;
   z-index: 3000;
-  width: 224px;
+  color: var(--aaos-text);
+  background: var(--aaos-surface);
+  border: 1px solid var(--business-control-edge, var(--aaos-border));
+  border-radius: 16px;
+  box-shadow: 0 10px 32px var(--glass-contact, rgb(0 0 0 / 16%)), inset 0 1px var(--glass-highlight, transparent);
+  font: 14px/1.45 var(--font-ui, "Segoe UI", sans-serif);
+  overflow-wrap: anywhere;
+}
+.workspace-context-menu {
+  /* Do not interpolate from the pointer to the clamped position, even for one frame. */
+  transition-property: none;
+  margin: 0;
+  inset: auto;
+  width: 236px;
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
-  border: 1px solid var(--glass-rim);
-  border-radius: 12px;
-  background: var(--glass-solid,var(--aaos-surface));
-  backdrop-filter: none;
-  box-shadow: 0 8px 28px var(--glass-contact), inset 0 1px 0 var(--glass-highlight);
-  color: var(--aaos-text);
-  font: 14px/1.5 var(--font-ui, "Segoe UI", sans-serif);
+  scroll-padding: 6px;
 }
-.workspace-context-menu button {
+html[data-aaos-theme][data-aaos-surface-style] body .workspace-context-menu[role="menu"] button[role="menuitem"] {
   display: block;
   width: 100%;
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 7px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
-  color: inherit;
+  box-shadow: none;
   text-align: left;
   font: inherit;
-  cursor: default;
+  cursor: pointer;
+  color: inherit;
+  white-space: normal;
+  &:is(:hover,:focus):not(:disabled) {
+    background: color-mix(in srgb,var(--aaos-accent, var(--commercial-link)) 13%,transparent);
+  }
+  &:disabled { color: var(--aaos-muted); cursor: not-allowed; }
+  @media (min-width:1600px) {min-height:40px}
+  @media (any-pointer:coarse) {min-width:44px;min-height:44px}
 }
-.workspace-context-menu button:hover:not(:disabled), .workspace-context-menu button:focus-visible {
-  background: var(--aaos-selected);
-  outline: 1px solid var(--aaos-control-border);
-  outline-offset: -1px;
+.workspace-context-menu button:focus-visible, .workspace-context-menu:focus-visible, .workspace-context-feedback button:focus-visible {
+  outline: 2px solid var(--aaos-focus);
+  outline-offset: -2px;
 }
-.workspace-context-menu button:disabled { color: var(--aaos-muted); }
-.workspace-context-menu [role="separator"] { height: 1px; margin: 5px 7px; background: var(--glass-rim); }
-.workspace-context-feedback { position: fixed; z-index: 3001; left: 50%; bottom: 76px; transform: translateX(-50%); max-width: min(520px, 90vw); padding: 12px 16px; border: 1px solid var(--glass-rim); border-radius: 10px; color: var(--aaos-text); background: var(--glass-solid,var(--aaos-surface)); }
-.workspace-context-feedback button { margin-left: 12px; border: 0; color: inherit; background: transparent; }
+.workspace-context-menu small { display: block; font-size: 12px; line-height: 1.45; }
+.workspace-context-menu [role="separator"] { height: 1px; margin: 4px 9px; background: var(--aaos-border); }
+.workspace-context-feedback {
+  z-index: 3001;
+  left: 50%;
+  bottom: 76px;
+  transform: translateX(-50%);
+  max-width: min(520px, 90vw);
+  padding: 6px 8px 6px 18px;
+}
+.workspace-context-feedback button {
+  margin-left: 10px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  min-width: 36px;
+  min-height: 36px;
+}
 @supports (backdrop-filter: blur(10px)) {
   @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-    html[data-aaos-surface-style="sideglass"] .workspace-context-menu {
-      background: color-mix(in srgb,var(--glass-solid,var(--aaos-surface)) 90%,transparent);
-      backdrop-filter: blur(20px) saturate(125%);
+    html[data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"]) .workspace-context-menu {
+      background: linear-gradient(139deg,
+        color-mix(in srgb, var(--aaos-surface) 92%, transparent),
+        color-mix(in srgb, var(--aaos-surface) 78%, transparent) 38%,
+        color-mix(in srgb, var(--aaos-surface) 75%, transparent) 65%,
+        color-mix(in srgb, var(--aaos-surface) 90%, transparent));
+      backdrop-filter: blur(var(--context-blur, 34px)) saturate(var(--context-saturation, 118%));
+    }
+    html[data-aaos-theme="black"] .workspace-context-menu { --context-saturation: 112%; }
+    html[data-optical-motion="off"] .workspace-context-menu { --context-blur: 9px; --context-saturation: 106%; }
+    @media (prefers-reduced-motion: reduce) {
+      html .workspace-context-menu { --context-blur: 9px; --context-saturation: 106%; }
     }
   }
 }
-.workspace-context-menu button:focus-visible { outline: 2px solid var(--aaos-focus); }
+@media (min-width: 1600px) {
+  .workspace-context-menu { font-size: 15px; width: 256px; }
+}
+@media (any-pointer: coarse) {
+  .workspace-context-feedback button { min-width: 44px; min-height: 44px; }
+}
 @media (forced-colors: active) {
   .workspace-context-menu, .workspace-context-feedback { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
-  .workspace-context-menu button:focus-visible { outline: 2px solid Highlight; }
+  .workspace-context-menu button:focus-visible, .workspace-context-menu:focus-visible { outline: 2px solid Highlight; }
+  .workspace-context-menu button:disabled { color: GrayText; }
 }

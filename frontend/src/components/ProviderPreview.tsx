@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { AaosButton } from "../design-system/AaosPrimitives";
 import { AaosSelect } from "../design-system/AaosSelect";
 import {
@@ -31,7 +31,7 @@ function Result({plan, label}: {plan: ResolvedRoute; label: (id: string) => stri
   </div>;
 }
 
-function Plans({registry}: {registry: Registry}) {
+function Plans({registry, canRead, panelRef}: {registry: Registry; canRead: () => boolean; panelRef: RefObject<HTMLDivElement>}) {
   const [purpose, setPurpose] = useState(registry.purposes[0].purpose);
   const [lane, setLane] = useState<ResolveRequest["lane"]>("deep");
   const [selected, setSelected] = useState("");
@@ -48,9 +48,13 @@ function Plans({registry}: {registry: Registry}) {
   }
   useEffect(() => {
     window.addEventListener("archeaxis-model-configuration-saved", clear);
+    window.addEventListener("workspace-invalidated", clear);
+    window.addEventListener("workspace-restore-start", clear);
     return () => {
       sequence.current++;
       window.removeEventListener("archeaxis-model-configuration-saved", clear);
+      window.removeEventListener("workspace-invalidated", clear);
+      window.removeEventListener("workspace-restore-start", clear);
     };
   }, []);
   const route = registry.purposes.find(p => p.purpose === purpose)!;
@@ -63,6 +67,7 @@ function Plans({registry}: {registry: Registry}) {
   const choices = registry.models.filter(m => m.capabilities.includes(route.capability))
     .map(m => ({value: m.id, label: label(m.id)}));
   async function preview() {
+    if (!canRead()) return;
     clear();
     const current = sequence.current;
     setBusy(true);
@@ -77,7 +82,7 @@ function Plans({registry}: {registry: Registry}) {
     }
   }
   function reset() { clear(); setSelected(""); setFallback(""); }
-  return <div className="model-advanced mdl-result">
+  return <div ref={panelRef} className="model-advanced mdl-result">
     <p>{registry.providers.length} 家供应商 · {registry.models.length} 个登记模型。仅查看已保存的配置，不调用模型或更改授权。</p>
     <div className="model-pairs">
       <AaosSelect label="预览用途" value={purpose}
@@ -109,18 +114,86 @@ export function ProviderPreview() {
   const [registry, setRegistry] = useState<Registry>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [notice, setNotice] = useState("");
+  const pending = useRef<symbol | null>(null);
+  const directoryActive = useRef(false);
+  const restoreActive = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const returnFocus = useRef(false);
+
+  useEffect(() => {
+    function invalidate() {
+      const focused = document.activeElement;
+      if (panel.current?.contains(focused) || (restoreActive.current && focused === trigger.current)) {
+        returnFocus.current = true;
+      }
+      pending.current = null;
+      directoryActive.current = false;
+      setBusy(false);
+      setRegistry(undefined);
+      setError("");
+      setNotice("工作区已变化，请重新读取模型目录与匹配计划。");
+    }
+    const pause = () => { restoreActive.current = true; setRestoring(true); invalidate(); };
+    const resume = () => { restoreActive.current = false; setRestoring(false); };
+    window.addEventListener("workspace-invalidated", invalidate);
+    window.addEventListener("workspace-restore-start", pause);
+    window.addEventListener("workspace-restore-finish", resume);
+    return () => {
+      pending.current = null;
+      directoryActive.current = false;
+      returnFocus.current = false;
+      window.removeEventListener("workspace-invalidated", invalidate);
+      window.removeEventListener("workspace-restore-start", pause);
+      window.removeEventListener("workspace-restore-finish", resume);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!returnFocus.current) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused !== feedback.current &&
+        focused !== trigger.current && !panel.current?.contains(focused)) {
+      returnFocus.current = false;
+      return;
+    }
+    if (restoring) feedback.current?.focus();
+    else { returnFocus.current = false; trigger.current?.focus(); }
+  }, [registry, restoring, notice]);
+
   async function load() {
+    if (pending.current || restoreActive.current) return;
+    const request = Symbol();
+    pending.current = request;
     setError("");
+    setNotice("");
     setBusy(true);
-    try { setRegistry(await readProviders()); }
-    catch (cause) { setError(providerFailure(cause)); }
-    finally { setBusy(false); }
+    try {
+      const next = await readProviders();
+      if (pending.current === request) {
+        directoryActive.current = true;
+        setRegistry(next);
+      }
+    } catch (cause) {
+      if (pending.current === request) setError(providerFailure(cause));
+    } finally {
+      if (pending.current === request) { pending.current = null; setBusy(false); }
+    }
   }
+  const canRead = () => directoryActive.current && !restoreActive.current;
   return <div className="model-settings-view">
-    <div><AaosButton busy={busy} onClick={() => registry ? setRegistry(undefined) : load()}>
+    <div><AaosButton ref={trigger} busy={busy} disabled={restoring} onClick={() => {
+      if (restoreActive.current) return;
+      if (registry) { directoryActive.current = false; setRegistry(undefined); }
+      else void load();
+    }}>
       {registry ? "收起模型目录" : "查看模型目录与匹配计划"}
     </AaosButton></div>
+    {(restoring || notice) && <p ref={feedback} tabIndex={-1} role="status">{restoring ? "工作区正在恢复，暂时无法读取模型目录与匹配计划。" : notice}</p>}
     {error && <p role="alert">{error}</p>}
-    {registry && <Plans registry={registry}/>}
+    {registry && <Plans registry={registry} canRead={canRead} panelRef={panel}/>}
   </div>;
 }

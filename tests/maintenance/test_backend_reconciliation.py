@@ -393,6 +393,36 @@ def test_nested_body_fields_never_become_outer_payload_keys():
     assert not gen.strict_root_body_chain(sample.replace('get("body")', 'get("payload")'))
 
 
+
+def test_windows_registry_resolves_registered_owner_not_same_named_mac_command():
+    names, details = gen.load_native_tauri_commands()
+    assert names.count("wait_for_core_exit") == 1
+    assert details["wait_for_core_exit"]["source_file"] == "src-tauri/src/main.rs"
+    assert details["wait_for_core_exit"]["rust_arg_names"] == []
+    mac = (REPO / "src-tauri/src/macos_host.rs").read_text(encoding="utf-8")
+    assert "fn wait_for_core_exit(" in mac and "generate_handler![" in mac
+
+
+def test_reading_place_payload_dispatch_preserves_pair_and_rejects_drift():
+    src = gen.BRIDGE.read_text(encoding="utf-8")
+    routes = gen.parse_bridge_routes(src)
+    rec = routes["reading_place_read"]
+    assert (rec["method"], rec["path"], rec["body_required"]) == ("GET", "/api/v1/reading-place", False)
+    assert rec["top_level_keys"] == ["source_id", "source_revision"]
+    assert rec["accepted_payload_key_sets"] == [[], ["source_id", "source_revision"]]
+    assert gen.generic_shape_example("reading_place_read", rec)["payload_shape"] == {}
+    marker = src.index("ReadingPlaceRead => {")
+    start = src.index("match p.as_object().map(|v| v.len())", marker)
+    brace = src.index("{", start)
+    expr = src[start:gen.find_matching(src, brace) + 1]
+    with pytest.raises(AssertionError, match="divergent routes"):
+        gen.parse_payload_length_routes(expr.replace("/api/v1/reading-place?", "/api/v1/other?"), "ReadingPlaceRead", {})
+    with pytest.raises(AssertionError, match="payload length"):
+        gen.parse_payload_length_routes(expr.replace("Some(2)", "Some(1)"), "ReadingPlaceRead", {})
+    with pytest.raises(AssertionError, match="explicit rejection"):
+        gen.parse_payload_length_routes(expr.replace('return Err("CORE_READING_PAYLOAD_INVALID".into())', '("GET", "/api/v1/reading-place".into(), None)'), "ReadingPlaceRead", {})
+
+
 def test_schema_and_bridge_drift_is_rejected_without_hardcoded_count(tmp_path: Path, monkeypatch):
     current = json.loads(gen.SCHEMA.read_text(encoding="utf-8"))
     path = tmp_path / "core-command.schema.json"

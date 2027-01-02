@@ -2,6 +2,7 @@ import { webcrypto } from "node:crypto";
 import { chooseRadix } from "../test/chooseRadix";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
+import { surfaceCommands } from "../presentation/contextActions";
 import { CanonicalRelationSpace } from "../spaces/CanonicalRelationSpace";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
@@ -23,6 +24,27 @@ beforeEach(() => { vi.stubGlobal("crypto", webcrypto); docs = new Map([['doc_a',
 async function open(id = 'doc_a') { fireEvent.click(await screen.findByRole('button', { name: new RegExp('^' + id + ' ·') })); await screen.findByText(/关系已读取/); const editor=screen.getByText(/^编辑当前对象关系/,{selector:'summary'});if(!editor.parentElement!.hasAttribute('open'))fireEvent.click(editor); }
 async function filterRelation(label:string,option:string){const summary=screen.getByText(/^筛选当前关系/,{selector:"summary"});if(!summary.parentElement!.hasAttribute("open"))fireEvent.click(summary);await chooseRadix(screen.getByRole("combobox",{name:label}),option);}
 function openNodeIndex(){const summary=screen.getByText(/^关系节点与固定对象/,{selector:"summary"});if(!summary.parentElement!.hasAttribute("open"))fireEvent.click(summary);return screen.getByRole("list",{name:"关系节点"});}
+it("binds the graph menu to a single version and follows only the resolved edge", async () => {
+  const follow=vi.fn();
+  render(<CanonicalRelationSpace onOpenReference={follow}/>);
+  const button=await screen.findByRole("button",{name:/^doc_a ·/});
+  const row=button.closest("li")!;
+  expect(JSON.parse(row.dataset.contextIdentity!)).toEqual(["doc_a",1,"a".repeat(64)]);
+  const action=surfaceCommands(row).find(item=>item.label==="查看第 1 版双链")!;
+  expect(action.current()).toBe(true);
+  expect(bridge.call.mock.calls.some(([op])=>op==="document_graph")).toBe(false);
+  await act(async()=>{await action.run();});
+  await screen.findByText(/关系已读取/);
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_graph")).toHaveLength(1);
+  const edge=screen.getByRole("list",{name:"同版本关系列表"}).querySelector("li")!;
+  const openTarget=surfaceCommands(edge).find(item=>item.label.startsWith("打开关联内容"))!;
+  expect(openTarget.current()).toBe(true);
+  expect(follow).not.toHaveBeenCalled();
+  await act(async()=>{await openTarget.run();});
+  expect(follow).toHaveBeenCalledTimes(1);
+  expect(follow).toHaveBeenCalledWith(target);
+  expect(writes).toHaveLength(0);
+});
 it('starts with the graph and exact object actions while advanced filters and relation edits remain collapsed',async()=>{
  const back=vi.fn();
  render(<CanonicalRelationSpace parentReturn={<button onClick={back}>返回学习库</button>}/>);

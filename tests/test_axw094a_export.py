@@ -225,3 +225,113 @@ def test_exchange_import_rejects_unsafe_manifest_before_creating_workspace(tmp_p
     with pytest.raises(ExportError, match="unsafe exchange relative path"):
         import_knowledge_exchange(source=source, workspace_parent=parent, workspace_name="blocked")
     assert not (parent / "blocked").exists()
+
+
+def test_exchange_import_preserves_dotted_evidence_ids(tmp_path: Path) -> None:
+    source = tmp_path / "exchange"
+    evidence = {
+        "research.note.v1": {"locator": {"page": 1}},
+        "research.note.v2": {"locator": {"page": 2}},
+    }
+    manifest = export_knowledge_exchange(destination=source, evidence=evidence)
+    result = import_knowledge_exchange(
+        source=source,
+        workspace_parent=tmp_path / "isolated",
+        workspace_name="dotted-evidence",
+    )
+    from shared.workspace_manifest import load
+
+    workspace = load(result["workspace_manifest"])
+    imported = Path(workspace.domains["evidence_ledger"].path) / "imported-exchange"
+    assert result["status"] == "imported_untrusted"
+    assert result["imported_items"] == len(evidence)
+    receipt = json.loads(Path(result["receipt_path"]).read_text(encoding="utf-8"))
+    by_id = {item["id"]: item for item in receipt["imported_items"]}
+    assert set(by_id) == set(evidence)
+    for row in manifest["items"]:
+        item_id = row["id"]
+        destination = imported / "evidence" / (item_id + ".json")
+        assert destination.read_bytes() == (source / row["path"]).read_bytes()
+        assert by_id[item_id]["sha256"] == row["sha256"]
+        assert Path(by_id[item_id]["destination"]).name == item_id + ".json"
+
+
+def test_exchange_import_roundtrip_preserves_nested_dotted_ai_asset_ids(tmp_path: Path) -> None:
+    vault = tmp_path / "original-ai"
+    folder = vault / "course"
+    folder.mkdir(parents=True)
+    assets = {
+        "rule.v1.json": {"status": "candidate", "text": "version one"},
+        "rule.v2.json": {"status": "candidate", "text": "version two"},
+        "single.json": {"status": "candidate", "text": "plain identity"},
+    }
+    for filename, value in assets.items():
+        (folder / filename).write_text(json.dumps(value), encoding="utf-8")
+    payload = extract_exchange_items(ai_asset_root=vault)
+    assert set(payload["ai_assets"]) == {"course/rule.v1", "course/rule.v2", "course/single"}
+
+    source = tmp_path / "exchange"
+    manifest = export_knowledge_exchange(destination=source, **payload)
+    result = import_knowledge_exchange(
+        source=source,
+        workspace_parent=tmp_path / "isolated",
+        workspace_name="dotted-ai",
+    )
+    from shared.workspace_manifest import load
+
+    workspace = load(result["workspace_manifest"])
+    imported = Path(workspace.domains["ai_asset_vault"].path) / "course"
+    assert result["status"] == "imported_untrusted"
+    assert result["imported_items"] == len(assets)
+    receipt = json.loads(Path(result["receipt_path"]).read_text(encoding="utf-8"))
+    by_id = {item["id"]: item for item in receipt["imported_items"]}
+    assert set(by_id) == set(payload["ai_assets"])
+    assert {p.name for p in imported.iterdir()} == set(assets)
+    for row in manifest["items"]:
+        item_id = row["id"]
+        destination = imported / (Path(item_id).name + ".json")
+        assert destination.read_bytes() == (source / row["path"]).read_bytes()
+        assert by_id[item_id]["sha256"] == row["sha256"]
+
+
+def test_exchange_import_route_reports_actual_imported_item_count(tmp_path: Path, monkeypatch) -> None:
+    from importlib import import_module
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    workspace_router = import_module("app.workspace.router")
+    data = tmp_path / "data"
+    source = data / "exchange" / "packet"
+    export_knowledge_exchange(
+        destination=source,
+        raw_assets={"e" * 64: b"original"},
+        ai_assets={"rule": {"status": "candidate"}},
+    )
+    monkeypatch.setattr(workspace_router, "resolve_runtime_path", lambda _name: data)
+    # Synthetic local launch credential: exercise the existing route write gate,
+    # not an unprotected/direct function call or a production account.
+    monkeypatch.setenv("ARCHEAXIS_DESKTOP_LAUNCH_TOKEN", "exchange-route-fixture-token")
+    monkeypatch.setenv("ARCHEAXIS_DESKTOP_WRITE_SCOPES", "workspace:write")
+    app = FastAPI()
+    app.include_router(workspace_router.router)
+    client = TestClient(app)
+    request = {"name": "packet", "workspace_name": "imported"}
+    denied = client.post("/workspace/api/exchange/import", json=request)
+    assert denied.status_code == 403
+    assert not (tmp_path / "imported").exists()
+
+    response = client.post(
+        "/workspace/api/exchange/import",
+        json=request,
+        headers={
+            "x-archeaxis-launch-token": "exchange-route-fixture-token",
+            "x-archeaxis-scopes": "workspace:write",
+            "idempotency-key": "exchange-route-fixture",
+        },
+    )
+    assert response.status_code == 200, response.text
+    receipt_path = tmp_path / "imported" / "evidence_ledger" / "imported-exchange" / "import-receipt.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert receipt["status"] == "imported_untrusted"
+    assert response.json()["item_count"] == len(receipt["imported_items"]) == 2
+    assert Path(response.json()["workspace_path"]) == tmp_path / "imported"

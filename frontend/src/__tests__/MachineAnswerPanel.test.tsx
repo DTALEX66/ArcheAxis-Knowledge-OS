@@ -115,6 +115,8 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("纠正后复测回答");
   expect(screen.getByText(/同题答对.*新问题/)).toBeInTheDocument();
   expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("请人工比较两次回答。");
+  expect(screen.getByRole("group",{name:"独立复测结果证据"})).toBeVisible();
+  expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("结果证据不等于评测通过");
   await user.click(screen.getByRole("button",{name:"撤回已接受纠正（标记为弃用）"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_review",{id:"correction1",body:{action:"deprecated",reviewer:"实际使用者",note:"已对照专业来源",expected_version:"correction-v2"}}));
   expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("纠正后复测回答");

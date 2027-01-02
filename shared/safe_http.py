@@ -1,8 +1,9 @@
 """Fail-closed HTTP fetch primitive for user-influenced URLs.
 
 The module intentionally owns only network policy and bounded transport. Callers
-must provide an explicit content-type policy for their response format; domain
-logic remains in the caller.
+must provide an explicit content-type policy for their response format; the raw
+original snapshot lane may explicitly retain an uninterpreted body. Domain logic
+remains in the caller.
 """
 
 from __future__ import annotations
@@ -71,6 +72,8 @@ class SafeHTTPPolicy:
         "text/xml",
     )
     allowed_hosts: tuple[str, ...] = field(default_factory=tuple)
+    # Explicit, default-off opt-in for raw original capture (never execution).
+    allow_raw_original_content_type: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.timeout <= 60:
@@ -297,7 +300,7 @@ def fetch(
     if method not in {"GET", "POST"}:
         raise SafeHTTPError(f"HTTP method not allowed: {method}")
     request_headers = {
-        "Accept": ", ".join(active_policy.allowed_content_types),
+        "Accept": "*/*" if active_policy.allow_raw_original_content_type else ", ".join(active_policy.allowed_content_types),
         "User-Agent": "archeaxis-workspace/SafeHTTP",
     }
     if headers:
@@ -353,7 +356,7 @@ def fetch(
         if not 200 <= response.status < 300:
             raise SafeHTTPStatusError(response.status, response.headers)
         media_type = _content_type(response.headers)
-        if media_type not in {item.lower() for item in active_policy.allowed_content_types}:
+        if not active_policy.allow_raw_original_content_type and media_type not in {item.lower() for item in active_policy.allowed_content_types}:
             raise SafeHTTPError(f"Content-Type not allowed: {media_type or 'missing'}")
         return response
 

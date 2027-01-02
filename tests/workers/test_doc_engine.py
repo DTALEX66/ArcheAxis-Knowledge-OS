@@ -303,6 +303,39 @@ def test_xls_and_doc_are_both_reported_by_the_probe(monkeypatch):
     assert report["versions"]["doc"].startswith("antiword 0.37")
 
 
+def test_the_reading_child_states_a_utf8_locale_and_the_probe_stays_bare(fake_engine):
+    """antiword decides its output encoding from the C locale it starts with.
+
+    A worker launched without LC_ALL/LANG sees 0x92 flattened to U+0027, so the sidecar child
+    gets a stated C.UTF-8 locale on its own process; the identity probe (`-h`) is left alone.
+    """
+    run = fake_engine(FakeRun())
+    worker._doc_text(FIXTURE)
+    assert run.envs[0] is None, "the identity probe needs no locale"
+    child = run.envs[1]
+    assert child is not None and child["LC_ALL"] == "C.UTF-8" and child["LANG"] == "C.UTF-8"
+
+
+def test_the_production_call_keeps_the_apostrophe_when_the_host_states_no_locale(monkeypatch):
+    """The reading path itself, not a hand-set shell, must keep U+2019.
+
+    The host's locale variables are removed for this process and the worker is called through
+    its normal entry point: if the child-only UTF-8 locale were dropped, antiword would emit
+    U+0027 and this assertion would fail. The fixture bytes are never touched.
+    """
+    try:
+        identity = worker._antiword()
+    except (RuntimeError, OSError) as exc:
+        pytest.skip(f"the antiword sidecar is not resolvable here: {exc}")
+    assert identity["version"].startswith("0.37"), identity
+    for name in list(os.environ):
+        if name.startswith("LC_") or name in ("LANG", "LANGUAGE"):
+            monkeypatch.delenv(name, raising=False)
+    result = worker._doc_text(FIXTURE)
+    assert "\u2019" in result["text"], "the original 0x92 must arrive as U+2019, not U+0027"
+    assert result["loss_receipt"]["params"]["process_locale"].startswith("LC_ALL=C.UTF-8")
+
+
 def test_the_real_sidecar_reads_the_real_word_document():
     """The strongest form of this evidence needs the actual engine and an actual Word file.
 
@@ -350,18 +383,28 @@ def test_a_declared_mapping_directory_is_handed_to_the_engine_as_home(
 
     assert run.envs[0] is None, "the identity probe needs no mapping table"
     assert run.envs[1]["HOME"] == str(tmp_path)
+    assert run.envs[1]["LC_ALL"] == "C.UTF-8" and run.envs[1]["LANG"] == "C.UTF-8"
     assert result["loss_receipt"]["params"]["mapping_home"] == str(tmp_path)
 
 
 def test_no_mapping_declaration_leaves_the_engine_environment_alone(fake_engine, monkeypatch, tmp_path):
-    """An in-place install resolves its own prefix, so nothing is overridden when undeclared."""
+    """An in-place install resolves its own prefix, so no HOME is overridden when undeclared.
+
+    The child still states its UTF-8 locale - that is the encoding of the projection, not a
+    mapping-table location - and nothing else about the inherited environment is changed.
+    """
     run = fake_engine(FakeRun())
     monkeypatch.setattr(worker, "_declared_path", lambda name: None)
 
     result = worker._doc_text(Path("sample.doc"))
 
-    assert run.envs[1] is None
+    child = run.envs[1]
+    assert child is not None and child.get("HOME") == os.environ.get("HOME"), (
+        "an undeclared mapping directory must not become a HOME"
+    )
+    assert child["LC_ALL"] == "C.UTF-8" and child["LANG"] == "C.UTF-8"
     assert result["loss_receipt"]["params"]["mapping_home"] == "inherited from this process"
+    assert result["loss_receipt"]["params"]["process_locale"].startswith("LC_ALL=C.UTF-8")
 
 
 def test_a_mapping_declaration_that_is_not_named_dot_antiword_is_not_used_as_home(
@@ -379,7 +422,11 @@ def test_a_mapping_declaration_that_is_not_named_dot_antiword_is_not_used_as_hom
 
     worker._doc_text(Path("sample.doc"))
 
-    assert run.envs[1] is None
+    child = run.envs[1]
+    assert child is not None and child.get("HOME") == os.environ.get("HOME"), (
+        "a declaration with the wrong directory name must not become a HOME"
+    )
+    assert child["LC_ALL"] == "C.UTF-8" and child["LANG"] == "C.UTF-8"
 
 
 def test_the_declared_sidecar_and_its_tables_are_a_working_pair():

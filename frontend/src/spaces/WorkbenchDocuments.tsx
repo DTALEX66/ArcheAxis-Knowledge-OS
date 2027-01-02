@@ -25,22 +25,22 @@ export function WorkbenchDocuments({ documents, onOpen, onOpenListedDocument, on
     firstAdded.current = undefined;
   }, [limit]);
   const rows = view === "all" ? documents : documents.filter(doc => Boolean(doc.source_id) === (view === "linked"));
-  return <section className="stitch-workbench-card" data-section="documents" tabIndex={-1} aria-labelledby="stitch-workbench-documents">
+  return <section className="stitch-workbench-card" data-section="documents" data-context-surface="saved-documents" tabIndex={-1} aria-labelledby="stitch-workbench-documents">
     <header>
       <h2 id="stitch-workbench-documents">继续阅读与编辑</h2>
-      <button type="button" onClick={onLibrary}>全部资料 →</button>
+      <button type="button" data-context-command="open" data-context-label="查看全部资料" onClick={onLibrary}>全部资料 →</button>
     </header>
     {documents.length > 0 && <div role="group" aria-label="筛选工作台已加载文档" className="workbench-views">
-      {views.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id}
+      {views.map(([id, label]) => <button key={id} type="button" data-context-command={view===id?undefined:"filter"} aria-pressed={view === id}
         onClick={() => { setView(id); setLimit(previewCount); }}>{label}</button>)}
       <small role="status">已加载 {documents.length} 篇 · 匹配 {rows.length} 篇</small>
     </div>}
     {rows.length ? <ul ref={list} className="stitch-workbench-objects">{rows.slice(0, limit).map(doc =>
-      <li key={doc.document_id}>
-        <button type="button" disabled={!onOpenListedDocument && !onOpen} onClick={() => onOpenListedDocument ? onOpenListedDocument(doc) : onOpen?.(doc.document_id)}
+      <li key={doc.document_id} data-context-surface="saved-document" data-context-identity={JSON.stringify([doc.document_id,doc.version,doc.content_sha256])}>
+        <button type="button" data-context-command="open" data-context-label={onOpenListedDocument?"打开文档 V"+doc.version:"打开当前文档"} disabled={!onOpenListedDocument && !onOpen} onClick={() => onOpenListedDocument ? onOpenListedDocument(doc) : onOpen?.(doc.document_id)}
           aria-label={[documentDisplayTitle(doc.title), doc.source_id ? "关联原件" : "独立文档", "第 " + doc.version + " 版"].join(" ")}>
           <AaosIcon name={doc.source_id ? "Evidence" : "Source"} size={18}/>
-          <span>{documentDisplayTitle(doc.title)}</span>
+          <span data-context-copy={doc.title?"复制标题":undefined}>{documentDisplayTitle(doc.title)}</span>
           <small>{doc.source_id ? "关联原件" : "独立文档"}</small>
           <small>第 {doc.version} 版</small>
         </button>

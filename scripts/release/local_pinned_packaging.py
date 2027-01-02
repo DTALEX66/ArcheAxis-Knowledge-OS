@@ -273,7 +273,8 @@ def tree_inventory(root: Path) -> dict:
 
 
 NSIS_GUARD = "installer-legacy-pdf.nsh"
-NSIS_GUARD_SHA256 = "40df222fcaa0ddf3fa2bef90af447c61362e0c58da4e9456398eefb20334031d"
+# e2985de9 replaced only the UTF-8 BOM with the NSIS coding declaration.
+NSIS_GUARD_SHA256 = "55d5a94e50205cbb8c6a2fa11a58ed44d1694a44edcd3311d0c4001f81c5d802"
 
 
 def bundle_consumer_inventory(root: Path, node: Path) -> dict:

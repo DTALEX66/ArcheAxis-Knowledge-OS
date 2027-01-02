@@ -815,6 +815,17 @@ def _xls_cell(sheet, book, row: int, col: int) -> tuple[str, str]:
 # document is never projected as if the engine had been there.
 ANTIWORD_PROBE_SECONDS = 10
 ANTIWORD_RUN_SECONDS = 120
+# antiword chooses the encoding of its text output from the C locale (LC_ALL/LC_CTYPE, then
+# LANG). With none set - a Windows shell, or a launcher that strips the environment - the
+# engine falls back to ASCII approximations: a Word character 0x92 (right single quotation
+# mark) is emitted as U+0027 instead of U+2019 (measured against the declared 0.37 binary).
+# The engine reads its locale once at startup, so the UTF-8 locale has to be stated on the
+# sidecar's own process. It is handed to that one child only: the worker's parent environment,
+# the user profile and the host are left as they were, and the original bytes stay the record.
+# LC_ALL is the POSIX override that governs every category, including LC_CTYPE; LANG is set
+# beside it for builds that consult it first. Both are overridden rather than inherited so an
+# unrelated host locale cannot decide how the projection is encoded.
+ANTIWORD_UTF8_LOCALE = {"LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"}
 
 
 def _declared_path(name: str) -> str | None:
@@ -1072,8 +1083,13 @@ def _doc_text(path: Path) -> dict:
     home = _antiword_mapping_home()
     run_kwargs: dict = {"capture_output": True, "text": True, "encoding": "utf-8",
                         "timeout": ANTIWORD_RUN_SECONDS}
+    # The sidecar states its own UTF-8 locale instead of inheriting one: without it the engine
+    # reads Word's 0x92 quotation mark as U+0027 rather than U+2019. The mapping HOME, when a
+    # relocated table pair is declared, travels in the same child-only environment.
+    child_env: dict = {**os.environ, **ANTIWORD_UTF8_LOCALE}
     if home:
-        run_kwargs["env"] = {**os.environ, "HOME": home}
+        child_env["HOME"] = home
+    run_kwargs["env"] = child_env
     try:
         run = _run([engine["path"], "-t", str(path)], **run_kwargs)
     except subprocess.TimeoutExpired:
@@ -1114,8 +1130,12 @@ def _doc_text(path: Path) -> dict:
                 "engine_author": engine["author"],
                 "engine_licence_self_reported": engine["licence_status"],
                 "output_mode": "-t (plain text)",
-                "character_mapping": "the engine's own default (a named mapping file flattens "
-                                      "typographic quotes, so none is requested)",
+                "character_mapping": "the engine's own default table, read under a UTF-8 locale "
+                                      "stated for this child process only (a named mapping file "
+                                      "flattens typographic quotes, so none is requested)",
+                "process_locale": "LC_ALL=C.UTF-8, LANG=C.UTF-8 (this sidecar child only; the "
+                                  "engine reads its locale once at startup and falls back to an "
+                                  "ASCII approximation without it)",
                 "mapping_home": home or "inherited from this process",
                 "lines_projected": len(structure),
                 "bytes_projected": len(text.encode("utf-8")),

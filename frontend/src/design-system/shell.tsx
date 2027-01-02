@@ -31,18 +31,20 @@ export type RailItem = {
 export type RailGroup = { title: string; items: RailItem[] };
 
 /** The page frame. Every space uses it so the content start line never moves. */
-export function PageShell({ rail, children, className, label, wide, sideglassStage=false }: {
+export function PageShell({ rail, children, className, label, wide, sideglassStage=false, contextSurface, contextIdentity }: {
   rail?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   label?: string;
   wide?: boolean;
+  contextSurface?: string;
+  contextIdentity?: string;
   sideglassStage?: boolean;
 }) {
   const parts=sideglassStage?React.Children.toArray(children):[];
   return <section className={classes("aaos-page-shell", wide && "aaos-page-shell--wide", className)} aria-label={label}>
     {rail ? <div className="aaos-page-rail">{rail}</div> : null}
-    <div className="aaos-page-content">{sideglassStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body">{parts}</GlassSurface>:children}</div>
+    <div className="aaos-page-content" data-context-surface={contextSurface} data-context-identity={contextIdentity}>{sideglassStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body">{parts}</GlassSurface>:children}</div>
   </section>;
 }
 

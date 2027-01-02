@@ -1,0 +1,94 @@
+/* P05. Keep every control next to the frozen source it addresses. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="05"] .stitch-research-space.tide-study .research-main-column .orbit-research {
+  --reading-gap: clamp(12px, 1.1vw, 20px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--reading-gap);
+  min-width: 0;
+  & > * { min-width: 0; grid-column: 1 / -1; }
+  /* With two pins, compare the original with A. Three pins keep the
+     original above A and B. Auto-fit responds to a docked source reader. */
+  &[data-paired="true"] {
+    grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 17rem), (100% - var(--reading-gap)) / 2), 1fr));
+    & > :is(.orbit-claim, .source-comparison) { grid-column: auto; }
+  }
+  & .source-comparison-heading {
+    margin: 4px 0 0;
+    gap: 8px 16px;
+    & > h3 { color: var(--commercial-fg); font-size: 18px; }
+    & > [role="group"] {
+      flex-wrap: wrap;
+      border: 1px solid var(--commercial-edge);
+      border-radius: 12px;
+      padding: 3px;
+      & button { border-radius: 9px; }
+    }
+  }
+  & .research-check-counts {
+    display: flex;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+    color: var(--commercial-muted);
+    font-size: var(--ax-text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  & .source-comparison {
+    gap: var(--reading-gap);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    &[data-stacked="true"] { grid-template-columns: minmax(0, 1fr); }
+  }
+  & .orbit-claim, & .source-comparison > article {
+    box-sizing: border-box;
+    padding: clamp(14px, 1.3vw, 22px);
+    border: 1px solid var(--commercial-edge);
+    border-radius: 16px;
+    gap: 10px;
+    &[data-opened="true"] { border-color: var(--commercial-link); }
+  }
+  & .orbit-claim {
+    background: var(--sideglass-contained-panel, var(--commercial-panel));
+    align-content: start;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    & > div { justify-content: space-between; width: 100%; color: var(--commercial-muted); }
+    & .orbit-check { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+    & input[type=checkbox] { accent-color: var(--commercial-link); width: 16px; height: 16px; min-height: 0; }
+    & > button { padding-inline: 0; color: var(--commercial-link); }
+    & > button > svg { flex-shrink: 0; }
+  }
+  & .orbit-claim > h3, & .source-comparison > article > p {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--commercial-edge);
+    width: 100%;
+    box-sizing: border-box;
+    max-height: 16rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    color: var(--commercial-fg);
+    font: inherit;
+    font-size: calc(16px * var(--aaos-advanced-reading-scale, 1));
+    line-height: 1.85;
+  }
+  & .source-comparison > article > button > span b {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  & .orbit-compare { margin-block: 6px; padding-top: 18px; }
+  @media (pointer: coarse) {
+    & button, & label.orbit-check, & .source-comparison-heading > [role="group"] button { min-height: 44px; }
+  }
+  @media (forced-colors: active) {
+    & .orbit-claim[data-opened="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+  }
+}
+
+/* Keep the empty prompt subordinate to the research page title. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="05"] .stitch-research-space.tide-study .sideglass-research-library[data-empty-topics="true"][data-compact-directory]
+> .aaos-empty .aaos-empty-text > strong {
+  font-size: clamp(18px, 1.3vw, 20px);
+  line-height: 1.5;
+}

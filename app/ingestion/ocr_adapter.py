@@ -174,7 +174,7 @@ def _quality(text: str) -> float:
 
 # Expected source identity only. Runtime versions and any verified wheel
 # contents constitute separate observations and must not be inferred here.
-EXPECTED_OCR_LOCK_SHA256 = "5ddb467491540e4d7cea28572b3a08eb9adfd0fe7e8cecc24291c67a93a3439b"
+EXPECTED_OCR_LOCK_SHA256 = "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
 PDF_STRUCTURED_ENGINE = "ocr-adapter-pdfium-geometry-v2"
 IMAGE_STRUCTURED_ENGINE = "ocr-adapter-pillow-image-v2"
 

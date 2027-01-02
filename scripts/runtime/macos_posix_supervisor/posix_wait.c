@@ -6,6 +6,7 @@
 #include <signal.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 
 /* Inspect without reaping: keep the direct child's pid reserved until group cleanup. */
@@ -20,12 +21,39 @@ int aak_child_exit_pending(int child_pid) {
     return result.si_pid == 0 ? 0 : (result.si_pid == child_pid ? 1 : -1);
 }
 
-/* Never signal from a remembered pid after the child has been reaped. */
+/* Never signal from a remembered pid after the child has been reaped.
+ * -2 is not cleanup success. On Darwin it instructs the direct child's
+ * owner to reap the confirmed exited child, then verify group absence
+ * using a read-only operation. All other failures remain refusals. */
 int aak_cleanup_owned_group(int child_pid) {
     if (aak_child_exit_pending(child_pid) < 0) return -1;
     int status;
     do { status = kill((pid_t)-child_pid, SIGKILL); } while (status == -1 && errno == EINTR);
-    return status == 0 ? 1 : (errno == ESRCH ? 0 : -1);
+    if (status == 0) return 1;
+    int error = errno;
+    if (error == ESRCH) return 0;
+#if defined(__APPLE__)
+    if (error == EPERM && aak_child_exit_pending(child_pid) == 1) {
+        errno = error;
+        return -2;
+    }
+#endif
+    errno = error;
+    return -1;
+}
+
+/* Call only after successful reaping of the exact previously owned child.
+ * This is deliberately a read-only group query: no signal is sent using a
+ * reaped child's former group ID. POSIX getpriority(PRIO_PGRP) returns
+ * ESRCH if no process matches the group. A present group (including a
+ * possible reused ID), other error, or valid priority of -1 is NOT absence. */
+int aak_reaped_group_absent(int former_child_pid) {
+    if (former_child_pid <= 1) return -1;
+    errno = 0;
+    int value = getpriority(PRIO_PGRP, (id_t)former_child_pid);
+    if (value == -1 && errno == ESRCH) return 1;
+    if (value == -1 && errno != 0) return -1;
+    return 0;
 }
 
 #if defined(__APPLE__)

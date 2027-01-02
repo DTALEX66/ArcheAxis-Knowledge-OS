@@ -54,8 +54,14 @@ def fixture(suspended):
     menu.locator = lambda selector: {":scope > summary": summary}[selector]
 
     def action(name, exact):
-        assert exact
-        assert menu.open == (name != "设置")
+        assert exact and menu.open
+        assert name not in {"设置", "全部页面，打开产品导航"}
+        return nodes.get(name, MISSING)
+
+    def persistent(role, *, name, exact):
+        assert role == "button" and exact
+        assert name in {"设置", "全部页面，打开产品导航"}
+        assert menu.open == (name == "全部页面，打开产品导航")
         return nodes.get(name, MISSING)
 
     tools = SimpleNamespace(
@@ -64,7 +70,7 @@ def fixture(suspended):
         get_by_label=action,
     )
     page = SimpleNamespace(locator=lambda selector: {".stitch-window-tools": tools}[selector],
-                           menu=menu, summary=summary)
+                           get_by_role=persistent, menu=menu, summary=summary)
     return page, nodes
 
 

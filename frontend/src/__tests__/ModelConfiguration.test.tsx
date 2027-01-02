@@ -507,3 +507,81 @@ it("persists independent speech configuration, replaces only selected legacy dis
  expect(saved.routing.rules.map((r:any)=>r.purpose)).toEqual(["course"]);
  expect(saved.bindings).toEqual(initial.bindings);
 });
+
+it("manual_empty: P19 keeps a cleared lane across save, reload and main model changes",async()=>{
+ let current:any={...configuration,revision:0,bindings:[],profiles:{local:profile,second:{...profile,model:"second"}}};
+ const {assertModelConfigurationDto}=await import("../api/generated/model-configuration-contract");
+ bridge.call.mockImplementation(async(op,p)=>{
+  if(op==="model_configuration_get")return structuredClone(current);
+  if(op!=="model_configuration_put")throw new Error("unexpected operation "+op);
+  const draft=p.body.configuration;
+  expect(p.body.expected_revision).toBe(current.revision);
+  assertModelConfigurationDto("ModelConfiguration",draft);
+  current=structuredClone({...draft,revision:current.revision+1});return current;
+ });
+ const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByText("读取模型配置"));
+ const fast=()=>screen.getByLabelText("日常陪伴 / 快速");
+ const deep=()=>screen.getByLabelText("日常陪伴 / 深度");
+ const save=()=>user.click(screen.getByText("保存配置与用途绑定"));
+ expect(fast()).toHaveValue("");
+ await user.selectOptions(deep(),"second");
+ await user.click(screen.getByText("加入当前模型至快速主模型"));
+ expect(fast()).toHaveValue(":inherit");
+ await user.selectOptions(fast(),":empty");
+ expect(fast()).toHaveAccessibleDescription(/留空.*待保存/);
+ await save();await screen.findByText(/已保存版本 1/);
+ expect(current.routing.rules).toContainEqual({purpose:"companion",lane:"fast",assignment:"manual_empty"});
+ expect(current.bindings.some((b:any)=>b.purpose==="companion"&&b.lane==="fast")).toBe(false);
+ await user.click(screen.getByText("读取模型配置"));
+ expect(fast()).toHaveValue(":empty");
+ expect(fast()).toHaveAccessibleDescription(/已留空.*不会自动分配/);
+ await user.selectOptions(screen.getByLabelText("选择配置"),"second");
+ await user.click(screen.getByText("加入当前模型至快速主模型"));
+ await user.click(screen.getByLabelText("快速设为首选 second"));
+ await user.click(screen.getByLabelText("快速移除主模型 local"));
+ expect(fast()).toHaveValue(":empty");expect(deep()).toHaveValue("second");
+ await save();await screen.findByText(/已保存版本 2/);
+ expect(current.routing.rules).toContainEqual({purpose:"companion",lane:"fast",assignment:"manual_empty"});
+ expect(current.bindings.filter((b:any)=>b.purpose==="companion")).toEqual([{purpose:"companion",lane:"deep",profile_id:"second"}]);
+ await user.selectOptions(fast(),"");
+ await save();await screen.findByText(/已保存版本 3/);
+ expect(current.routing.rules.some((rule:any)=>rule.purpose==="companion"&&rule.lane==="fast")).toBe(false);
+ expect(current.bindings.some((b:any)=>b.purpose==="companion"&&b.lane==="fast")).toBe(false);
+ await user.selectOptions(screen.getByLabelText("选择配置"),"local");
+ await user.click(screen.getByText("加入当前模型至快速主模型"));
+ expect(fast()).toHaveValue(":inherit");expect(deep()).toHaveValue("second");
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("manual_empty: a version conflict preserves the empty draft and disabled saved rule",async()=>{
+ const saved={...configuration,routing:{main_models:[],rules:[{purpose:"answer",lane:"fast",assignment:"disabled"}]}};
+ bridge.call.mockImplementation(async(op:string)=>{
+  if(op==="model_configuration_get")return saved;
+  if(op==="model_configuration_put")throw {status:409};
+  throw Error("unexpected call "+op);
+ });
+ window.addEventListener("archeaxis-model-configuration-saved",onSaved);
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByText("读取模型配置"));
+ const select=screen.getByLabelText("AI 回答 / 快速");
+ expect(select).toHaveValue(":disable");
+ await user.selectOptions(select,":empty");
+ await user.click(screen.getByText("保存配置与用途绑定"));
+ await screen.findByText(/保存被拒绝，请核对配置与版本/);
+ expect(select).toHaveValue(":empty");
+ expect(select).toHaveAccessibleDescription(/留空.*待保存/);
+ expect(saved.routing.rules[0].assignment).toBe("disabled");
+ expect(onSaved).not.toHaveBeenCalled();
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get","model_configuration_put"]);
+});
+
+it("manual_empty: explicit clear stops before resolve and before the legacy local route",async()=>{
+ const {resolveProductModel}=await import("../runtime/modelBinding");
+ for(const revision of [3,0]){
+  bridge.call.mockResolvedValueOnce({...configuration,revision,routing:{main_models:[],rules:[{purpose:"answer",lane:"fast",assignment:"manual_empty"}]}});
+  await expect(resolveProductModel("answer","fast")).rejects.toThrow("已留空");
+ }
+ expect(bridge.call.mock.calls).toEqual([["model_configuration_get"],["model_configuration_get"]]);
+});

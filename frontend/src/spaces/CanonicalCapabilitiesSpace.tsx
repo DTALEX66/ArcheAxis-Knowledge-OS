@@ -48,6 +48,14 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   const [activeTab, setActiveTab] = useState(selectedCapabilityId || detailLanding ? "details" : "catalog");
   const detailsHeading=useRef<HTMLHeadingElement>(null),leafHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
   const [query, setQuery] = useState("");
+  const [expandedFamilies,setExpandedFamilies] = useState<ReadonlySet<string>>(()=>new Set<string>());
+  function toggleFamily(id:string) {
+    setExpandedFamilies(previous=>{
+      const next=new Set(previous);
+      if(next.has(id))next.delete(id);else next.add(id);
+      return next;
+    });
+  }
   const catalogSearch = useRef<HTMLInputElement>(null);
   const catalogResults=useRef<HTMLElement>(null);
   // The actual user query/filter changes only. Keep retained detail and opener.
@@ -71,7 +79,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     const list=catalogResults.current;
     const target=list?.querySelector<HTMLElement>(".org-step[open] [data-task-id] .org-entry-placement > summary")
       ??list?.querySelector<HTMLElement>(".org-branch .org-step > summary")
-      ??list?.querySelector<HTMLElement>(".org-area-card,button[data-entry-id]");
+      ??list?.querySelector<HTMLElement>(".org-area-card,.capability-family-group > summary,button[data-entry-id]");
     if(!target)return;
     event.preventDefault();
     target.focus({preventScroll:true});
@@ -190,6 +198,9 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
 
   const visible = CAPABILITY_NAVIGATION_ENTRIES.filter((entry) => (navigationEntryMatches(entry, query) || Boolean(query.trim() && capabilityDesignDetails(entry.entry_id, query).length))
     && (category === "all" || category === "design" || capabilityPresentation(entry.capability).group === category));
+  // Ordinary browsing starts with the position directory and compact family headers.
+  // Search and explicit categories continue to present matching cards directly.
+  const compactFamilies=category==="all"&&!query.trim();
   const futureMatches = category === "future" ? countFutureMatches(query) : 0;
   const selectedTask=selectedTaskId?capabilityTasks.flatMap(group=>group.rows).find(row=>row.id===selectedTaskId&&row.capability?.atlas.capability_id===selected?.atlas.capability_id):undefined;
   const destination = selected ? getCapabilityDestination(selected) : undefined;
@@ -220,7 +231,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   const absorption = selected ? absorptionClassification(selected.atlas.capability_id) : null;
   const catalog = <div className="space-section-region" data-section="catalog" tabIndex={-1} aria-label="能力目录与搜索">
     <div className="stitch-capability-browser">
-      <section className="stitch-capability-controls" aria-label="能力筛选与状态">
+      <section className="stitch-capability-controls" data-context-surface="capability" data-context-identity={"catalog-"+category} aria-label="能力筛选与状态">
         <Toolbar label="能力目录筛选" className="capability-search-toolbar">
           <div className="capability-query">
             <AaosField label="查找能力" ref={catalogSearch} value={query} onKeyDown={searchKey}
@@ -229,7 +240,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
                 if(next!==query)resetCatalogResults();
                 setQuery(next);
               }} placeholder="名称、任务、原编号或依赖"/>
-            {query && <button type="button" aria-label="清空能力搜索" title="清空搜索" onClick={clearSearch}>
+            {query && <button type="button" aria-label="清空能力搜索" data-context-command="filter" data-context-label="清空能力搜索" title="清空搜索" onClick={clearSearch}>
               <X size={17} aria-hidden="true"/>
             </button>}
           </div>
@@ -252,8 +263,20 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     {(category === "all" || (category === "future" && futureMatches > 0)) && <CapabilityTaskIndex onOpenExchangeSection={onOpenExchangeSection} onOpenQualification={onOpenQualification} key={category + ":" + (catalogLink?.sequence ?? 0)} linkedId={category === "all" ? catalogLink?.id : undefined} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
       fixedSource={category === "future" ? "未来扩展" : undefined} onDetails={openDetails} onDiscoveryFilterChange={resetCatalogResults}/>}
     {!visible.length && category !== "all" && (category !== "future" || futureMatches === 0) ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
-    <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;const FamilyGlyph=capabilityFamilyGlyphs[navigationEntry.entry_id] ?? Layers;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
-      <button data-entry-id={navigationEntry.entry_id} data-context-command="details" data-context-label="查看能力详情" onClick={event => openDetails(navigationEntry.capability,event.currentTarget)}>
+    {compactFamilies?<h3 className="capability-family-browser-title">按能力族浏览 · {visible.length} 个能力族</h3>:null}
+    <ul className={compactFamilies?"capability-family-browser":`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;const FamilyGlyph=capabilityFamilyGlyphs[navigationEntry.entry_id] ?? Layers;return <li key={navigationEntry.entry_id} data-context-surface="capability" data-context-identity={navigationEntry.entry_id} data-capability-state={view.group}>
+      {compactFamilies?<details className="capability-family-group" open={expandedFamilies.has(navigationEntry.entry_id)}>
+        <summary data-context-command="view" data-context-label={expandedFamilies.has(navigationEntry.entry_id)?"收起能力族":"展开能力族"}
+          onClick={event=>{event.preventDefault();toggleFamily(navigationEntry.entry_id);}}>
+          <span className="capability-family-name">{navigationEntry.label}</span>
+          <small>{view.group==="extension"?"可选适配器 · ":""}{details.length} 条设计细项 · {statusFor(navigationEntry.capability)}</small>
+        </summary>
+        <div className="capability-family-group-body">
+          <p>{view.purpose}</p>
+          <Button variant="secondary" data-entry-id={navigationEntry.entry_id} data-context-command={view.group==="future"?undefined:"details"} data-context-label="查看能力详情" aria-label={navigationEntry.label+" · "+(view.group==="future"?"查看规划":"查看详情")} onClick={event=>openDetails(navigationEntry.capability,event.currentTarget)}>{view.group==="future"?"查看规划":"查看详情"} →</Button>
+        </div>
+      </details>:<>
+      <button data-entry-id={navigationEntry.entry_id} data-context-command={view.group==="future"?undefined:"details"} data-context-label="查看能力详情" onClick={event => openDetails(navigationEntry.capability,event.currentTarget)}>
         <span className="capability-family-glyph" aria-hidden="true"><FamilyGlyph size={34} strokeWidth={1.65}/></span>
         <b>{navigationEntry.label}</b><span>{view.purpose}</span><small>{view.group === "extension" && "可选适配器 · "}{details.length} 条设计细项</small><span className="capability-card-action">{view.group === "future" ? "查看规划" : "查看详情"} →</span>
       </button>
@@ -263,16 +286,18 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         <ul>{(category === "design" ? preview : preview.slice(0, 6)).map(item => <li key={item}>{capabilityDetailText(item)}</li>)}</ul>
         {category !== "design" && preview.length > 6 ? <small>另有 {preview.length - 6} 条命中项，可在全部设计细项中查看。</small> : null}
       </section> : null}
+      </>}
     </li>;})}</ul></section></div>
   </div>;
 
   const runtimeHealth=selected && selected.implementation.runtime_capabilities.length > 0 ? <div className="capability-actions capability-health">
-    <Button variant="secondary" onClick={() => void refresh()}>刷新当前健康与权限</Button>
+    <Button variant="secondary" data-context-command={capabilityPresentation(selected).group==="future"?undefined:"refresh"} data-context-label="刷新当前健康与权限" onClick={() => void refresh()}>刷新当前健康与权限</Button>
     {message && <StatusBanner tone={failureReason ? "warning" : "info"}>{message}</StatusBanner>}
     {failureReason && <p className="state-reason">{failureReason}</p>}
     {failure && <RawReceiptButton label="能力权限读取失败" payload={failure.origin}/>}
   </div>:null;
-  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id+":"+(selectedTaskId??"")} aria-label="能力详情" className="capability-detail-layout">
+  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id+":"+(selectedTaskId??"")} aria-label="能力详情" className="capability-detail-layout"
+    data-context-surface="capability" data-context-identity={selectedTask?.id??selected.atlas.capability_id}>
     <section className="capability-detail-main" aria-label="能力用途和入口">
     <header className="capability-detail-heading">
       <DetailIcon size={32} strokeWidth={1.65} aria-hidden="true"/>
@@ -287,7 +312,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     <p className="capability-state-badge">{statusFor(selected)}</p></div>
     <p className="capability-next-step">下一步：{getCapabilityNextStep(selected, Boolean(onOpenPage))}</p>
     <div className="capability-detail-cta">{hasDestination
-      ? <Button variant="primary" onClick={() => {
+      ? <Button variant="primary" data-context-command={capabilityPresentation(selected).group==="future"?undefined:"open"} data-context-label="打开已有产品入口" onClick={() => {
           if (backupDestination) backupDestination("workspace");
           else if (pageDestination && onOpenPage) onOpenPage(pageDestination);
           else if (destination) onNavigate(destination);
@@ -334,6 +359,12 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     </details>
     </section>
     <Panel title="权限与来源证据" className="capability-detail-inspector">
+      <dl className="capability-qualification-summary">
+        <div><dt>核对范围</dt><dd>{selectedTask?"细项及所属能力":"能力族"}</dd></div>
+        <div><dt>运行检测项</dt><dd>{selected.implementation.runtime_capabilities.length} 项</dd></div>
+        <div><dt>当前权限</dt><dd>{selected.implementation.runtime_capabilities.length?permissionState:"未列检测项"}</dd></div>
+        <div><dt>单项资格</dt><dd>{capabilityPresentation(selected).group==="future"?"尚在规划":"需独立验证"}</dd></div>
+      </dl>
       {selected.implementation.runtime_capabilities.length === 0 ? <p className="capability-inspector-note">目录未列运行检测项，不据此推定当前运行可用。</p> : null}
     {selected.implementation.runtime_capabilities.length > 0 && <details className="capability-runtime-details">
       <summary>查看各项权限 · {permissionState}</summary>
@@ -374,7 +405,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     </Panel>
   </article> : <EmptyState compact headingLevel={3} icon={Layers} title="尚未选择能力"
     description="先按名称、编号或任务查找能力，再查看来源、可用条件和验证状态。"
-    action={<Button variant="primary" onClick={returnToCatalog}>返回能力目录</Button>}/>}</div>;
+    action={<Button variant="primary" data-context-surface="capability-return" data-context-command="open" onClick={returnToCatalog}>返回能力目录</Button>}/>}</div>;
 
   return <TabsPrimitive.Root orientation="vertical" value={activeTab} onValueChange={changeTab} activationMode="manual"
     onFocusCapture={event=>{

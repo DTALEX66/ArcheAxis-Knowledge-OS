@@ -797,12 +797,12 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     }
   },[retest]);
 
-  return <section aria-label="知识到机器回答" className="ui-machine-answer" data-retest-failure={retestFailure?JSON.stringify(retestFailure):undefined}>
+  return <section aria-label="知识到机器回答" className="ui-machine-answer" data-context-surface="machine-answers" data-context-identity={JSON.stringify([knowledgeId,correction?.failed_task_id,pendingEntries().map(entry=>entry.journal_id)])} data-retest-failure={retestFailure?JSON.stringify(retestFailure):undefined}>
     {answerFailure!=null?<RawReceiptButton label="回答失败脱敏诊断" payload={answerFailure}/>:null}
     {retestFailure?<RawReceiptButton label="复测失败脱敏诊断" payload={retestFailure}/>:null}
     {admissionRefusal?<section aria-label="恢复授权拒绝" data-context-admission-refusal={JSON.stringify(admissionRefusal)}><p>恢复后旧授权已隔离，本次未执行，历史执行尚未核实。</p><RawReceiptButton label="恢复授权拒绝回执" payload={admissionRefusal}/></section>:null}
     {withheld ? <><p>请先核对未发布记录。</p><button disabled={busy||!withheldAudit||!working} onClick={()=>void finishWithheld()}>结束已执行但未发布的请求，保留草稿</button></> : null}
-    {working&&hasPendingOwner()?<><button disabled={working.status!=="ready"} onClick={()=>void cancelMachine()}>请求取消本次本地生成</button><button disabled={busy||working.status!=="ready"} onClick={()=>void inspectFailure()}>检查上次调用结果</button></>:null}
+    {working&&hasPendingOwner()?<><button data-context-command="cancel" data-context-confirm="请求取消当前本地生成，保留原任务记录。请以取消回执为准。" data-context-disabled={pendingEntries().length!==1} data-context-reason="请先核对唯一的待处理请求" disabled={working.status!=="ready"} onClick={()=>void cancelMachine()}>请求取消本次本地生成</button><button data-context-command="inspect" disabled={busy||working.status!=="ready"} onClick={()=>void inspectFailure()}>检查上次调用结果</button></>:null}
     {withheldAudit?.failed?<button disabled={busy||!working} onClick={()=>void finishWithheld()}>结束失败请求，保留草稿</button>:null}
     {answer&&candidate&&retest?<section className="journey-review" aria-label="独立复测结果对照" tabIndex={-1} ref={comparison}>
       <div className="journey-current journey-review-header">
@@ -816,8 +816,9 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
       </div>
       <div className="journey-current">
         <strong>请人工比较两次回答。</strong>
+        <p>独立复测已记录；结果证据不等于评测通过，请核对对应人工评阅。</p>
         <p>复测可以使用获准的纠正内容。同题答对后，还要用新问题检验能否独立运用。</p>
-        <div className="ai-grant-actions">
+        <div className="ai-grant-actions" role="group" aria-label="独立复测结果证据">
           <details><summary>核对复测知识</summary><code aria-label="复测使用的知识" title={String(retest.knowledge_id)}>{compactIdentity(String(retest.knowledge_id))}</code></details>
           <RawReceiptButton label="独立复测请求与结果" visibleLabel="查看本次复测记录" payload={{requestRecord:retestTask,answerResult:retest}} />
         </div>
@@ -833,8 +834,8 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         if(!editedQuestion.current)setQuestion(entry.body.question);
         setMaxTokens(entry.body.max_tokens===4096?4096:2048);setRestoredPending(true);setUncertain(true);
       }}><option value="">选择一条请求核对</option>{Object.values(working.state.pending_machine??{}).filter(entry=>entry.owner_knowledge_id===knowledgeId).map(entry=><option key={entry.journal_id} value={entry.journal_id}>{entry.operation==="answer"?"回答":"复测"} · {entry.body.question.slice(0,80)}</option>)}</select></label>:null}
-    <button disabled={busy} onClick={() => void readHistory()}>查看回答与复测历史</button>
-    <ul aria-label="已保存的回答与复测">{history.filter(row => ["runtime.answer","runtime.evaluation.failed","runtime.retest","runtime.execution.withheld"].includes(row.scope)).map(row => <li key={row.task_id} data-task-id={row.task_id}><span>{row.scope === "runtime.execution.withheld" ? "已执行但未发布" : row.scope === "runtime.evaluation.failed" ? "使用者纠正" : row.scope === "runtime.retest" ? "复测" : "回答"} · {row.scope === "runtime.evaluation.failed" ? "已记录" : row.outcome === "succeeded" ? "已完成" : row.outcome === "failed" ? "失败" : "未测评"} · {machineTime(row.recorded_at)}</span>{machineExcerpt(row)&&<p title={row.model_version}>{machineExcerpt(row)}</p>}<button disabled={busy} onClick={() => void restoreHistory(row)}>{row.scope === "runtime.execution.withheld" ? "查看未显示结果的请求" : row.scope === "runtime.evaluation.failed" ? "查看人工核对记录" : row.scope === "runtime.retest" ? "查看独立复测" : "查看原回答"}</button></li>)}</ul>
+    <button data-context-command="history" disabled={busy} onClick={() => void readHistory()}>查看回答与复测历史</button>
+    <ul aria-label="已保存的回答与复测">{history.filter(row => ["runtime.answer","runtime.evaluation.failed","runtime.retest","runtime.execution.withheld"].includes(row.scope)).map(row => <li key={row.task_id} data-task-id={row.task_id} data-context-surface="machine-result" data-context-identity={row.task_id}><span>{row.scope === "runtime.execution.withheld" ? "已执行但未发布" : row.scope === "runtime.evaluation.failed" ? "使用者纠正" : row.scope === "runtime.retest" ? "复测" : "回答"} · {row.scope === "runtime.evaluation.failed" ? "已记录" : row.outcome === "succeeded" ? "已完成" : row.outcome === "failed" ? "失败" : "未测评"} · {machineTime(row.recorded_at)}</span>{machineExcerpt(row)&&<p title={row.model_version}>{machineExcerpt(row)}</p>}<button data-context-command="details" disabled={busy} onClick={() => void restoreHistory(row)}>{row.scope === "runtime.execution.withheld" ? "查看未显示结果的请求" : row.scope === "runtime.evaluation.failed" ? "查看人工核对记录" : row.scope === "runtime.retest" ? "查看独立复测" : "查看原回答"}</button></li>)}</ul>
     {cursor ? <button disabled={busy} onClick={() => void readHistory(true)}>读取更多任务</button> : null}
     {uncertain && !message ? <p>请先检查上次调用结果，避免重复运行。</p> : null}
     </details>
@@ -869,7 +870,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
 
 
       <RawReceiptButton label="任务、模型与用量详细信息" payload={{task,answer:answer.answer}} />
-      {!correction && <p id={dirtyOwner + "-correction-guide"}>把正确做法写进“正确答案”。审核通过并授权后，模型可在复测时使用它。“具体错误依据”只用于审核记录。</p>}
+      {!correction && <><h4>纠正依据</h4><p id={dirtyOwner + "-correction-guide"}>把正确做法写进“正确答案”。审核通过并授权后，模型可在复测时使用它。“具体错误依据”只用于审核记录。</p></>}
       <label>正确答案 <textarea aria-describedby={correction ? undefined : dirtyOwner + "-correction-guide"} value={corrected} disabled={busy || !!correction} onChange={event => setCorrected(event.target.value)} /></label>
       <label>具体错误依据 <textarea aria-describedby={correction ? undefined : dirtyOwner + "-correction-guide"} value={note} disabled={busy || !!correction} onChange={event => setNote(event.target.value)} /></label>
       <label>纠正提交者 <input value={correctionAuthor} disabled={busy || !!correction} onChange={event => setCorrectionAuthor(event.target.value)} /></label>
@@ -893,15 +894,15 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         <RawReceiptButton label="机器纠正候选回执" payload={correction} />
         {!candidate ? <button disabled={busy} onClick={() => void reloadCandidate()}>重新读取纠正候选</button> : null}
       </> : null}
-      {candidate ? <section aria-label="纠正候选审核">
+      {candidate ? <section aria-label="纠正候选审核" data-context-surface="correction" data-context-identity={JSON.stringify([candidate.knowledge_id,candidate.version,successor?.id])}>
         <h4>真人审核与决定</h4>
         <label>审核者 <input value={reviewer} disabled={busy} onChange={event => setReviewer(event.target.value)} /></label>
         <label>审核依据 <textarea value={reviewNote} disabled={busy} onChange={event => setReviewNote(event.target.value)} /></label>
         <button disabled={busy || candidate.status !== "candidate" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("accepted")}>接受纠正知识</button>
         <button disabled={busy || candidate.status !== "candidate" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("rejected")}>拒绝纠正候选</button>
-        <button disabled={busy} onClick={() => void reloadCandidate()}>重新读取审核版本</button>
+        <button data-context-command="refresh" disabled={busy} onClick={() => void reloadCandidate()}>重新读取审核版本</button>
         <button disabled={busy || originalHasSuccessors || candidate.status !== "accepted" || !reviewer.trim() || !reviewNote.trim()} onClick={() => void reviewCorrection("deprecated")}>撤回已接受纠正（标记为弃用）</button>
-        {!retest?<button disabled={busy||uncertain||restoredPending||Boolean(frozenRetest.current)} onClick={()=>void loadRetestSuccessors()}>读取纠正后继</button>:null}
+        {!retest?<button data-context-command="review" disabled={busy||uncertain||restoredPending||Boolean(frozenRetest.current)} onClick={()=>void loadRetestSuccessors()}>读取纠正后继</button>:null}
         {successors?.length&&!retest?<ul aria-label="可复测的纠正后继">{successors.map((option,index)=><li key={option.id}>
           <button disabled={busy||uncertain||Boolean(frozenRetest.current)} title={option.id} aria-pressed={successor?.id===option.id} onClick={()=>{setSuccessor(option);onRetestTarget?.(option.id);}}>选择后继复测 {option.id.length>20?`第 ${index+1} 项 · `:""}{compactIdentity(option.id)}</button>
           <p title={option.version}>修订 {compactIdentity(option.version)}
@@ -909,9 +910,10 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
           </p><pre>{option.body}</pre>
         </li>)}</ul>:null}
         {(successor||(candidate.status === "accepted"&&!originalHasSuccessors)||retest) ? <>
-
+          <h4>独立复测</h4>
+          <p>{retest?"已记录复测结果，评测结论仍需核对。":"复测需独立授权，接受纠正不代表已复测。"}</p>
           {!retest&&targetNeedsGrant&&!targetGrant ? <p>请先为纠正后的知识授权复测。</p> : null}
-          <button disabled={retestDisabled} onClick={() => void runIndependentRetest()}>{retest ? "独立复测已记录" : frozenRetest.current ? "重试上次复测" : "以已接受纠正知识运行独立复测"}</button>
+          <button data-context-command={retest?undefined:"revisit"} data-context-focus="" data-context-label="定位独立复测入口" data-context-reason={targetNeedsGrant&&!targetGrant?"需先单独授权复测":"请先核对复测条件和当前请求"} disabled={retestDisabled} onClick={() => void runIndependentRetest()}>{retest ? "独立复测已记录" : frozenRetest.current ? "重试上次复测" : "以已接受纠正知识运行独立复测"}</button>
         </> : null}
 
       </section> : null}

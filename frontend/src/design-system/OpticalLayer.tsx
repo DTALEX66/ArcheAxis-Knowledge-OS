@@ -220,6 +220,9 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
     let opening=false;
     const startVideo=()=>{
       if(opening||video||disposed||failedVideo)return;
+      // Both builtin and custom videos use the existing poster while motion is
+      // unavailable. In particular, don't acquire a local Blob just to pause it.
+      if(!canPlay()){stopVideo();return;}
       opening=true;root.dataset.wallpaperVideoState='loading';
       void (async()=>{
         let mediaSource:string;
@@ -228,8 +231,13 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
           mediaSource=builtin.video;
         }else{
           const blob=await getWallpaperVideo(f.videoId??'');
-          if(!blob||await wallpaperVideoType(blob)!==blob.type)throw Error('asset');
-          if(disposed)return;
+          if(!canPlay()){stopVideo();return;}
+          if(!blob)throw Error('asset');
+          const type=await wallpaperVideoType(blob);
+          // Visibility/accessibility may change while the owned Blob is read or
+          // its media type checked. Never allocate a decoder after suspension.
+          if(!canPlay()){stopVideo();return;}
+          if(type!==blob.type)throw Error('asset');
           videoUrl=URL.createObjectURL(blob); mediaSource=videoUrl;
         }
         if(disposed)return;
@@ -248,12 +256,17 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
           }
           resume();
         };video.src=mediaSource;
-      })().catch(failVideo);
+      })().catch(failVideo).finally(()=>{
+        opening=false;
+        // If the preference briefly changed between async completion and
+        // settlement, resume one deferred load when it is playable again.
+        if(!video&&canPlay())resume();
+      });
     };
     if(dynamic){
       document.addEventListener('visibilitychange',resume);still.addEventListener('change',resume);
       if(builtinId&&!builtin?.video){failVideo();}
-      else if(builtinId&&!canPlay()){stopVideo();}
+      else if(!canPlay()){stopVideo();}
       else startVideo();
     }
     refresh(); window.addEventListener('resize',resize);

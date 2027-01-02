@@ -125,12 +125,12 @@ function ReviewEditor({document:doc,disabled,scope}: Props & {scope:ReviewScope}
   const subtitle = review?.locations[0] && reviewSubtitleLabel(review.locations[0].position);
   const checked=review?.status==="checked";
   const editing=review?.status==="pending" || review?.status==="needs_review";
-  return <details className="material-review"><summary>校对这份资料 · 第 {doc.version} 版</summary>
+  return <details className="material-review" data-context-surface="material-review" data-context-identity={JSON.stringify([scope.restore_epoch,doc.document_id,doc.version,doc.content_sha256,issue,review?.revision,target?.anchor_id,...pins.map(pin=>pin.anchor_id)])}><summary data-context-command="inspect" data-context-label="展开或收起校对">校对这份资料 · 第 {doc.version} 版</summary>
     <fieldset disabled={busy}>
       <label>疑点名称 <input maxLength={120} value={name} placeholder="例如 泵压" onChange={e=>{
         setName(e.target.value);setReview(null);setMessage("");
       }}/></label>
-      <button type="button" disabled={!name.trim()} onClick={()=>void run(load)}>读取或登记疑点</button>
+      <button type="button" data-context-command="inspect" data-context-reason="请先输入疑点名称" disabled={!name.trim()} onClick={()=>void run(load)}>读取或登记疑点</button>
       {review && <fieldset disabled={disabled} key={issue+":"+review.revision}>
         <legend>{labels[review.status]}</legend>
         {!d ? <>
@@ -143,25 +143,25 @@ function ReviewEditor({document:doc,disabled,scope}: Props & {scope:ReviewScope}
         </> : <>
           <p>{d.subject} · {d.unit} · {d.target.origin}</p>
           {subtitle && <p>{subtitle}</p>}
-          <blockquote>{d.target.quote}</blockquote>
+          <blockquote data-context-copy="复制待核原文">{d.target.quote}</blockquote>
           {editing ? <>
             <p>从两家独立来源选取含相同主题和单位的引文。每份原件须保留原始 https 地址。</p>
             {!!evidence.length && <div className="review-sources">
               {evidence.map((p,i)=><Evidence key={i} index={i} sources={sources} pin={p} onChange={next=>setEvidence(prev=>prev.map((v,j)=>i===j ? next:v))}/>)}
             </div>}
-            {evidence.length<8 && <button type="button" onClick={()=>setEvidence(prev=>[...prev,null])}>添加证据</button>}
+            {evidence.length<8 && <button type="button" data-context-command="edit" onClick={()=>setEvidence(prev=>[...prev,null])}>添加证据</button>}
             {!!evidence.length && <button type="button" onClick={()=>setEvidence(prev=>prev.slice(0,-1))}>移除最后一份</button>}
-            <button className="review-submit" type="button" disabled={incomplete||!pins.length} onClick={()=>void run(()=>write("checked"))}>我已核对这些证据</button>
+            <button className="review-submit" type="button" data-context-command="verify" data-context-reason="请选择完整证据并核对编辑权限" data-context-confirm="记录你已经核对所选的固定证据。此操作不会替你判断证据是否独立。" disabled={incomplete||!pins.length} onClick={()=>void run(()=>write("checked"))}>我已核对这些证据</button>
           </> : d.evidence.map((p,i)=><p key={p.anchor_id}>证据 {i+1} · {p.origin} · {p.quote}</p>)}
           {checked && pins.length>=2 && <>
-            <button className="review-submit" type="button" onClick={()=>void run(()=>write("confirmed"))}>确认保留原文</button>
+            <button className="review-submit" type="button" data-context-command="verify" data-context-confirm="确认已核对至少两份独立来源，并为此固定版本记录保留原文的决定。" onClick={()=>void run(()=>write("confirmed"))}>确认保留原文</button>
             <label>修订意见 <textarea value={note} onChange={e=>setNote(e.target.value)}/></label>
             <button type="button" disabled={!note.trim()} onClick={()=>void run(()=>write("revised"))}>另记修订意见</button>
           </>}
           {checked && pins.length<2 && <p>还缺一份独立证据，请返回待复核补充。</p>}
           {review.status==="revised" && <p>修订意见 · {d.note}</p>}
           {review.confirmed_for_course && <p>建课时可按疑点名称「{name.trim()}」选择本版决定。</p>}
-          <button type="button" disabled={incomplete} onClick={()=>void run(()=>write("pending"))}>{editing?"保存待复核":"返回待复核"}</button>
+          <button type="button" data-context-command={editing?"save":"undo"} data-context-confirm={editing?undefined:"将当前决定转回待复核，保留已有证据。"} disabled={incomplete} onClick={()=>void run(()=>write("pending"))}>{editing?"保存待复核":"返回待复核"}</button>
         </>}
       </fieldset>}
     </fieldset>

@@ -616,6 +616,32 @@ describe("folder ingest", () => {
     await waitFor(()=>expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("已入队 2"));fireEvent.click(screen.getByRole("button",{name:"开始处理本批文件"}));await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1));fireEvent.click(screen.getByRole("button",{name:"停止"}));
     const p=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];await act(async()=>{ack.resolve(await fixture("job_execute",p));});await screen.findByText("已成功",{exact:true});expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("已入队 1");
   });
+  it.each(["queued","succeeded"])("ASR partial: folder %s status alone cannot confirm a full transcript", async state=>{
+    enqueueState=state;
+    upload([picked("册/a.wav"),picked("册/b.md")]);
+    if(state==="queued"){
+      await waitFor(()=>expect(screen.getByRole("button",{name:"开始处理本批文件"})).toBeEnabled());
+      fireEvent.click(screen.getByRole("button",{name:"开始处理本批文件"}));
+    }
+    await waitFor(()=>expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("原件已保管 2 · 已成功 1 · 媒体结果待核对 1"));
+    const audio=screen.getByText("a.wav").closest("tr")!;
+    expect(audio).not.toHaveTextContent("已成功");
+    fireEvent.click(within(audio).getByRole("button",{name:"打开并核对媒体结果"}));
+    expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),`folder-transcribe-${HASH}`,HASH);
+    expect(bridge.call.mock.calls.some(([op])=>op==="job_output")).toBe(false);
+  });
+  it("ASR partial: saved folder history keeps the source and media result without assuming coverage",async()=>{
+    const pin={batch_id:"past",workspace_id:"w",restore_epoch:"e",ordinal:0,source_id:"voice",source_revision:HASH};
+    bridge.call.mockResolvedValueOnce({...pin,folder_label:"册",expected_members:1,registered_members:1,complete:true,next_ordinal:null,
+      members:[{...pin,relative_path:"a.wav",byte_length:1,job_id:"saved",job_state:"succeeded",kind:"transcribe",disposition:"pending"}]});
+    view.rerender(<FolderIngest onOpenSource={bridge.open} requestedBatch={pin}/>);
+    fireEvent.click(screen.getByRole("button",{name:"读取当前原件所在批次"}));
+    await screen.findByText("a.wav");
+    expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("原件已保管 1 · 媒体结果待核对 1");
+    fireEvent.click(screen.getByRole("button",{name:"打开并核对媒体结果"}));
+    expect(bridge.open).toHaveBeenCalledWith("voice","saved",HASH);
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["ingest_batch_get"]);
+  });
   it("successful locate passes real source and saved job, original-only locate carries no invented job",async()=>{
     enqueueState="succeeded";upload([picked("册/a.md"),picked("册/original.bin")]);await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("已成功 1 · 仅保管 1"));fireEvent.click(await screen.findByRole("button",{name:"打开成功产物与来源"}));expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),`folder-text-${HASH}`,HASH);fireEvent.click(screen.getByRole("button",{name:"打开保留原件"}));expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),undefined,HASH);expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(0);
   });

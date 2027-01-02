@@ -16,6 +16,7 @@ the policy tests below check that the calls still happen.
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib.util
 import os
 import threading
@@ -122,13 +123,15 @@ def _fake_browser(page, state: dict):
 
 def _served(box: Path, final_url: str = "https://elsewhere.example/page") -> dict:
     snapshot = box / "snapshot.html"
-    snapshot.write_bytes(b"<p>served</p>")
+    served_body = b"<p>served</p>"
+    snapshot.write_bytes(served_body)
     return {
         "engine": webpage.ENGINE,
         "engine_version": webpage.ENGINE_VERSION,
         "final_url": final_url,
         "http_status": 200,
-        "snapshot": {"path": str(snapshot), "sha256": "a" * 64, "bytes": 13},
+        "snapshot": {"path": str(snapshot), "sha256": hashlib.sha256(served_body).hexdigest(),
+                     "bytes": len(served_body)},
         "fetched_at": "2026-10-07T00:00:00+00:00",
         "loss_receipt": {"params": {}},
     }
@@ -192,6 +195,54 @@ class RenderPolicyTests(unittest.TestCase):
 
         self.assertEqual(checked[-1], "swapped.example")
         self.assertEqual(len(page.gotos), 1, "the browser did navigate, and the landing was re-checked")
+
+
+class RenderProvenanceTests(unittest.TestCase):
+    def test_browser_landing_keeps_separate_url_status_and_digest(self):
+        class NavigationPage(FakePage):
+            def goto(self, url, **kwargs):
+                super().goto(url, **kwargs)
+                return type("Navigation", (), {"url": self.url, "status": 203})()
+
+        for later_navigation in (False, True):
+            with self.subTest(later_navigation=later_navigation), TemporaryDirectory() as box:
+                page = NavigationPage([1000, 1000], url="https://rendered.example/page")
+                initial_evaluate = page.evaluate
+                def evaluate(script):
+                    if later_navigation:
+                        page.url = "https://later.example/article"
+                    return initial_evaluate(script)
+                page.evaluate = evaluate
+                checked = []
+                with mock.patch.object(webpage, "public_addresses", lambda host: checked.append(host)), \
+                        mock.patch.object(webpage, "_browser", _fake_browser(page, {})), \
+                        mock.patch.object(webpage, "fetch", return_value=_served(Path(box))):
+                    result = webpage.render("https://example.com/page", Path(box))
+                self.assertEqual(result["final_url"], "https://elsewhere.example/page")
+                self.assertEqual(result["http_status"], 200)
+                self.assertEqual(result["rendered"]["final_url"], page.url)
+                self.assertEqual(result["rendered"]["navigation_http_status"],
+                                 None if later_navigation else 203)
+                self.assertIn("rendered.example", checked)
+                if later_navigation:
+                    self.assertIn("later.example", checked)
+                self.assertEqual(result["rendered"]["sha256"],
+                                 webpage._sha256(Path(result["rendered"]["path"])))
+                self.assertNotEqual(result["rendered"]["sha256"], result["snapshot"]["sha256"])
+
+    def test_url_change_during_dom_capture_refuses_misattribution(self):
+        class MovingPage(FakePage):
+            def content(self):
+                self.url = "https://changed.example/elsewhere"
+                return super().content()
+
+        with TemporaryDirectory() as box, \
+                mock.patch.object(webpage, "public_addresses", return_value=["93.184.216.34"]), \
+                mock.patch.object(webpage, "_browser", _fake_browser(MovingPage([1000, 1000]), {})), \
+                mock.patch.object(webpage, "fetch", return_value=_served(Path(box))):
+            with self.assertRaisesRegex(RuntimeError, "URL changed"):
+                webpage.render("https://example.com/page", Path(box))
+            self.assertFalse((Path(box) / "rendered.html").exists())
 
 
 class RenderLifecycleTests(unittest.TestCase):
@@ -272,25 +323,79 @@ class ScrollBudgetTests(unittest.TestCase):
         self.assertEqual(coverage["final_scroll_height"], 1000)
 
 
+class CaptureByteIdentityTests(unittest.TestCase):
+    def test_fetch_digest_is_of_captured_bytes_not_a_later_same_size_file(self):
+        declared = b"<p>one</p>"
+        replaced = b"<p>two</p>"
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.geturl.return_value = "https://example.com/page"
+        response.status = 200
+        response.headers = {"Content-Type": "text/html"}
+        response.read.side_effect = [declared, b""]
+        write_bytes = Path.write_bytes
+
+        def replace_after_write(path, body):
+            size = write_bytes(path, body)
+            if path.name == "snapshot.html":
+                write_bytes(path, replaced)
+            return size
+
+        with TemporaryDirectory() as box, \
+                mock.patch.object(webpage, "public_addresses", return_value=["93.184.216.34"]), \
+                mock.patch.object(webpage, "checked_open", return_value=response), \
+                mock.patch.object(Path, "write_bytes", replace_after_write):
+            capture = webpage.fetch("https://example.com/page", Path(box))
+            self.assertEqual(Path(capture["snapshot"]["path"]).read_bytes(), replaced)
+        self.assertEqual(capture["snapshot"]["sha256"], hashlib.sha256(declared).hexdigest())
+        self.assertEqual(capture["snapshot"]["bytes"], len(declared))
+
+    def test_render_digest_is_of_captured_dom_not_a_later_same_size_file(self):
+        dom = PAGE.encode("utf-8")
+        replaced = b"X" + dom[1:]
+        page = FakePage([1000, 1000])
+        write_bytes = Path.write_bytes
+
+        def replace_after_write(path, body):
+            size = write_bytes(path, body)
+            if path.name == "rendered.html":
+                write_bytes(path, replaced)
+            return size
+
+        with TemporaryDirectory() as box, \
+                mock.patch.object(webpage, "public_addresses", return_value=["93.184.216.34"]), \
+                mock.patch.object(webpage, "_browser", _fake_browser(page, {})), \
+                mock.patch.object(webpage, "fetch", return_value=_served(Path(box))), \
+                mock.patch.object(Path, "write_bytes", replace_after_write):
+            capture = webpage.render("https://example.com/page", Path(box))
+            self.assertEqual(Path(capture["rendered"]["path"]).read_bytes(), replaced)
+        self.assertEqual(capture["rendered"]["sha256"], hashlib.sha256(dom).hexdigest())
+        self.assertEqual(capture["rendered"]["bytes"], len(dom))
+
+
 class DriverRenderTests(unittest.TestCase):
     @staticmethod
     def _capture(out_dir: Path) -> dict:
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "rendered.html").write_text(PAGE, encoding="utf-8")
+        (out_dir / "rendered.html").write_bytes(PAGE.encode("utf-8"))
+        (out_dir / "snapshot.html").write_bytes(b"<p>served</p>")
         return {
             "engine": webpage.ENGINE,
             "engine_version": webpage.ENGINE_VERSION,
             "final_url": "https://example.com/page",
             "http_status": 200,
             "title": "rendered proof",
-            "snapshot": {"path": str(out_dir / "snapshot.html"), "sha256": "s" * 64, "bytes": 13},
+            "snapshot": {"path": str(out_dir / "snapshot.html"),
+                         "sha256": hashlib.sha256(b"<p>served</p>").hexdigest(), "bytes": 13},
             "rendered": {
                 "path": str(out_dir / "rendered.html"),
                 "text_path": str(out_dir / "rendered-text.txt"),
-                "sha256": "r" * 64,
+                "sha256": hashlib.sha256(PAGE.encode("utf-8")).hexdigest(),
+                "final_url": "https://rendered.example/page",
+                "navigation_http_status": 203,
                 "bytes": len(PAGE.encode("utf-8")),
                 "text_chars": 900,
-                "rendered_at": "2026-10-07T00:00:00+00:00",
+                "rendered_at": "2026-10-07T00:01:00+00:00",
             },
             "fetched_at": "2026-10-07T00:00:00+00:00",
             "loss_receipt": {"params": {"scroll": {"scrolls": 2, "height_stabilized": True}}},
@@ -318,10 +423,80 @@ class DriverRenderTests(unittest.TestCase):
         self.assertEqual(path, "/api/v1/imports")
         self.assertEqual(base64.b64decode(body["content_base64"]).decode("utf-8"), PAGE,
                          "what is imported is the browser's reading, not the served bytes")
-        self.assertEqual(record["sha256"], "r" * 64)
-        self.assertEqual(record["served_sha256"], "s" * 64)
+        self.assertEqual(body["origin_ref"], "https://rendered.example/page")
+        self.assertEqual(body["received_at"], "2026-10-07T00:01:00+00:00")
+        self.assertEqual(record["final_url"], body["origin_ref"])
+        self.assertEqual(record["http_status"], 203)
+        self.assertEqual(record["received_at"], body["received_at"])
+        self.assertEqual(record["served_final_url"], "https://example.com/page")
+        self.assertEqual(record["served_http_status"], 200)
+        self.assertEqual(record["served_received_at"], "2026-10-07T00:00:00+00:00")
+        self.assertEqual(record["sha256"], hashlib.sha256(PAGE.encode("utf-8")).hexdigest())
+        self.assertEqual(record["served_sha256"], hashlib.sha256(b"<p>served</p>").hexdigest())
         self.assertEqual(record["title"], "rendered proof")
         self.assertEqual(record["scroll"], {"scrolls": 2, "height_stabilized": True})
+
+    def test_same_size_replacement_of_either_capture_refuses_before_core(self):
+        for render, replaced_kind in [(False, "snapshot"), (True, "rendered"), (True, "snapshot")]:
+            with self.subTest(render=render, replaced_kind=replaced_kind), TemporaryDirectory() as box:
+                def capture(url, out_dir, **kwargs):
+                    result = self._capture(out_dir)
+                    path = Path(result[replaced_kind]["path"])
+                    original = path.read_bytes()
+                    path.write_bytes(b"X" + original[1:])
+                    return result
+
+                calls = mock.Mock(return_value=(201, {"source_id": "unexpected"}))
+                stub = mock.Mock()
+                stub.fetch.side_effect = capture
+                stub.render.side_effect = capture
+                with mock.patch.object(driver, "_load", return_value=stub):
+                    record = driver.run_snapshot("https://example.com/page", calls,
+                                                 workspace=Path(box), render=render)
+                self.assertEqual(record["status"], "failed", record)
+                self.assertIn("SHA-256 mismatch", record["error"])
+                self.assertIsNone(record["source_id"])
+                self.assertIsNone(record["job_id"])
+                calls.assert_not_called()
+
+    def test_missing_or_wrong_size_snapshot_is_failed_in_dry_run(self):
+        for missing in (False, True):
+            with self.subTest(missing=missing), TemporaryDirectory() as box:
+                def capture(url, out_dir):
+                    result = self._capture(out_dir)
+                    if missing:
+                        Path(result["snapshot"]["path"]).unlink()
+                    else:
+                        result["snapshot"]["bytes"] += 1
+                    return result
+                stub = mock.Mock()
+                stub.fetch.side_effect = capture
+                calls = mock.Mock(return_value=(201, {"source_id": "unexpected"}))
+                with mock.patch.object(driver, "_load", return_value=stub):
+                    record = driver.run_snapshot("https://example.com/page", calls,
+                                                 workspace=Path(box), dry_run=True)
+                self.assertEqual(record["status"], "failed", record)
+                self.assertIn("snapshot verification failed", record["error"])
+                self.assertIsNone(record["source_id"])
+                self.assertIsNone(record["job_id"])
+                calls.assert_not_called()
+
+    def test_valid_served_body_receipt_and_job_use_actual_digest(self):
+        stub = mock.Mock()
+        stub.fetch.side_effect = lambda url, out_dir: self._capture(out_dir)
+        calls = mock.Mock(return_value=(201, {"source_id": "src-served"}))
+        expected = b"<p>served</p>"
+        digest = hashlib.sha256(expected).hexdigest()
+        with TemporaryDirectory() as box, mock.patch.object(driver, "_load", return_value=stub):
+            record = driver.run_snapshot("https://example.com/page", calls, workspace=Path(box))
+        self.assertEqual(record["status"], "enqueued", record)
+        self.assertEqual(record["sha256"], digest)
+        self.assertEqual(record["bytes"], len(expected))
+        self.assertEqual(record["final_url"], "https://example.com/page")
+        self.assertEqual(record["http_status"], 200)
+        self.assertEqual(calls.call_count, 2)
+        self.assertEqual(base64.b64decode(calls.call_args_list[0].args[2]["content_base64"]), expected)
+        self.assertEqual(calls.call_args_list[1].args[2]["job_id"], "url-" + digest[:16])
 
     def test_a_refused_render_is_recorded_as_a_failure_with_no_source(self):
         class Refuses:
@@ -364,8 +539,17 @@ class RealBrowserTests(unittest.TestCase):
 
     def test_a_scripted_body_is_present_in_the_render_and_absent_from_the_served_bytes(self):
         url = f"http://127.0.0.1:{self.port}/"
+        # The only exception is the test's own loopback server and ephemeral
+        # port. Production SafeHTTP keeps strict public address and port policy.
+        policy = webpage.http.SafeHTTPPolicy(timeout=webpage.TIMEOUT_S, max_bytes=webpage.MAX_BYTES,
+                                             max_redirects=webpage.MAX_REDIRECTS,
+                                             allowed_ports=(self.port,), allow_raw_original_content_type=True)
         with TemporaryDirectory() as box, \
-                mock.patch.object(webpage, "public_addresses", return_value=["127.0.0.1"]):
+                mock.patch.object(webpage, "public_addresses", return_value=["127.0.0.1"]), \
+                mock.patch.object(webpage, "_raw_original_policy", return_value=policy), \
+                mock.patch.object(webpage.http, "_resolve_addresses", return_value=["127.0.0.1"]), \
+                mock.patch.object(webpage.http, "_validate_address",
+                                  side_effect=lambda address: self.assertEqual(address, "127.0.0.1")):
             try:
                 captured = webpage.render(url, Path(box))
             except RuntimeError as exc:

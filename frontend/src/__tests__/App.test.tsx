@@ -137,6 +137,7 @@ describe("App shell", () => {
       view.rerender(<SpaceView {...props} uiPageId="17"/>);
       const entry=CAPABILITY_NAVIGATION_ENTRIES.find(item=>item.capability.implementation.runtime_capabilities.length>0);
       expect(entry).toBeDefined();
+      await userEvent.setup().click(screen.getByText(entry!.label,{selector:".capability-family-name"}));
       const target=document.querySelector<HTMLButtonElement>(`button[data-entry-id="${entry!.entry_id}"]`);
       expect(target).not.toBeNull();await userEvent.setup().click(target!);
       expect(invoke.mock.calls.some(([,args])=>{

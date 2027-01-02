@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -17,7 +17,8 @@ describe("single-source capability exploration",()=>{
   bridge.call.mockImplementation(async(_op:string,p:{body:{scope:string,operations:string[]}})=>scopedReadiness(p.body));
   const dispatch=vi.fn();
   const ui=render(<CanonicalCapabilitiesSpace onNavigate={dispatch}/>);
-  await user.click(screen.getByRole("button",{name:/AI 学习资产与受控调用/}));
+  await user.click(screen.getByText(/AI 学习资产与受控调用/,{selector:".capability-family-name"}));
+  await user.click(screen.getByRole("button",{name:/AI 学习资产与受控调用.*查看详情/}));
   await screen.findByText(/已读取当前视图/);
   expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("AI 学习资产与受控调用");
   ui.rerender(<CanonicalCapabilitiesSpace detailLanding onNavigate={dispatch}/>);
@@ -42,6 +43,95 @@ describe("single-source capability exploration",()=>{
   expect(dispatch).not.toHaveBeenCalled();
  });
  beforeEach(()=>{bridge.call.mockReset();resetDiagnostics();});
+ it("keeps default family headers compact, searches all families and preserves manual expansion",async()=>{
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const result=screen.getByRole("region",{name:"能力列表"});
+  const ai=()=>within(result).getByText(/AI 学习资产与受控调用/,{selector:".capability-family-name"}).closest("details")!;
+  const future=()=>within(result).getByText(/空间记忆与沉浸学习/,{selector:".capability-family-name"}).closest("details")!;
+  expect(within(result).getByText("按能力族浏览 · 16 个能力族")).toBeVisible();
+  expect(result.querySelectorAll(".capability-family-group")).toHaveLength(CAPABILITY_CATALOG.entries.length);
+  expect(result.querySelectorAll(".capability-family-group[open]")).toHaveLength(0);
+  expect(within(ai()).getByRole("button",{name:/查看详情/,hidden:true})).not.toBeVisible();
+  expect(within(result).getByRole("region",{name:"按区域与环节查找"})).toBeVisible();
+  await user.click(ai().querySelector("summary")!);
+  expect(ai().open).toBe(true);expect(future().open).toBe(false);
+  expect(within(ai()).getByRole("button",{name:/查看详情/})).toBeVisible();
+  const search=screen.getByLabelText("查找能力");
+  await user.type(search,"CAP-0080");
+  expect(result.querySelectorAll(".capability-family-group")).toHaveLength(0);
+  const match=within(result).getByRole("button",{name:/空间记忆与沉浸学习.*查看规划/});
+  expect(match).toBeVisible();
+  await user.clear(search);
+  expect(ai().open).toBe(true);expect(future().open).toBe(false);
+  await user.click(future().querySelector("summary")!);
+  expect(within(future()).getByText(/仅规划 · 未接入/)).toBeVisible();
+  await user.click(within(future()).getByRole("button",{name:/查看规划/}));
+  expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("完整能力尚未接入");
+  expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
+  expect(bridge.call).not.toHaveBeenCalled();
+ });
+ it.each([
+  ["markdown/import","PARTIAL",false],
+  ["markdown/incremental_sync","NOT_EXECUTED",false],
+  ["F23",null,true],
+ ] as const)("discovers %s by keyboard without promoting its registered status",async(id,directionStatus,planned)=>{
+  const user=userEvent.setup(),navigate=vi.fn(),openPage=vi.fn(),qualification=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={openPage} onOpenQualification={qualification}/>);
+  const search=screen.getByLabelText("查找能力");
+  await user.type(search,id);
+  const result=screen.getByRole("region",{name:"能力列表"});
+  const row=result.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!;
+  expect(row).toBeVisible();
+  expect(result.querySelectorAll("[data-task-id]")).toHaveLength(1);
+  if(directionStatus)expect(row).toHaveAttribute("data-direction-state",directionStatus);
+  if(planned)expect(row).toHaveAttribute("data-future-slot",id);
+  const disclosure=row.querySelector<HTMLDetailsElement>(".org-entry-placement")!;
+  const summary=disclosure.querySelector("summary")!;
+  await user.keyboard("{ArrowDown}");
+  expect(summary).toHaveFocus();
+  // JSDOM does not synthesize the browser's default Enter activation for
+  // native summary. Exercise keyboard discovery and Escape here, using an
+  // actual summary click for the native disclosure activation.
+  await user.click(summary);
+  expect(disclosure).toHaveAttribute("open");
+  expect(disclosure.querySelector("[data-contract-id]")).toHaveAttribute("data-contract-id",id);
+  if(planned){
+    expect(disclosure).toHaveTextContent("计划位置已确定，接入、授权和运行验收完成后才提供操作入口。");
+    expect(within(row).queryByRole("button",{name:"执行"})).toBeNull();
+  } else {
+    expect(disclosure).toHaveTextContent("目录只说明使用位置，不代表本项已接入、已授权或已独立通过运行验收。");
+    expect(within(row).getByRole("button",{name:"查看方向记录"})).toBeVisible();
+  }
+  await user.keyboard("{Escape}");
+  expect(disclosure).not.toHaveAttribute("open");
+  expect(summary).toHaveFocus();
+  expect(navigate).not.toHaveBeenCalled();expect(openPage).not.toHaveBeenCalled();
+  expect(qualification).not.toHaveBeenCalled();expect(bridge.call).not.toHaveBeenCalled();
+ });
+ it("restores keyboard focus to the retained family action after returning from its planning detail",async()=>{
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const family=screen.getByText(/空间记忆与沉浸学习/,{selector:".capability-family-name"}).closest("details")!;
+  const summary=family.querySelector("summary")!;
+  summary.focus();
+  // Native summary Enter/Space activation is browser acceptance, not JSDOM;
+  // keep the disclosure activation and actual keyboard focus assertions.
+  await user.click(summary);
+  expect(family).toHaveAttribute("open");expect(summary).toHaveFocus();
+  await user.tab();
+  const opener=within(family).getByRole("button",{name:/查看规划/});
+  expect(opener).toHaveFocus();
+  await user.keyboard("{Enter}");
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"空间记忆与沉浸学习"})).toHaveFocus());
+  const back=screen.getByRole("button",{name:"返回能力目录"});
+  back.focus();await user.keyboard("{Enter}");
+  await waitFor(()=>expect(opener).toHaveFocus());
+  expect(family).toHaveAttribute("open");
+  summary.focus();await user.click(summary);
+  expect(family).not.toHaveAttribute("open");expect(summary).toHaveFocus();
+  expect(bridge.call).not.toHaveBeenCalled();
+ });
  it("keeps internal directory identity and state in diagnostics while future capability limits remain visible",async()=>{
   const entry=CAPABILITY_CATALOG.entries.find(item=>item.atlas.capability_id==="CAP-0080")!;
   render(<><CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId={entry.atlas.capability_id}/><DiagnosticConsole/></>);
@@ -62,13 +152,15 @@ describe("single-source capability exploration",()=>{
  });
  it("keeps future formal details available while refusing an unimplemented execution",async()=>{
   bridge.call.mockResolvedValue({capabilities:[]});const navigate=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={navigate}/>);
-  await userEvent.setup().click(screen.getByRole("button",{name:/空间记忆与沉浸学习/}));
+  await userEvent.setup().click(screen.getByText(/空间记忆与沉浸学习/,{selector:".capability-family-name"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:/空间记忆与沉浸学习.*查看规划/}));
   expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("完整能力尚未接入");expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();expect(screen.getByText(/供体映射未建立/)).toBeInTheDocument();expect(navigate).not.toHaveBeenCalled();
   expect(bridge.call).not.toHaveBeenCalled();
  });
  it("separates observed handshake/permissions from implementation declaration and routes only a real UI",async()=>{
   bridge.call.mockImplementation(async(_op:string,p:{body:{scope:string,operations:string[]}})=>{const snapshot=scopedReadiness(p.body);snapshot.operations.forEach(row=>{row.permission="DISABLED";row.reasons=["CAPABILITY_DISABLED"];});return snapshot;});const navigate=vi.fn();render(<><CanonicalCapabilitiesSpace onNavigate={navigate}/><DiagnosticConsole/></>);
-  await userEvent.setup().click(screen.getByRole("button",{name:/AI 学习资产与受控调用/}));await screen.findByText(/已读取当前视图/);
+  await userEvent.setup().click(screen.getByText(/AI 学习资产与受控调用/,{selector:".capability-family-name"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:/AI 学习资产与受控调用.*查看详情/}));await screen.findByText(/已读取当前视图/);
   const permission = screen.getByText("查看各项权限 · 1 项已禁用", {selector:"summary"});
   expect(permission).toBeVisible();
   expect(screen.getByRole("article",{name:"能力详情"})).not.toHaveTextContent(/"health"|连接状态未知/);

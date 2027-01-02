@@ -28,20 +28,22 @@ describe("one existing P19 draft and durable surface transaction",()=>{
     const oldPalette='{"version":1,"white":{"name":"保留","canvas":"#f5f5f7","panel":"#ffffff","text":"#1d1d1f","muted":"#6e6e73","accent":"#58408b","outline":"#85858a"}}';
     const old=defaultSurfaceAppearance();
     localStorage.setItem("aaos.ui.appearance.v1",oldPalette);localStorage.setItem(SURFACE_APPEARANCE_KEY,JSON.stringify({version:1,style:"classic-flat",tones:old.tones}));
-    const mount=render(tree);open();inside("文档正文大小","110%");inside("工作面边界","清晰");
+    const legacyRaw=localStorage.getItem(SURFACE_APPEARANCE_KEY);
+    const mount=render(tree);expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBe(legacyRaw);open();inside("文档正文大小","110%");inside("工作面边界","清晰");
     fireEvent.change(screen.getByRole("slider",{name:"色调强度"}),{target:{value:"18"}});
     press("保存外观与色调");const saved=readSurfaceAppearance();
-    expect(saved).toMatchObject({style:"classic-flat",tones:{white:{strength:18}},advanced:{reading:"110",edge:"clear"}});
+    expect(saved).toMatchObject({style:"sideglass",tones:{white:{strength:18}},advanced:{reading:"110",edge:"clear"}});
     expect(JSON.parse(localStorage.getItem(SURFACE_APPEARANCE_KEY)!).version).toBe(2);
     expect(localStorage.getItem("aaos.ui.appearance.v1")).toBe(oldPalette);
     mount.unmount();render(tree);expect(root.style.getPropertyValue("--aaos-advanced-reading-scale")).toBe("1.1");
     expect(root.hasAttribute("data-aaos-edge-clear")).toBe(true);
   });
   it("advanced reset is preview only and preserves style/tones until same transaction save",()=>{
-    render(tree);press("扁平卡片");open();inside("工作面内容留白","舒展");press("保存外观与色调");
+    render(tree);fireEvent.change(screen.getByRole("slider",{name:"色调强度"}),{target:{value:"14"}});open();inside("工作面内容留白","舒展");press("保存外观与色调");
     press("重置高级外观");expect(readSurfaceAppearance().advanced.spacing).toBe("spacious");
     press("保存外观与色调");expect(readSurfaceAppearance().advanced).toEqual(defaultAdvancedAppearance());
-    expect(readSurfaceAppearance().style).toBe("classic-flat");
+    expect(readSurfaceAppearance().style).toBe("sideglass");
+    expect(readSurfaceAppearance().tones.white.strength).toBe(14);
   });
 });
 

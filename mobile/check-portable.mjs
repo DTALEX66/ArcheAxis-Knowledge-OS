@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {checkNavigationBrand} from './check-navigation-brand.mjs'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {root,python,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
@@ -20,7 +21,8 @@ async function reopen(){
   p.on('pageerror',e=>errors.push(e.message.slice(0,120)))
   p.on('request',r=>{if(/^https?:/.test(r.url()))urls.push(r.url())})
   await p.goto(pathToFileURL(file).href)
-  const src=await p.locator('header .brand img').getAttribute('src')
+  await checkNavigationBrand(p)
+  const src=await p.evaluate(()=>globalThis.AAOS_BUNDLE['brand-glass.png'])
   assert.ok(src.startsWith('data:image/png;base64,'))
   assert.equal(createHash('sha256').update(Buffer.from(src.split(',')[1],'base64')).digest('hex'),EXPECTED.brandRender.sha256)
 }

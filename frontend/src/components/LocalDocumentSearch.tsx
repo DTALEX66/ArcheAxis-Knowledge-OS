@@ -9,7 +9,8 @@ import type { DocumentSearchDto, SearchDto } from "../api/generated/core-contrac
 import { coreFailureReason } from "../presentation/labels";
 
 /** Explicit local Core text search, independent of AI/provider availability. */
-export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: {
+export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport, separateImportAction=false }: {
+  separateImportAction?:boolean;
   onImport?: () => void;
   onOpenDocument?: (id: string) => void;
   onOpenResult?: (result: DocumentSearchDto) => void;
@@ -75,7 +76,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
   }
   const resultsOpen=busy || Boolean(failure) || searchedQuery !== null;
   function clearHomeSearch(){changeQuery("");field.current?.focus();}
-  const input = <input ref={field} type="search" value={query}
+  const input = <input ref={field} data-context-command="search" data-context-label="搜索本地文档" type="search" value={query}
     aria-label={onImport ? "搜索本地知识与资料" : undefined}
     aria-controls={onImport && resultsOpen ? resultsId : undefined}
     placeholder={onImport ? "搜索本地知识与资料" : undefined}
@@ -98,8 +99,8 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
     {busy ? <p role="status">正在搜索本地文档…</p> : null}
     {failure ? <p role="alert">{failure}{onImport && canRetry && <button type="button" onClick={()=>void search()}>重试</button>}</p> : null}
     {searchedQuery !== null ? <p role="status">“{searchedQuery}” · {results.length} 个文档结果{results.length === 20 ? "（达到本次上限，可缩小搜索范围）" : onImport && !results.length ? "。试试文档标题或正文中的其他词。" : ""}</p> : null}
-    {results.length > 0 && <ul ref={list} aria-label="本地文档搜索结果" tabIndex={onImport ? 0 : undefined}>{results.map((row,index) => <li key={row.document_id}>
-      <button onKeyDown={event=>moveResult(event,index)} disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{documentDisplayTitle(row.title)} · 第 {row.version} 版</button>
+    {results.length > 0 && <ul ref={list} aria-label="本地文档搜索结果" tabIndex={onImport ? 0 : undefined}>{results.map((row,index) => <li key={row.document_id} data-context-surface="document-result" data-context-identity={JSON.stringify([row.document_id,row.version,row.content_sha256])}>
+      <button data-context-command="open" data-context-label={onOpenResult?"打开文档 V"+row.version:"打开当前文档"} onKeyDown={event=>moveResult(event,index)} disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{documentDisplayTitle(row.title)} · 第 {row.version} 版</button>
       {onImport ? <SearchExcerpt text={row.head} title={documentDisplayTitle(row.title)}
         term={searchedQuery ?? ""} expanded={expanded===row.document_id}
         toggle={()=>setExpanded(previous=>previous===row.document_id ? undefined : row.document_id)}/>
@@ -107,17 +108,12 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
     </li>)}</ul>}
   </>;
   if (onImport) return <>
-    <form role="search" aria-label="本地文档搜索" className="home-search-bar"
+    <form role="search" aria-label="本地文档搜索" className="home-search-bar" data-separate-import={separateImportAction||undefined}
       onSubmit={event=>{event.preventDefault(); void search();}}>
       <OpticalLayer role="segments"/>
-      <button type="submit" aria-label="搜索文档" title="搜索文档" disabled={busy}>
-        <AaosIcon name="Search" size={22}/>
-      </button>
+      {separateImportAction ? <span className="workbench-search-icon" aria-hidden="true"><AaosIcon name="Search" size={20}/></span> : <button type="submit" aria-label="搜索文档" title="搜索文档" disabled={busy}><AaosIcon name="Search" size={22}/></button>}
       {input}
-      <span aria-hidden="true" className="home-search-divider"/>
-      <button type="button" className="home-import" onClick={onImport}>
-        <AaosIcon name="ImportDocument" size={20}/>导入资料
-      </button>
+      {separateImportAction ? <button type="submit" className="workbench-search-submit" aria-label="搜索文档" title="搜索文档" disabled={busy}>→</button> : <><span aria-hidden="true" className="home-search-divider"/><button type="button" className="home-import" data-context-command="import" onClick={onImport}><AaosIcon name="ImportDocument" size={20}/>导入资料</button></> }
     </form>
     {resultsOpen && <GlassSurface as="section" id={resultsId} material="floating" lens={false}
       className="home-search-results" aria-label="本地搜索结果" onKeyDown={event=>{
@@ -135,7 +131,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
       {matches}
     </GlassSurface>}
   </>;
-  return <section className="ui-local-search" aria-label="本地文档搜索">
+  return <section className="ui-local-search" data-context-surface="local-search" aria-label="本地文档搜索">
     <h2>查找已保存文档</h2>
     <p>搜索本地文档标题与正文，最多显示 20 个结果。AI 语义检索另行进入。</p>
     <form onSubmit={event => { event.preventDefault(); void search(); }}>

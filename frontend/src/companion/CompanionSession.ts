@@ -124,8 +124,12 @@ export class CompanionSession {
       if (!("events" in result) || result.session_id !== id) throw Error("history identity");
       const pendingId = this.pending.get(id);
       const receipt = result.requests.find(r => r.request_id === pendingId)?.receipt;
+      const previous = this.value.current;
+      // Core returns a paginated, append-only journal. Retain already read pages only for the same non-regressing journal.
+      const current = previous?.session_id === id && result.last_sequence >= previous.last_sequence
+        ? {...result, events: mergeConversationEvents(previous.events, result.events, id)} : result;
       this.recordHistory(result);
-      this.publish({current: result, result: receipt ?? (id === previousId ? this.value.result : null), message: terminalMessage(receipt ?? result.requests.at(-1)?.receipt, "历史已读回；未确认的提问请继续查询。")});
+      this.publish({current, result: receipt ?? (id === previousId ? this.value.result : null), message: terminalMessage(receipt ?? result.requests.at(-1)?.receipt, "历史已读回；未确认的提问请继续查询。")});
     } catch {if (this.valid(generation)) this.publish({message: "会话历史未确认。"});}
     finally {this.finish(generation);}
   }
@@ -200,9 +204,14 @@ export class CompanionSession {
   async cancel() {
     const body = this.value.active; if (!body || this.value.paused) return;
     const generation = this.generation;
+    // A cancel acknowledgement is advisory. It must not replace the terminal
+    // or original-request status if execution has already settled meanwhile.
+    const stillWaiting = () => this.valid(generation) &&
+      this.value.active?.session_id === body.session_id &&
+      this.value.active.request_id === body.request_id && !this.terminal();
     try {
       const result = await conversation.cancel(body);
-      if (this.valid(generation)) this.publish({message: result.cancel_requested ? "已申请取消，仍在等待实际结果。" : "该请求已不接受取消，请读回终态。"});
-    } catch {if (this.valid(generation)) this.publish({message: "取消确认失败，请查询同一请求。"});}
+      if (stillWaiting()) this.publish({message: result.cancel_requested ? "已申请取消，仍在等待实际结果。" : "该请求已不接受取消，请读回终态。"});
+    } catch {if (stillWaiting()) this.publish({message: "取消确认失败，请查询同一请求。"});}
   }
 }

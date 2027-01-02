@@ -781,3 +781,197 @@ fn saved_document_check_rejects_missing_disabled_and_legacy_local_model_without_
         matches!(selected_document_check(&conn),Err(rusqlite::Error::InvalidParameterName(code)) if code=="MODEL_DOCUMENT_CHECK_UNSUPPORTED")
     );
 }
+
+fn manual_empty_rule(purpose: Purpose, lane: Lane) -> PurposeRule {
+    serde_json::from_value(serde_json::json!({
+        "purpose": purpose, "lane": lane, "assignment": "manual_empty"
+    }))
+    .unwrap()
+}
+
+#[test]
+fn manual_empty_restart_is_unbound_and_rejects_old_pins() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("manual-empty.sqlite");
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let mut cfg = read(&conn).unwrap();
+    assert_eq!(cfg.revision, 0);
+    assert!(cfg.routing.is_none() && !has_saved_configuration(&conn).unwrap());
+    cfg.profiles = configuration().profiles;
+    for lane in [Lane::Fast, Lane::Deep] {
+        cfg.bindings.push(Binding {
+            purpose: Purpose::Companion,
+            lane,
+            profile_id: "local".into(),
+        });
+    }
+    let legacy = put(&mut conn, 0, cfg).unwrap();
+    let pin = resolve(&conn, Purpose::Companion, Lane::Fast).unwrap();
+    assert_eq!(read_only(&conn).unwrap(), legacy);
+    let mut next = legacy.clone();
+    next.bindings.remove(0);
+    next.routing = Some(RoutingPreferences {
+        main_models: vec![MainModel {
+            lane: Lane::Fast,
+            profile_id: "local".into(),
+        }],
+        rules: vec![
+            manual_empty_rule(Purpose::Companion, Lane::Fast),
+            manual_empty_rule(Purpose::DocumentCheck, Lane::Deep),
+            PurposeRule {
+                purpose: Purpose::Answer,
+                lane: Lane::Fast,
+                assignment: Assignment::Disabled,
+            },
+        ],
+    });
+    let saved = put(&mut conn, 1, next).unwrap();
+    drop(conn);
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    assert_eq!(read_only(&conn).unwrap(), saved);
+    assert_eq!(saved.revision, 2);
+    assert_eq!(saved.workspace_id, pin.workspace_id);
+    assert_eq!(saved.restore_epoch, pin.restore_epoch);
+    assert_eq!(saved.profiles, legacy.profiles);
+    let deep = resolve(&conn, Purpose::Companion, Lane::Deep).unwrap();
+    assert_eq!(deep.profile_id, "local");
+    assert_ne!(deep.configuration_sha256, pin.configuration_sha256);
+    assert!(matches!(
+        assert_current(&conn, &pin),
+        Err(rusqlite::Error::InvalidParameterName(s)) if s == "MODEL_PURPOSE_UNBOUND"
+    ));
+    assert!(matches!(
+        selected_document_check(&conn),
+        Err(rusqlite::Error::InvalidParameterName(s)) if s == "MODEL_PURPOSE_UNBOUND"
+    ));
+    assert!(matches!(
+        resolve(&conn, Purpose::Answer, Lane::Fast),
+        Err(rusqlite::Error::InvalidParameterName(s)) if s == "MODEL_PURPOSE_DISABLED"
+    ));
+    let mut stale_epoch = saved.clone();
+    stale_epoch.restore_epoch = "f".repeat(32);
+    for stale in [legacy, stale_epoch] {
+        assert!(matches!(
+            put(&mut conn, stale.revision, stale),
+            Err(rusqlite::Error::InvalidParameterName(s)) if s == "MODEL_CONFIGURATION_CONFLICT"
+        ));
+        assert_eq!(read(&conn).unwrap(), saved);
+    }
+    let mut reset = saved;
+    reset.routing.as_mut().unwrap().rules.remove(0);
+    let mut unassigned = put(&mut conn, 2, reset).unwrap();
+    assert_eq!(unassigned.revision, 3);
+    assert!(resolve(&conn, Purpose::Companion, Lane::Fast).is_err());
+    unassigned
+        .routing
+        .as_mut()
+        .unwrap()
+        .rules
+        .push(PurposeRule {
+            purpose: Purpose::Companion,
+            lane: Lane::Fast,
+            assignment: Assignment::Inherit,
+        });
+    assert!(validate(&unassigned).is_err());
+    unassigned.bindings.push(Binding {
+        purpose: Purpose::Companion,
+        lane: Lane::Fast,
+        profile_id: "local".into(),
+    });
+    put(&mut conn, 3, unassigned).unwrap();
+    let fresh = resolve(&conn, Purpose::Companion, Lane::Fast).unwrap();
+    assert_eq!(fresh.configuration_revision, 4);
+    assert_eq!(fresh.profile_id, pin.profile_id);
+    assert!(assert_current(&conn, &pin).is_err());
+}
+
+#[test]
+fn manual_empty_conflicts_wrong_scope_and_index_lock_are_rejected() {
+    let mut cfg = configuration();
+    let empty = manual_empty_rule(Purpose::Answer, Lane::Fast);
+    cfg.routing = Some(RoutingPreferences {
+        rules: vec![empty.clone()],
+        ..Default::default()
+    });
+    assert!(validate(&cfg).is_err()); // conflicting materialized binding
+    cfg.bindings.clear();
+    validate(&cfg).unwrap();
+    cfg.routing.as_mut().unwrap().rules.push(empty);
+    assert!(validate(&cfg).is_err());
+    for (purpose, lane) in [
+        (Purpose::DocumentCheck, Lane::Fast),
+        (Purpose::SpeechInput, Lane::Fast),
+        (Purpose::SpeechOutput, Lane::Deep),
+        (Purpose::Ocr, Lane::Fast),
+    ] {
+        cfg.routing.as_mut().unwrap().rules = vec![manual_empty_rule(purpose, lane)];
+        assert!(validate(&cfg).is_err());
+    }
+    let mut wire = serde_json::to_value(&cfg).unwrap();
+    wire["routing"]["rules"][0]["assignment"] = "unknown".into();
+    assert!(serde_json::from_value::<Configuration>(wire).is_err());
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("db").to_str().unwrap()).unwrap();
+    let mut initial = read(&conn).unwrap();
+    initial.profiles = cfg.profiles;
+    initial.bindings.push(Binding {
+        purpose: Purpose::Embedding,
+        lane: Lane::Fast,
+        profile_id: "local".into(),
+    });
+    let saved = put(&mut conn, 0, initial).unwrap();
+    let mut changed = saved.clone();
+    changed.bindings.clear();
+    changed.routing = Some(RoutingPreferences {
+        rules: vec![manual_empty_rule(Purpose::Embedding, Lane::Fast)],
+        ..Default::default()
+    });
+    assert!(matches!(
+        put(&mut conn, 1, changed),
+        Err(rusqlite::Error::InvalidParameterName(s)) if s == "NEEDS_INDEX_REBUILD"
+    ));
+    assert_eq!(read(&conn).unwrap(), saved);
+}
+
+#[test]
+fn manual_empty_wire_read_never_silently_downgrades() {
+    // Inject an independently encoded next-version wire image in an isolated
+    // store. A reader that cannot decode it must not reset it or select a model.
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("db").to_str().unwrap()).unwrap();
+    let cfg = read(&conn).unwrap();
+    let old = put(&mut conn, 0, cfg).unwrap();
+    let mut wire = serde_json::to_value(&old).unwrap();
+    wire["revision"] = 2.into();
+    wire["routing"] = serde_json::json!({
+        "main_models": [],
+        "rules": [{"purpose":"companion","lane":"fast","assignment":"manual_empty"}]
+    });
+    let raw = wire.to_string();
+    let key = "product_model_configuration_v1";
+    conn.execute(
+        "UPDATE workspace_meta SET value=?1 WHERE key=?2",
+        rusqlite::params![raw, key],
+    )
+    .unwrap();
+    let result = read(&conn);
+    let denied = resolve(&conn, Purpose::Companion, Lane::Fast).unwrap_err();
+    let stale = put(&mut conn, old.revision, old).unwrap_err();
+    let after: String = conn
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key=?1",
+            [key],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(after, raw);
+    eprintln!("manual_empty wire unchanged, resolve={denied:?}, stale={stale:?}");
+    assert_eq!(serde_json::to_value(result.unwrap()).unwrap(), wire);
+    assert!(
+        matches!(denied, rusqlite::Error::InvalidParameterName(s) if s == "MODEL_PURPOSE_UNBOUND")
+    );
+    assert!(
+        matches!(stale, rusqlite::Error::InvalidParameterName(s) if s == "MODEL_CONFIGURATION_CONFLICT")
+    );
+}

@@ -10,11 +10,14 @@ import { isMobileTransfer } from "../presentation/mobileTransfer";
 import { AaosButton } from "../design-system/AaosPrimitives";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
+import { EXTENSION_TO_KIND } from "../api/conversionKinds";
 import { sha256 } from "../presentation/exchangeProof";
 import { confirmedImport, type ImportReceipt } from "../presentation/importReceipt";
 import { reportGuideReceipt } from "../presentation/guideReceipts";
 
 const MAX_BYTES = 64 * 1024 * 1024;
+const declaredExtensions = Object.keys(EXTENSION_TO_KIND).length;
+const declaredKinds = new Set(Object.values(EXTENSION_TO_KIND)).size;
 type Attempt = { name: string; bytes: number; expectedHash: string; body: { name: string; content_base64: string }; webDraft?:true };
 type Confirmed = { name: string; bytes: number; receipt: ImportReceipt; webDraft?:true };
 type ImportActions = {
@@ -120,22 +123,26 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
   // Only the matching catalogue row carries the revision. The reader rechecks the bytes.
   const receipt = confirmed?.receipt;
   const source = receipt && sources?.find(row => row.source_id === receipt.source_id && row.sha256 === receipt.sha256);
-  return <section className="exchange-single-import" aria-label="导入一份原件" aria-busy={busy}>
+  return <section className="exchange-single-import" data-context-surface="import-file" data-context-identity={JSON.stringify([confirmed?.receipt.source_id,confirmed?.receipt.sha256,!!pending])} aria-label="导入一份原件" aria-busy={busy}>
     {practiceBank?<h4>选择 JSON、CSV 或 TSV 题库文件</h4>:<p className="exchange-import-heading">
       {(busy || confirmed || pending || message) && <MotionCue kind="feedback" phase={busy ? "working" : confirmed ? "confirmed" : "attention"}/>}
-      支持 TXT、Markdown 或已有文档。原件上限 64 MiB，文字提取另有限制。原件和提取内容分别保留。
+      <span className="exchange-format-scope">
+        <strong>多格式本地原件 · 单文件 64 MiB 以内</strong>
+        <span>PDF、Office / ODF、文本与 Markdown、HTML、图片、音视频、字幕、压缩包、画布和引用。</span>
+        <small>{declaredExtensions} 个后缀 / {declaredKinds} 个转换方向为声明覆盖，不保证全部格式能解析；未登记格式可仅保留原件。提取另有限制，结果和资格以实际回执为准。</small>
+      </span>
     </p>}
-    <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending || macPicker==="CHECKING" || macPicker==="UNAVAILABLE"} ref={macInput} onChange={event => { if(macPicker==="READY"&&!event.target.files?.length)setMessage(pickerMessage.EMPTY);void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
+    <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" data-context-command="import" data-context-label={practiceBank?"选择并导入题库文件":"选择文件并导入"} data-context-reason={pending?"上一份文件需要先核对":"文件选择器暂不可用"} accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending || macPicker==="CHECKING" || macPicker==="UNAVAILABLE"} ref={macInput} onChange={event => { if(macPicker==="READY"&&!event.target.files?.length)setMessage(pickerMessage.EMPTY);void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
     {!practiceBank&&<ExternalWebMarkdownImport disabled={busy||!!pending||macPicker==="CHECKING"||macPicker==="UNAVAILABLE"} confirmedSha={confirmed?.webDraft?confirmed.receipt.sha256:undefined} onImport={snapshot=>void importWebDraft(snapshot)}/>}
     {busy ? <div className="exchange-import-progress" role="status"><strong>{phase === "reading" ? "正在读取文件" : phase === "checking" ? "正在计算文件指纹" : "正在等待本地保存确认"}…</strong><span>{selected?.name} · {selected?.bytes.toLocaleString()} 字节</span><small>请等待当前阶段结束；尚未确认保存，不会启动转换或要求重复导入。</small></div> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}
     {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><AaosButton variant="primary" onClick={() => void retry()}>重试这一次原件导入</AaosButton></div> : null}
     {confirmed ? <div className="exchange-import-result">
       <p>{confirmed.webDraft?"已确认整理稿：":"已确认原件："}{confirmed.name}（{confirmed.bytes} 字节）</p>
-      {source?.source_revision && onReadSource ? <button type="button" className="exchange-read-now" onClick={() => onReadSource({
+      {source?.source_revision && onReadSource ? <button type="button" className="exchange-read-now" data-context-command="read" data-context-label="阅读刚导入的固定原件" onClick={() => onReadSource({
         source_id: source.source_id, source_revision: source.source_revision, sha256: source.sha256,
       })}>直接阅读</button> : null}
-      {onOpenSource ? <AaosButton variant="secondary" onClick={() => onOpenSource(confirmed.receipt.source_id)} title="打开刚导入的原件">查看文件与解析结果</AaosButton> : null}
+      {onOpenSource ? <AaosButton variant="secondary" data-context-command="details" onClick={() => onOpenSource(confirmed.receipt.source_id)} title="打开刚导入的原件">查看文件与解析结果</AaosButton> : null}
     </div> : null}
     {!practiceBank&&<KnowledgeFileHelp key={confirmed?.name} file={confirmed?.name} onShowFolder={onShowFolder}/>}
   </section>;

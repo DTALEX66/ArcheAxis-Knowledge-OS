@@ -42,23 +42,23 @@ export function Organization({item,collections,writing,save}:{
   const [picked,setPicked]=useState("");
   const current=picked||name.trim();
   const already=item.collections.includes(current);
-  return <section className="resource-organize" aria-label="管理集合">
+  return <section className="resource-organize" aria-label="管理集合" data-context-surface="resource-collections" data-context-identity={pinKey(item.pin)}>
     <p className="resource-muted">集合只保存此版本的引用，不复制资源。</p>
     {item.collections.length>0 && <div className="resource-memberships">
-      {item.collections.map(value=><Button variant="ghost" key={value} disabled={writing}
+      {item.collections.map(value=><div key={value}><span>{value}</span> <Button variant="ghost" data-context-command="remove" data-context-confirm={"仅从“"+value+"”移出此固定版本，保留原件。"} disabled={writing||!item.permissions.organize}
         title={"移出集合“"+value+"”"} aria-label={"移出集合“"+value+"”"}
-        onClick={()=>void save({action:"collection_remove",name:value,pin:item.pin})}>{value}<X size={14}/></Button>)}
+        onClick={()=>void save({action:"collection_remove",name:value,pin:item.pin})}>移出集合</Button></div>)}
     </div>}
     <form onSubmit={async e=>{
       e.preventDefault();
-      if(!current||already||writing)return;
+      if(!item.permissions.organize||!current||already||writing)return;
       if(await save({action:"collection_add",pin:item.pin,name:current})){setName("");setPicked("");}
     }}>
       {!!collections.length && <AaosSelect label="选择集合" options={[{value:"*",label:"新建集合"},
         ...collections.map(value=>({value:"c:"+value,label:value}))]} value={picked?"c:"+picked:"*"}
         onValueChange={value=>setPicked(value==="*"?"":value.slice(2))}/>}
       {!picked && <AaosField label="新集合名称" maxLength={80} placeholder="例如，品牌研究" value={name} onChange={e=>setName(e.target.value)}/>}
-      <Button type="submit" disabled={!current||already||writing}><FolderPlus size={16}/>{already?"已在集合中":"加入集合"}</Button>
+      <Button type="submit" data-context-command={picked?"collection":undefined} data-context-label={"加入集合“"+picked+"”"} data-context-reason={already?"此版本已在集合中":"当前无法整理"} disabled={!current||already||writing||!item.permissions.organize}><FolderPlus size={16}/>{already?"已在集合中":"加入集合"}</Button>
     </form>
   </section>;
 }
@@ -99,35 +99,35 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
     return <>
       {!row.detail && <Icon className="resource-placeholder-icon" size={44} aria-hidden/>}
       {text && <p className="resource-text">{text}</p>}
-      {!row.detail && <p className="resource-muted">{row.preview==="original"?"请查看固定原件阅读完整内容。":entryLabel?"可从上方入口查看所属业务。":"当前保留资源摘要，尚无直接定位入口。"}</p>}
+      {!row.detail && <p className="resource-muted">{row.preview==="original"?"完整原件不在此预览。":text?"资源摘要":"暂无可预览正文"}</p>}
     </>;
   };
-  return <aside className="resource-inspector" aria-label="资源详情" key={key}>
+  return <aside className="resource-inspector" aria-label="资源详情" key={key} data-context-surface="resource-inspector" data-context-identity={key} data-context-disabled={!item.permissions.read}>
     <div className="resource-side-title">
       {previous && <Button aria-label="返回上一份资源" title="返回上一份资源" onClick={goBack}><ChevronLeft size={16}/></Button>}
       <span>{categoryHint(item)}</span>
-      <Button aria-label="全屏预览" title="全屏预览" onClick={async()=>{
+      <Button data-context-command="inspect" aria-label="全屏预览" title="全屏预览" onClick={async()=>{
         const fresh=await recheck(item.pin);
         if(fresh){setFullItem(fresh.item);setFull(true);}
       }}><Maximize2 size={16}/></Button>
       <Button aria-label="关闭预览" title="关闭预览" onClick={close}><X size={18}/></Button>
     </div>
-    <h3>{itemTitle(item)}</h3>
+    <h3 data-context-copy={item.title?"复制标题":undefined}>{itemTitle(item)}</h3>
     <div className="resource-actions">
-      {entryLabel && <Button variant="primary" onClick={e=>open(item,e.currentTarget)}>
+      {entryLabel && <Button variant="primary" data-context-command="open" data-context-label={entryLabel} onClick={e=>open(item,e.currentTarget)}>
         <ArrowUpRight size={16}/>{entryLabel}
       </Button>}
-      {canRead && <Button onClick={()=>readFixed(item)}><BookOpen size={16}/>固定版本</Button>}
-      {item.source_id && item.source_revision && /^[a-f0-9]{64}$/.test(item.source_revision) && item.pin.kind!=="source" && original && <Button onClick={()=>original(item)}>查看原件</Button>}
+      {canRead && <Button data-context-command="read" data-context-label="查看固定版本" onClick={()=>readFixed(item)}><BookOpen size={16}/>固定版本</Button>}
+      {item.source_id && item.source_revision && /^[a-f0-9]{64}$/.test(item.source_revision) && item.pin.kind!=="source" && original && <Button data-context-command="source" onClick={()=>original(item)}>查看原件</Button>}
       {item.permissions.organize && <>
-        <Button aria-pressed={item.favorite} disabled={writing} onClick={()=>void save({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
+        <Button data-context-command="favorite" data-context-reason="正在整理此版本" aria-pressed={item.favorite} disabled={writing} onClick={()=>void save({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
           <Star size={16} fill={item.favorite?"currentColor":"none"}/>{item.favorite?"取消收藏":"收藏"}</Button>
-        <Button aria-expanded={organize} onClick={()=>setOrganize(value=>!value)}>
+        <Button data-context-command="collection" data-context-label={organize?"收起集合管理":"管理此版本的集合"} aria-expanded={organize} onClick={()=>setOrganize(value=>!value)}>
           <FolderPlus size={16}/>{item.collections.length?"管理集合":"加入集合"}</Button>
       </>}
     </div>
-    {!entryLabel && item.current && <p className="resource-muted">此资源当前可保留预览，尚无已核对的直接业务入口。若有关联原件或资源，可从其进入。</p>}
-    {organize && <Organization item={item} collections={collections} writing={writing} save={save}/>}
+    {!entryLabel && item.current && <p className="resource-muted">保留预览 · 尚无已核对的直接业务入口</p>}
+    {organize && item.permissions.organize && <Organization item={item} collections={collections} writing={writing} save={save}/>}
     {!item.current && <p>这是保留的历史版本，不会自动切换到新版。</p>}
     <dl className="resource-meta">
       <div><dt>{crossLibrary?"索引归属":"归属"}</dt><dd>{libraries[item.library]}</dd></div>
@@ -144,8 +144,8 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
     </dl>
     {related.length>0 && <details className="resource-links">
       <summary>关联资源 · {related.length}</summary>
-      {related.map(row=><button type="button" key={pinKey(row.pin)} onClick={()=>select(row.pin)}>
-        <span>{itemTitle(row)}</span>
+      {related.map(row=><button type="button" key={pinKey(row.pin)} data-context-surface="related-item" data-context-identity={pinKey(row.pin)} data-context-command="open" data-context-label="查看关联资源" onClick={()=>select(row.pin)}>
+        <span data-context-copy={row.title?"复制关联资源标题":undefined}>{itemTitle(row)}</span>
         <small>{[...new Set([({original:"原件",derived:"派生",reference:"引用",same_source:"同一原件"})[row.relation],
           kindLabel(row.category)])].join(" · ")}{row.version && " · 版本 "+row.version}</small>
       </button>)}

@@ -656,6 +656,54 @@ def strict_root_body_chain(source: str) -> bool:
     ) is not None
 
 
+def parse_payload_length_routes(expr: str, target: str, env: dict) -> tuple[tuple, list[list[str]]]:
+    """Resolve only explicit object-length match arms with one shared HTTP route."""
+    e = strip_wrap(expr)
+    m = re.match(r"match\s+p\.as_object\(\)\.map\(\|v\|\s*v\.len\(\)\)\s*\{", e)
+    assert m, f"{target}: unsupported payload dispatch"
+    brace = m.end() - 1
+    close = find_matching(e, brace)
+    assert close == len(e) - 1, f"{target}: trailing payload dispatch syntax"
+    inner = e[brace + 1:close]
+    pos, lengths, key_sets, contracts = 0, set(), [], []
+    rejected = False
+    while pos < len(inner):
+        ws = re.match(r"\s*", inner[pos:])
+        pos += ws.end()
+        if pos == len(inner):
+            break
+        arm = re.match(r"(Some\((\d+)\)|_)\s*=>\s*", inner[pos:])
+        assert arm and not rejected, f"{target}: unsupported payload length arm"
+        pos += arm.end()
+        if arm.group(1) == "_":
+            reject = re.match(r'return\s+Err\(("[^"]+"\.into\(\))\)', inner[pos:])
+            assert reject, f"{target}: payload fallback is not an explicit rejection"
+            pos += reject.end()
+            rejected = True
+        else:
+            count = int(arm.group(2))
+            assert count not in lengths, f"{target}: duplicate payload length"
+            lengths.add(count)
+            opening = inner[pos]
+            assert opening in "({", f"{target}: unsupported successful payload arm"
+            end = find_matching(inner, pos, opening, ")" if opening == "(" else "}")
+            value = inner[pos:end + 1]
+            pos = end + 1
+            out = eval_expr(value, target, env)
+            assert isinstance(out, tuple) and len(out) == 3, f"{target}: invalid route arm"
+            contracts.append((out[0], str(out[1]).split("?")[0], out[2]))
+            keys = set(re.findall(r'\b(?:id|\w+_id)\(\s*p\s*,\s*"([^"]+)"\s*\)', value))
+            keys.update(re.findall(r'\bp\s*\.\s*get\(\s*"([^"]+)"\s*\)', value))
+            assert len(keys) == count, f"{target}: payload length does not match required keys"
+            key_sets.append(sorted(keys))
+        ws = re.match(r"\s*", inner[pos:])
+        pos += ws.end()
+        if pos < len(inner) and inner[pos] == ",":
+            pos += 1
+    assert rejected and contracts and len(set(contracts)) == 1, f"{target}: divergent routes or missing rejection"
+    return contracts[0], sorted(key_sets, key=lambda keys: (len(keys), keys))
+
+
 def parse_bridge_routes(src: str) -> dict[str, dict]:
     start = src.index("fn route(request: &Request)")
     end = src.index("\n#[cfg(test)]", start)
@@ -715,7 +763,10 @@ def parse_bridge_routes(src: str) -> dict[str, dict]:
             ]
             tail_expr = stmts[-1]
             provider_family = None
-            if "providers::route(request)?" in tail_expr:
+            accepted_payload_key_sets = None
+            if re.match(r"match\s+p\.as_object\(\)\.map\(\|v\|\s*v\.len\(\)\)", tail_expr):
+                (method, path, body_flag), accepted_payload_key_sets = parse_payload_length_routes(tail_expr, n, env)
+            elif "providers::route(request)?" in tail_expr:
                 info = prov[snake]
                 method, path, body_flag = info["method"], info["path"], "$body"
                 provider_family = "openmaic" if snake.startswith("course_openmaic_") else "deeptutor"
@@ -799,6 +850,8 @@ def parse_bridge_routes(src: str) -> dict[str, dict]:
                 or via_helper
                 or whitelist_guard
             )
+            if accepted_payload_key_sets is not None:
+                assert set(top_keys) == {key for keys in accepted_payload_key_sets for key in keys}, f"{n}: payload key-set drift"
             non_body_keys = [k for k in top_keys if k != "body"]
             path_params = re.findall(r"\{([^}]+)\}", path)
             routes[snake] = {
@@ -815,6 +868,8 @@ def parse_bridge_routes(src: str) -> dict[str, dict]:
                 "response_byte_limit": resp_bytes[snake],
                 "provider_family": provider_family,
             }
+            if accepted_payload_key_sets is not None:
+                routes[snake]["accepted_payload_key_sets"] = accepted_payload_key_sets
     return routes
 
 
@@ -868,15 +923,25 @@ def load_native_tauri_commands() -> tuple[list[str], dict[str, dict]]:
     names = [x.strip() for x in m.group(1).split(",") if x.strip()]
     resolved = [n.split("::")[-1] for n in names]
     assert len(set(resolved)) == len(resolved), "Duplicate Tauri command registration"
+    # main.rs owns the Windows invoke registry. A separately-registered Mac
+    # command with the same public name is not this registry's implementation.
+    owners: dict[Path, set[str]] = {}
+    for registered in names:
+        parts = registered.split("::")
+        assert len(parts) <= 2 and all(re.fullmatch(r"\w+", part) for part in parts), (
+            f"Unsupported registered Tauri path: {registered}"
+        )
+        source = MAIN_RS if len(parts) == 1 else MAIN_RS.parent / (parts[0] + ".rs")
+        owners.setdefault(source, set()).add(parts[-1])
     details: dict[str, dict] = {}
-    for f in (ROOT / "src-tauri/src").rglob("*.rs"):
-        t = f.read_text(encoding="utf-8", errors="replace")
+    for f, owner_commands in owners.items():
+        t = f.read_text(encoding="utf-8")
         for cm in re.finditer(
             r"#\[tauri::command\]\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)\s*\(",
             t,
         ):
             command = cm.group(1)
-            if command not in resolved:
+            if command not in owner_commands:
                 continue
             assert command not in details, f"Ambiguous Tauri command: {command}"
             open_paren = t.index("(", cm.end() - 1)
@@ -1498,6 +1563,8 @@ def defs_root_schema(defs: dict) -> dict:
 
 def generic_shape_example(op: str, rec: dict) -> dict:
     payload: dict = {}
+    if rec.get("accepted_payload_key_sets") and [] in rec["accepted_payload_key_sets"]:
+        return {"operation": op, "payload_shape": {}}
     for pk in rec["path_params"]:
         payload[pk] = f"<{pk}>"
     for k in rec["non_body_top_keys"]:
@@ -1902,6 +1969,8 @@ def build_outputs() -> dict[Path, str]:
         for k in rec["top_level_keys"]:
             key_parts.append(f"**`{k}`**" if k == "body" and rec["body_required"] else f"`{k}`")
         key_str = "、".join(key_parts) if key_parts else "`{}`（空对象）"
+        if "accepted_payload_key_sets" in rec:
+            key_str = " 或 ".join("、".join(f"`{key}`" for key in keys) if keys else "`{}`（空对象）" for keys in rec["accepted_payload_key_sets"])
         contract.append(
             f"| `{op}` | {rec['method']} | `{rec['path']}` | {key_str} | "
             f"{'是' if rec['body_only_strict'] else '否'} | {response_desc(op)} | "
@@ -1911,7 +1980,7 @@ def build_outputs() -> dict[Path, str]:
         "",
         "### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）",
         "",
-        f"Tauri `generate_handler!` 共注册 {len(native_cmd_names)} 个命令：`core_command`（承载上表 {canonical_count} 个 `CoreOperation`）"
+        f"Windows Host `main.rs` 的 Tauri `generate_handler!` 共注册 {len(native_cmd_names)} 个命令（Mac Host 有独立注册与实现，不在此表认定）：`core_command`（承载上表 {canonical_count} 个 `CoreOperation`）"
         f"以及 {len(native_cmd_names) - 1} 个原生专用命令。调用原生专用命令使用 "
         "`invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），"
         "其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。",
@@ -1975,6 +2044,8 @@ def build_outputs() -> dict[Path, str]:
             "provider_family": rec["provider_family"],
             "call_example": curated_examples.get(op) or generic_shape_example(op, rec),
         }
+        if "accepted_payload_key_sets" in rec:
+            ops_json[op]["accepted_payload_key_sets"] = rec["accepted_payload_key_sets"]
 
     pages_json = []
     for p in pages_meta:
@@ -2060,7 +2131,7 @@ def build_outputs() -> dict[Path, str]:
             "signature_args": det["signature_args"],
             "source_file": det["source_file"],
             "note": (
-                "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+                "Windows Host 注册实现；已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封。Mac Host 独立认定。"
             ),
         })
 

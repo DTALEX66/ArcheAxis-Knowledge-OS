@@ -9,6 +9,7 @@ import { AaosDialog } from "../design-system/AaosPrimitives";
 import { focusVisibleTarget } from "../presentation/focus";
 import { DocumentSnapshot } from "./DocumentSnapshot";
 import { RawReceiptButton } from "./DiagnosticConsole";
+import "./ProjectHandoffReader.css";
 
 // Stored future/opaque nodes remain intact; a projection failure must not unmount Exchange.
 class SnapshotProjection extends Component<{value: JSONContent}, {failed:boolean}> {
@@ -150,12 +151,14 @@ export function ProjectHandoffReader() {
       if (current(request)) { locked.current = false; setBusy(false); }
     }
   }
-  return <section ref={root} tabIndex={-1} aria-label="协作与交接">
+  return <section ref={root} tabIndex={-1} aria-label="协作与交接" data-context-surface="collaboration">
     <AaosDialog contentClassName="tide-handoff" title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
       onEscapeKeyDown={closeFutureHostPlans}
-      open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button"><UsersRound size={18} aria-hidden/><span>协作</span></button>}
+      open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button" data-context-command="open" data-context-label="打开协作与交接"><UsersRound size={18} aria-hidden/><span>协作</span></button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
-      <div className="handoff-content" tabIndex={0} role="region" aria-label="交接提案与引用">
+      <div className="handoff-content" tabIndex={0} role="region" aria-label="交接提案与引用" data-context-surface="collaboration"
+        data-context-identity={generation.current}>
+        <div className="handoff-scope"><UsersRound size={17} aria-hidden/><strong>本机提案</strong><span>固定引用 · 只读</span></div>
         {!preview && <p>先核对交接提案中的用途和版本，再决定是否打开本机原文。跨端同步、共同审阅和发送尚未接入。</p>}
         <details><summary>协作与交接帮助</summary><p>先选择或粘贴自己收到的 JSON 提案，再预览用途与固定引用。预览不等于授权：仅当原文身份核对成功且明确选择后才可本机读取。本页不会发送或执行提案，不会改动知识库。</p></details>
         <details className="tide-handoff-proposal" open={proposalOpen} onToggle={event => setProposalOpen(event.currentTarget.open)}>
@@ -175,20 +178,27 @@ export function ProjectHandoffReader() {
           <label>粘贴提案内容<textarea aria-label="上下文提案 JSON" rows={4} value={text} autoComplete="off" spellCheck={false}
             placeholder="也可在此粘贴完整的交接提案 JSON"
             onChange={event => {clear();setText(event.target.value);}} /></label>
-          <button type="button" className="handoff-primary" disabled={paused || busy || readingFile || !text.trim()} onClick={() => void read(false)}>预览引用信息</button>
+          <button type="button" className="handoff-primary" disabled={paused || busy || readingFile || !text.trim()}
+            data-context-command="inspect" data-context-label="预览引用信息"
+            data-context-reason={paused?"工作区正在恢复":busy||readingFile?"正在核对提案":!text.trim()?"请先选择或粘贴提案":undefined}
+            onClick={() => void read(false)}>预览引用信息</button>
           {snapshot && preview ? <RawReceiptButton label="跨项目引用预览" visibleLabel="核对预览身份" payload={preview} category="data" /> : null}
         </details>
         {paused ? <p role="status">恢复核对中，暂不读取引用。</p> : null}
         {busy ? <p role="status">正在核对本机固定引用…</p> : null}
         {error ? <p role="alert">{error}</p> : null}
-        {preview && preview.proposal.payload.kind === "context" ? <section className="handoff-preview" aria-label="提案只读预览">
+        {preview && preview.proposal.payload.kind === "context" ? <section className="handoff-preview" aria-label="提案只读预览"
+          data-context-surface="collaboration" data-context-identity={preview.proposal_sha256}>
           {!snapshot && <h3 tabIndex={-1} ref={previewHeading}>本机文档第 {preview.proposal.payload.source.reference.version} 版</h3>}
           <p>交接用途 · {purposeNames[preview.proposal.payload.purpose]}　引用范围 · {referenceRange(preview.proposal.payload.source.selection)}</p>
           <p>来源身份未认证，选区尚未核验。</p>
           {!snapshot && preview.reference_state!=="NOT_FOUND" && <p>打开后显示固定版本全文，请自行核对位置和依据。</p>}
           <p>{preview.reference_state === "CURRENT" ? "预览时，此引用与当前保存版本一致。" : preview.reference_state === "STALE" ? "预览时，当前保存版本已变化；可明确读取所引用的旧版，不替代为新版。" : "本机未找到此引用，正文不可用。"}</p>
           {!snapshot && <><RawReceiptButton label="跨项目引用预览" visibleLabel="核对预览身份" payload={preview} category="data" />
-          <button type="button" className="handoff-primary" disabled={paused || busy || preview.reference_state === "NOT_FOUND"} onClick={() => void read(true)}>打开固定版本全文</button></>}
+          <button type="button" className="handoff-primary" disabled={paused || busy || preview.reference_state === "NOT_FOUND"}
+            data-context-command="read" data-context-label="打开固定版本全文"
+            data-context-reason={paused?"工作区正在恢复":busy?"正在读取":preview.reference_state==="NOT_FOUND"?"本机未找到此引用":undefined}
+            onClick={() => void read(true)}>打开固定版本全文</button></>}
         </section> : null}
         {snapshot ? <section className="handoff-reading" aria-label="本机固定版本只读正文"><h3 tabIndex={-1} ref={snapshotHeading}>本机固定版本 · 第 {snapshot.reference.version} 版 · 只读</h3>
           <p>{snapshot.reference_state === "STALE" ? "读取时当前保存版本已变化；这里保留并显示引用的旧版全文。" : "读取时此固定版本仍与当前保存版本一致。"}</p>

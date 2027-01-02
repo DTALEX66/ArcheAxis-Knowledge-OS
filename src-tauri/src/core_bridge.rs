@@ -3681,22 +3681,32 @@ pub fn save_export_for_request(
     {
         return Err("CORE_EXPORT_SNAPSHOT_CHANGED".into());
     }
-    if payload["format"] == "canvas" {
-        use sha2::{Digest, Sha256};
-        let content: Vec<_> = files
-            .iter()
-            .filter(|file| file["path"] == "document.canvas")
-            .collect();
-        if content.len() != 1 {
-            return Err("CORE_EXPORT_INVALID".into());
-        }
-        let bytes = content[0]["content"]
-            .as_str()
-            .ok_or("CORE_EXPORT_INVALID")?
-            .as_bytes();
-        if manifest["canvas_sha256"] != format!("{:x}", Sha256::digest(bytes)) {
-            return Err("CORE_EXPORT_CONTENT_CHANGED".into());
-        }
+    // The projection digest describes the original text projection, not the
+    // complete Markdown/Obsidian export (which also contains provenance).
+    use sha2::{Digest, Sha256};
+    let (content_path, digest_field) = if payload["format"] == "canvas" {
+        ("document.canvas", "canvas_sha256")
+    } else {
+        ("document.md", "markdown_sha256")
+    };
+    let content: Vec<_> = files
+        .iter()
+        .filter(|file| file["path"] == content_path)
+        .collect();
+    if content.len() != 1 {
+        return Err("CORE_EXPORT_INVALID".into());
+    }
+    let bytes = content[0]["content"]
+        .as_str()
+        .ok_or("CORE_EXPORT_INVALID")?
+        .as_bytes();
+    // An older Core without the full Markdown digest cannot be trusted for
+    // this native save. Existing exports are not read or rewritten here.
+    if digest_field == "markdown_sha256" && manifest[digest_field].as_str().is_none() {
+        return Err("CORE_EXPORT_CONTENT_HASH_REQUIRED".into());
+    }
+    if manifest[digest_field] != format!("{:x}", Sha256::digest(bytes)) {
+        return Err("CORE_EXPORT_CONTENT_CHANGED".into());
     }
     save_export(root, reply, &manifest)
 }
@@ -4214,8 +4224,12 @@ mod v3_cancel_and_canvas_native {
         let canvas = format == "canvas";
         let document = json!({"document_id":"doc_canvas_native","version":2,"content_sha256":"a".repeat(64),"source_revision":"b".repeat(64)});
         use sha2::{Digest, Sha256};
-        let manifest = json!({"schema":if canvas {"archeaxis-canvas-export/v1"} else {"archeaxis-document-export-1"},"document":document,
+        let mut manifest = json!({"schema":if canvas {"archeaxis-canvas-export/v1"} else {"archeaxis-document-export-1"},"document":document,
             "canvas_sha256":format!("{:x}",Sha256::digest(b"{\"nodes\":[],\"edges\":[]}"))});
+        if !canvas {
+            manifest["projection_sha256"] = json!(format!("{:x}", Sha256::digest(b"synthetic projection")));
+            manifest["markdown_sha256"] = json!(format!("{:x}", Sha256::digest(b"synthetic export")));
+        }
         Reply {
             status: 200,
             body: json!({"document_id":"doc_canvas_native","version":2,"format":format,"source_revision":"b".repeat(64),
@@ -4303,6 +4317,47 @@ mod v3_cancel_and_canvas_native {
                 payload: json!({"document_id":"doc_canvas_native","format":format})
             })
             .is_err());
+        }
+    }
+    #[test]
+    fn markdown_and_obsidian_native_save_requires_complete_content_digest() {
+        for format in ["markdown", "obsidian"] {
+            let root = tempfile::tempdir().unwrap();
+            let saved = save_export_for_request(root.path(), &export(format), &binding(format)).unwrap();
+            let directory = root.path().join(saved["directory"].as_str().unwrap());
+            assert_eq!(std::fs::read(directory.join("document.md")).unwrap().as_slice(), b"synthetic export");
+            let manifest: Value = serde_json::from_slice(
+                &std::fs::read(directory.join("manifest.json")).unwrap(),
+            ).unwrap();
+            assert_ne!(manifest["markdown_sha256"], manifest["projection_sha256"]);
+
+            let root = tempfile::tempdir().unwrap();
+            let mut reply = export(format);
+            reply.body["files"][0]["content"] = json!("changed export body");
+            assert_eq!(
+                save_export_for_request(root.path(), &reply, &binding(format)).unwrap_err(),
+                "CORE_EXPORT_CONTENT_CHANGED"
+            );
+            assert!(!root.path().join("exports").exists());
+
+            for missing in [true, false] {
+                let root = tempfile::tempdir().unwrap();
+                let mut reply = export(format);
+                let mut manifest: Value = serde_json::from_str(
+                    reply.body["files"][1]["content"].as_str().unwrap(),
+                ).unwrap();
+                if missing {
+                    manifest.as_object_mut().unwrap().remove("markdown_sha256");
+                } else {
+                    manifest["markdown_sha256"] = json!("0".repeat(64));
+                }
+                reply.body["files"][1]["content"] = json!(manifest.to_string());
+                assert_eq!(
+                    save_export_for_request(root.path(), &reply, &binding(format)).unwrap_err(),
+                    if missing {"CORE_EXPORT_CONTENT_HASH_REQUIRED"} else {"CORE_EXPORT_CONTENT_CHANGED"}
+                );
+                assert!(!root.path().join("exports").exists());
+            }
         }
     }
     #[test]

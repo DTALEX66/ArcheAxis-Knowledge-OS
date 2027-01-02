@@ -583,7 +583,7 @@ assert Path(release.__file__).resolve().is_relative_to(root.resolve()), "release
 modules = [{"name": m.__name__, "path": m.__file__, "version": m.__version__} for m in (openpyxl, pptx)]
 assert all(Path(m["path"]).resolve().is_relative_to(root.resolve()) for m in modules), "engines came from outside installation"
 summary, capabilities = release.safe_release_summary(), release.effective_capabilities()
-assert summary["version"] == "0.1.0", "installed product version mismatch"
+assert summary["version"] == "0.1.1", "installed product version mismatch"
 if requirement == "local-pinned":
     identity_path, expected_identity_sha = Path(sys.argv[5]), sys.argv[6]
     raw = identity_path.read_bytes()
@@ -603,12 +603,12 @@ if requirement == "local-pinned":
     assert summary["status"] == "unreleased" and summary["channel"] == "beta", "expected a private beta"
     assert capabilities == frozen["capabilities"] and capabilities["public_installer"] != "available"
 elif requirement == "candidate":
-    assert summary["status"] == "qualified" and summary["tag"] == "v0.1.0" and summary["public"] is False
+    assert summary["status"] == "qualified" and summary["tag"] == "v0.1.1" and summary["public"] is False
     assert capabilities["public_installer"] != "available"
     if os.environ.get("GITHUB_SHA"):
         assert summary["source_commit"] == os.environ["GITHUB_SHA"], "candidate source SHA mismatch"
 elif requirement == "release":
-    assert summary["status"] == "released" and summary["tag"] == "v0.1.0" and summary["public"] is True
+    assert summary["status"] == "released" and summary["tag"] == "v0.1.1" and summary["public"] is True
     assert capabilities["public_installer"] == "available"
 record_path = data / "installer-core-readback.json"
 child = None

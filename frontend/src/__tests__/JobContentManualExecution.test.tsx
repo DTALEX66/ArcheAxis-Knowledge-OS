@@ -8,7 +8,7 @@ import { ApiError, type JobAdmissionRefusal } from "../api/client";
 import { outputReceipt } from "./fixtures/jobContentCoreFixture";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 const revision="a".repeat(64);const content="真实夹具正文 😀";
-function fixture(options:{lost?:boolean;wrongAck?:boolean;state?:string;kind?:string;windows?:unknown[]}={}) {
+function fixture(options:{lost?:boolean;wrongAck?:boolean;state?:string;kind?:string;windows?:unknown[];pipeline?:Record<string,unknown>}={}) {
  let id="",request="",body:Record<string,unknown>={},state=options.state??"succeeded",sends=0;const kind=options.kind??"office";
  const status=()=>({job_id:id,input_ref:"source",kind,state,attempt:1,request_id:request,error:null,attempts:[{attempt:1,request_id:request,state,budget:body,continuation:{new_attempt_eligible_state:["failed","cancelled"].includes(state)}}]});
  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
@@ -18,7 +18,7 @@ function fixture(options:{lost?:boolean;wrongAck?:boolean;state?:string;kind?:st
   if(op==="job_execute"){request=String(p.request_id);body=p.body as Record<string,unknown>;sends++;if(options.lost&&sends===1)throw new Error("SIMULATED lost ACK");return {job_id:id,request_id:options.wrongAck?"other":request,state:"running",replayed:sends>1};}
   if(op==="job_execution_status"||op==="jobs_get")return status();
   if(op==="job_execution_cancel")return {job_id:id,request_id:request,cancel_requested:true};
-  if(op==="job_output")return outputReceipt(p.kind,p.kind==="text"?content:p.kind==="document_structure"?"[]":JSON.stringify({engine:"SIMULATED",engine_version:"fixture",loss_note:"夹具未独立验证识别质量",params:{worker_output:{duration_ms:300000,cues:[],...(options.windows?{windows:options.windows[Math.min(sends-1,options.windows.length-1)]}:{})}}}));
+  if(op==="job_output")return outputReceipt(p.kind,p.kind==="text"?content:p.kind==="document_structure"?"[]":JSON.stringify({engine:"SIMULATED",engine_version:"fixture",loss_note:"夹具未独立验证识别质量",params:{worker_output:{duration_ms:300000,cues:[],...options.pipeline,...(options.windows?{windows:options.windows[Math.min(sends-1,options.windows.length-1)]}:{})}}}));
   if(op==="job_quality")return {job_id:id,engine:"SIMULATED",engine_version:"fixture",loss_count:0};
   if(op==="source_job_transform")return {source_id:"source",job_id:id,raw_sha256:revision,transform_id:1,content};
   if(op==="knowledge_from_transform")throw new Error("SIMULATED lost candidate ACK");
@@ -128,6 +128,38 @@ describe("SIMULATED manual finite execution boundaries",()=>{
   await screen.findByLabelText("Core 提取正文");
   const request=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];
   expect(request.body).toEqual({deadline_ms:300000,split:false,words});
+ });
+ it("ASR partial: delivery succeeded but incomplete speech stays partial after reopening",async()=>{
+  fixture({kind:"transcribe",pipeline:{processing_status:"partial",alignment_status:"complete",processing_error:{stage:"segment_iteration",error_type:"RuntimeError"}}});
+  const props={name:"speech.wav",mediaDurationSeconds:12};
+  const mounted=render(view(props));
+  fireEvent.click(screen.getByRole("button",{name:"整体执行"}));
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.getByRole("status")).toHaveTextContent("转写仅部分完成");
+  expect(screen.queryByText(/最近一次成功识别|转换已完成/)).toBeNull();
+  mounted.unmount();
+  render(view(props));
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.getByRole("status")).toHaveTextContent("已读回保存的结果。转写仅部分完成");
+  expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
+ });
+ it("ASR partial: a video pipeline can be incomplete even with a full speech transcript",async()=>{
+  fixture({kind:"video",pipeline:{pipeline_state:"partial",processing_status:"complete"}});
+  render(view({name:"sample.mp4",mediaDurationSeconds:12}));
+  fireEvent.click(screen.getByRole("button",{name:"整体执行"}));
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.getByRole("status")).toHaveTextContent("视频处理仅部分完成");
+ });
+ it("ASR partial: zero complete windows keep yielded text and stop automatic rounds",async()=>{
+  fixture({kind:"transcribe",pipeline:{processing_status:"partial"},windows:[
+   {status:"partial",windows_expected:2,windows_present:0,windows_missing:[0,1],windows_resumed:[]},
+  ]});
+  render(view({name:"recording.wav",mediaDurationSeconds:280}));
+  fireEvent.click(screen.getByRole("button",{name:/切分执行/}));
+  await screen.findByLabelText("Core 提取正文");
+  expect(screen.getByRole("status")).toHaveTextContent("尚无完整转写的分段");
+  expect(screen.getAllByText(/正文可能包含未完成分段的文字/)[0]).toHaveTextContent("0 / 2");
+  expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
  });
  it("wrong ACK cannot settle a request or publish output",async()=>{
   fixture({wrongAck:true});render(view());fireEvent.click(screen.getByRole("button",{name:"执行真实内容转换"}));await screen.findByText(/处理结果尚未确认/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();expect(bridge.call.mock.calls.some(([op])=>op==="job_output")).toBe(false);

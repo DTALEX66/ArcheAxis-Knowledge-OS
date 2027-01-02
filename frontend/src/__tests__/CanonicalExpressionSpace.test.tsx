@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { CanonicalExpressionSpace } from "../spaces/CanonicalExpressionSpace";
 import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
+import { surfaceCommands } from "../presentation/contextActions";
 import { createHash, webcrypto } from "node:crypto";
 import userEvent from "@testing-library/user-event";
 const bridge = vi.hoisted(() => ({ call: vi.fn(), realDialog: false }));
@@ -94,6 +95,24 @@ it("restores the latest deleted canvas node and its connectors without writing o
     await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("B"));
     expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
     expect(requests).toHaveLength(0);
+});
+it("limits each expression menu to the original row and retains the existing dirty draft guard", async () => {
+  render(<CanonicalExpressionSpace/>);
+  const row=(await screen.findByRole("button",{name:/^doc_b ·/})).closest("li")!;
+  const commands=surfaceCommands(row);
+  expect(JSON.parse(row.dataset.contextIdentity!)).toEqual(["doc_b",1,"a".repeat(64)]);
+  expect(commands.map(c=>c.label)).toEqual(["核对原文 · v1"]);
+  expect(requests).toHaveLength(0);
+  await open("doc_a");
+  edit("本地未保存的草稿");
+  const target=screen.getByRole("button",{name:/^doc_b ·/}).closest("li")!;
+  const action=surfaceCommands(target)[0];
+  expect(action.current()).toBe(true);
+  await act(async()=>{await action.run();});
+  fireEvent.click(await screen.findByRole("button",{name:"取消切换"}));
+  expect(screen.getByLabelText("节点文字 1")).toHaveValue("本地未保存的草稿");
+  expect(bridge.call.mock.calls.filter(([op,p])=>op==="document_get" && p?.document_id==="doc_b")).toHaveLength(0);
+  expect(requests).toHaveLength(0);
 });
 it("separates unverified ordinary documents from exact verified expression objects and defers tools until a selection",async()=>{
  const ordinary={...dto("ordinary","普通文档"),editor_json:{type:"doc",content:[]}};
@@ -446,4 +465,25 @@ it("SIMULATED: the retained canvas keeps one page title, its real actions, fixed
     expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
     fireEvent.click(screen.getByRole("button",{name:"返回学习库"}));
     expect(back).toHaveBeenCalledOnce();
+});
+it("P21 keeps document verification and reserved capability policy behind named disclosures without hiding real status or actions",async()=>{
+ const user=userEvent.setup(), capability=vi.fn(); render(<CanonicalExpressionSpace onOpenCapability={capability}/>);
+ const pending=await screen.findByRole("region",{name:"待核对文档"});
+ expect(within(pending).getByRole("button",{name:"核对已加载文档（最多 12 份）"})).toBeVisible();
+ const rule=within(pending).getByText("不按标题推断类型。只有读回同一文档、版本和摘要且格式有效，才显示为表达对象。");
+ expect(rule).not.toBeVisible();
+ await user.click(within(pending).getByText("查看核对规则"));expect(rule).toBeVisible();
+ await user.click(within(pending).getByText("查看核对规则"));
+ await user.click(screen.getByRole("button",{name:"新表达草稿"}));
+ expect(screen.getByRole("region",{name:"表达画布与节点工具"})).toBeVisible();
+ const support=screen.getByText("动画、仿真与空间说明").closest("details")!;
+ expect(support).not.toHaveAttribute("open");
+ const link=within(support).getByText("能力与资格");
+ expect(link).not.toBeVisible();
+ await user.click(within(support).getByText("动画、仿真与空间说明"));
+ expect(link).toBeVisible();await user.click(link);expect(capability).toHaveBeenCalledWith("CAP-0160");
+ expect(within(support).getByText("仅保存文字说明，尚不支持运行动画、仿真或空间场景。")).toBeVisible();
+ const context=screen.getByText("上下文与来源").closest("details")!;
+ expect(within(context).getByText("文档保留版本，媒体只引用已保存的原件。")).not.toBeVisible();
+ expect(requests).toHaveLength(0);
 });

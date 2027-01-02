@@ -401,6 +401,7 @@ ROUTES = {
         "media_types": {"text/html", "application/xhtml+xml", "multipart/related"},
         "call": "path",
         "media_type_arg": True,
+        "html_charset_arg": True,
         "contract_adapter": True,
     },
     # R15/F04: a figure description is model output; the route exists so the description
@@ -703,9 +704,16 @@ def _run_route(route, source: Path, media_type: str, artifact_root: Path | None 
             kwargs[route.get("artifact_kwarg", "artifact_dir")] = filesystem_path(target)
         return module.extract(str(filesystem_path(source)), **kwargs)
     if route.get("contract_adapter"):
-        kwargs = {"media_type": media_type} if route.get("media_type_arg") else {}
-        return _as_route_contract(module.extract(str(filesystem_path(source)), **kwargs),
-                                  route.get("capability", "route"))
+        html_snapshot = route.get("html_charset_arg", False)
+        kwargs = {"media_type": declared_media_type if html_snapshot else media_type} if route.get("media_type_arg") else {}
+        try:
+            result = module.extract(str(filesystem_path(source)), **kwargs)
+        except Exception as exc:
+            charset_error = getattr(module, "HTMLCharsetError", None) if html_snapshot else None
+            if isinstance(charset_error, type) and isinstance(exc, charset_error):
+                raise Rejected(str(exc), "AAK-VAL-002") from exc
+            raise
+        return _as_route_contract(result, route.get("capability", "route"))
     if route.get("media_type_arg"):
         media_name = media_type.split(";", 1)[0].strip().lower()
         member = route.get("member_dir_by_media", {}).get(media_name)

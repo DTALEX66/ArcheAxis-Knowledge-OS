@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from app.ingestion.raw_asset import RawAssetStore, RawAssetStoreError
+from shared.html_snapshot_charset import HTMLCharsetError, decode_html_snapshot
 from shared.safe_http import SafeHTTPError, SafeHTTPPolicy, SafeHTTPResponse, fetch
 
 RawFetcher = Callable[[str, SafeHTTPPolicy], SafeHTTPResponse]
@@ -125,7 +126,8 @@ def capture_web(
     if not raw:
         raise WebCaptureError("empty response body")
     response_headers = {str(key).lower(): str(value) for key, value in response.headers.items()}
-    content_type = response_headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    declared_content_type = response_headers.get("content-type", "")
+    content_type = declared_content_type.split(";", 1)[0].strip().lower()
     if policy.allowed_content_types and content_type not in policy.allowed_content_types:
         raise WebCaptureError(f"content type not allowed: {content_type}")
 
@@ -143,7 +145,23 @@ def capture_web(
     if original.sha256 != raw_hash:
         raise WebCaptureError("raw response hash mismatch after preservation")
 
-    text, engine = _extract_saved_html(raw)
+    # Decode only the captured, already retained original. Both the direct
+    # capture lane and html.structure use the same bounded charset policy,
+    # rather than silently replacing Chinese legacy-encoding bytes with �.
+    try:
+        decoded, encoding, encoding_source, decoding_loss = decode_html_snapshot(raw, declared_content_type)
+    except HTMLCharsetError as exc:
+        # The original is already retained. Do not pass undecodable bytes to
+        # the extractor or claim that its output came from a readable page.
+        text, engine = "", "safe-http+raw"
+        encoding, encoding_source, decoding_loss = None, "unsupported", str(exc)
+    else:
+        if decoding_loss:
+            # Keep explicitly lossy raw display for an undeclared encoding,
+            # but never feed it into the optional extractor as known content.
+            text, engine = decoded, "safe-http+raw"
+        else:
+            text, engine = _extract_saved_html(decoded.encode("utf-8"))
     loss_report = (
         {
             "status": "degraded",
@@ -155,6 +173,12 @@ def capture_web(
             "warnings": ["HTML extraction loss has not been structurally assessed"],
         }
     )
+
+    if decoding_loss:
+        loss_report["status"] = "degraded"
+        loss_report["warnings"].append(decoding_loss)
+        if encoding is None:
+            loss_report["warnings"].append("HTML not decoded; no extracted text; original bytes retained")
 
     import base64
     return {
@@ -174,6 +198,8 @@ def capture_web(
         "raw": base64.b64encode(raw).decode("ascii"),
         "text": text,
         "loss_report": loss_report,
+        "decoding": {"encoding": encoding, "encoding_source": encoding_source,
+                     "status": "unsupported" if encoding is None else ("degraded" if decoding_loss else "decoded")},
         "policy": {"max_bytes": policy.max_bytes, "timeout": policy.timeout},
     }
 

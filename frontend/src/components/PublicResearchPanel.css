@@ -1,0 +1,8 @@
+.public-research-panel .public-search-scope {display:grid;gap:5px;min-inline-size:0;}
+.public-research-panel .public-search-scope > :is(p,div,details) {margin:0;}
+.public-research-panel .public-research-mode {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;}
+.public-research-panel .public-research-mode > strong {font-weight:650;color:var(--ax-fg);}
+.public-research-panel .public-research-mode > span {color:var(--ax-fg-secondary);}
+.public-research-panel .public-research-provider-scope {color:var(--ax-fg);line-height:1.45;overflow-wrap:anywhere;}
+.public-research-panel .public-research-consent {display:grid;gap:2px;line-height:1.4;}
+.public-research-panel .public-research-consent > p {margin:0;}

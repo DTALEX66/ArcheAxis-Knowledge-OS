@@ -256,3 +256,57 @@ html[data-aaos-theme] .first-use-guide.aaos-dialog-content .aaos-button[data-var
 @media (forced-colors: active) {
   .guide-topic-link[aria-current="true"] { outline:2px solid Highlight; }
 }
+
+.first-use-guide.aaos-dialog-content.guide-mode-welcome {
+  width:min(650px,calc(100vw - 32px));padding:24px 28px;border-radius:22px;
+  & .aaos-dialog-title {line-height:36px;margin:0 0 14px;padding-inline-end:16rem}
+  & .first-use-guide-progress {gap:6px}
+  & .guide-landscape {
+    position:relative;isolation:isolate;overflow:hidden;border-radius:14px;min-height:clamp(112px,19dvh,170px);
+    background:linear-gradient(110deg,#f0f6ff,#dce7f2);
+  }
+  & .guide-landscape::before {
+    position:absolute;content:"";inset:0;z-index:-1;
+    background:linear-gradient(110deg,#eaf4fcdd 0%,transparent 54%),url("../assets/tide/city.webp") center 49% / cover no-repeat;
+    filter:saturate(.55);
+  }
+  & .guide-lockup {
+    display:block;width:clamp(112px,25vw,176px);height:auto;margin:16px 0 0 18px;
+    object-fit:contain;
+  }
+  & .guide-portrait {
+    position:absolute;inset:auto 8% -5px auto;display:block;object-fit:contain;
+    width:clamp(90px,17dvh,142px);height:auto;max-width:35%;max-height:96%;
+    border-radius:50%;filter:drop-shadow(0 3px 8px #17233636);
+  }
+  & .guide-welcome {gap:9px}
+  & .guide-greeting {margin:6px 0;justify-content:center;text-align:center}
+  & .guide-greeting h3 {font-size:clamp(1.25rem,3vw,1.62rem);margin:0 0 4px}
+  & .guide-greeting small {display:block;margin-bottom:5px;color:var(--ax-fg-secondary)}
+  & .guide-welcome > .aaos-button {
+    min-height:62px;white-space:normal;line-height:1.4;gap:12px;padding:10px 16px;text-wrap:pretty;
+    & > span {min-inline-size:0}
+    & small {margin-block-start:3px;line-height:1.45}
+  }
+  & .guide-welcome > p {margin-block-start:4px}
+}
+@media (max-width:759px) {
+  .first-use-guide.aaos-dialog-content.guide-mode-welcome {
+    padding:14px;
+    & .aaos-dialog-title {padding-inline-end:0;margin:0;line-height:1.4}
+    & .first-use-guide-progress {margin:0 0 8px}
+    & .guide-welcome > .aaos-button {gap:10px;padding-inline:10px}
+  }
+}
+@media (max-height:700px) {
+  .first-use-guide.aaos-dialog-content.guide-mode-welcome {
+    padding-block:14px;
+    & .first-use-guide-progress {inset-block-start:12px}
+    & .guide-landscape {min-height:88px}
+    & .guide-welcome {gap:6px}
+    & .guide-greeting {margin:2px 0}
+  }
+}
+@media (forced-colors:active) {
+  .first-use-guide.aaos-dialog-content.guide-mode-welcome .guide-landscape::before {display:none}
+}

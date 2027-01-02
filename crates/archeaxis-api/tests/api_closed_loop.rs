@@ -31,7 +31,7 @@ async fn api_closed_loop() {
     let version: serde_json::Value =
         serde_json::from_slice(&resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(version["contract"], "0.1.0-outline");
-    assert_eq!(version["product"]["version"], "0.1.0");
+    assert_eq!(version["product"]["version"], "0.1.1");
     assert_eq!(version["product"]["channel"], "beta");
 
     // import (base64 of a short text)

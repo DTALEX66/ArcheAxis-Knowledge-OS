@@ -58,6 +58,14 @@ export const EXPECTED = Object.freeze({
   visualMediaType: 'image/webp',
 })
 
+// Install sizes are bounded resamples of the same authority-pinned 639x639 user brand.
+// They are not separate artworks, replacement brand marks, or an independent license.
+// The original shared icon and existing paths stay unchanged.
+export const INSTALL_ICONS=Object.freeze([
+  Object.freeze({"url":"/brand-icon-192.png","file":"brand-icon-192.png","size":192,"bytes":49976,"sha256":"61b9ad6cdc80eae2b74fbaeebb82439205786c3e3c8e866f7a2479481ae2a992"}),
+  Object.freeze({"url":"/brand-icon-512.png","file":"brand-icon-512.png","size":512,"bytes":283993,"sha256":"36909a865f19b1009ab416957568f5b7380dacc8f6cd5e1b333e684200388d69"})
+])
+
 // Fixed URL slots still requested by the unchanged mobile P0 interface. The
 // names are legacy URL keys only: DOT/MUSE decides the Sideglass mobile visual
 // bytes, DSH only refuses to serve anything that is missing or unverified.
@@ -147,6 +155,25 @@ function pngSize(data) {
   if (data.length < 24 || data.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return null
   if (data.subarray(12, 16).toString('ascii') !== 'IHDR') return null
   return [data.readUInt32BE(16), data.readUInt32BE(20)]
+}
+
+export function verifiedInstallIconRoute(icon,data){
+  const dims=Buffer.isBuffer(data)?pngSize(data):null
+  if(!INSTALL_ICONS.includes(icon)||!dims||data.length!==icon.bytes||
+      sha256(data)!==icon.sha256||dims.some(n=>n!==icon.size))
+    fail('INSTALL_ICON_MISMATCH','Pinned install icon bytes or dimensions do not match: '+icon?.url)
+  return ['image/png',data]
+}
+
+export function verifiedInstallManifest(data){
+  let manifest
+  try{manifest=JSON.parse(data.toString('utf8'))}catch{fail('INSTALL_MANIFEST_MISMATCH','Invalid install manifest')}
+  const expected=[{src:EXPECTED.brandUrl,sizes:'639x639',type:EXPECTED.brandMediaType},
+    ...INSTALL_ICONS.map(icon=>({src:icon.url,sizes:icon.size+'x'+icon.size,type:'image/png'}))]
+  if(!Array.isArray(manifest?.icons)||manifest.icons.length!==expected.length||
+      !expected.every(e=>manifest.icons.some(i=>i?.src===e.src&&i?.sizes===e.sizes&&i?.type===e.type)))
+    fail('INSTALL_MANIFEST_MISMATCH','Install manifest must declare the shared brand and its exact pinned sizes')
+  return ['application/manifest+json',data]
 }
 
 function isWebp(data) {
@@ -359,6 +386,9 @@ export function buildRoutes({designRoot, mobileDir}) {
   const routes = new Map()
   routes.set(EXPECTED.brandUrl, [EXPECTED.brandMediaType, manifest.brand.data])
   routes.set(EXPECTED.brandRender.url, [EXPECTED.brandRender.media_type, manifest.brand.render.data])
+  for(const icon of INSTALL_ICONS)
+    routes.set(icon.url,verifiedInstallIconRoute(icon,readPinned(codeDir,icon.file,{
+      what:'pinned install icon',invalidCode:'INSTALL_ICON_MISMATCH',missingCode:'INSTALL_ICON_MISMATCH'})))
   for (const [url,asset] of distributedVisualRoutes(manifest))routes.set(url,asset)
   const readCode = (rel, what) => {
     try {
@@ -373,7 +403,7 @@ export function buildRoutes({designRoot, mobileDir}) {
   const add = (url, type, rel) => routes.set(url, [type, readCode(rel, url)])
   add('/', 'text/html; charset=utf-8', 'index.html')
   add('/app.css', 'text/css', 'app.css')
-  add('/app.webmanifest', 'application/manifest+json', 'app.webmanifest')
+  routes.set('/app.webmanifest',verifiedInstallManifest(readCode('app.webmanifest','/app.webmanifest')))
   add('/app.js', 'text/javascript', 'app.js')
   add('/exchange.js', 'text/javascript', 'exchange.js')
   routes.set('/NOTICE.txt', verifiedNoticeRoute(readCode('NOTICE.txt', '/NOTICE.txt')))

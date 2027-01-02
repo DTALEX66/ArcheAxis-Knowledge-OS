@@ -172,9 +172,11 @@ describe("UI-first real object entry",()=>{
     }[op]));
     render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onReadSource={()=>true} onOpenDocument={vi.fn()}/>);
     const plan=within(screen.getByLabelText("今天接着做"));
-    fireEvent.click(await plan.findByText("已保存文档 · 508 篇"));
-    expect(plan.getByText("已加载 1 篇 · 匹配 1 篇")).toBeVisible();
-    expect(plan.getByRole("button",{name:"全部资料 →"})).toBeEnabled();
+    const recent=within(screen.getByRole("region",{name:"最近资料列表"}));
+    expect(plan.queryByText(/已保存文档/)).toBeNull();
+    fireEvent.click(await recent.findByText("已保存文档 · 508 篇"));
+    expect(recent.getByText("已加载 1 篇 · 匹配 1 篇")).toBeVisible();
+    expect(recent.getByRole("button",{name:"全部资料 →"})).toBeEnabled();
   });
   it("keeps the real desktop review visible and discloses the saved documents without a duplicate route", async()=>{
     bridge.call.mockImplementation(async(op:string)=>({
@@ -184,11 +186,33 @@ describe("UI-first real object entry",()=>{
     const navigate=vi.fn(),open=vi.fn(),review=vi.fn();
     render(<CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true} onOpenDocument={open} onReviewItem={review}/>);
     const plan=within(screen.getByLabelText("今天接着做"));
-    const disclosure=await plan.findByText("已保存文档 · 1 篇");
+    const recent=within(screen.getByRole("region",{name:"最近资料列表"}));
+    const disclosure=await recent.findByText("已保存文档 · 1 篇");
+    expect(plan.queryByText(/已保存文档/)).toBeNull();
+    expect(recent.getAllByText("已保存文档 · 1 篇")).toHaveLength(1);
     expect(disclosure.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(disclosure);expect(disclosure.closest("details")).toHaveAttribute("open");
-    fireEvent.click(plan.getByRole("button",{name:"保留文档 独立文档 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+    fireEvent.click(recent.getByRole("button",{name:"保留文档 独立文档 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+  });
+  it("P01 keeps the pending review status independent of loaded saved documents",async()=>{
+    let finish!:(value:unknown)=>void;
+    bridge.call.mockImplementation((op:string)=>{
+      if(op==="documents_list")return Promise.resolve({documents:[{document_id:"doc_only",title:"已存文档",version:1}],snapshot_count:1,next_cursor:null});
+      if(op==="learning_items")return new Promise(resolve=>{finish=resolve});
+      if(op==="sources_list")return Promise.resolve({sources:[]});
+      return Promise.resolve({});
+    });
+    render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onReadSource={()=>true} onOpenDocument={vi.fn()}/>);
+    const recent=within(screen.getByRole("region",{name:"最近资料列表"}));
+    await recent.findByText("已保存文档 · 1 篇");
+    const plan=within(screen.getByLabelText("今天接着做"));
+    expect(plan.getByText("正在读取工作区安排…")).toBeVisible();
+    expect(plan.queryByText(/已保存文档/)).toBeNull();
+    expect(plan.queryByText("今天暂无待办。")).toBeNull();
+    finish({items:[]});
+    expect(await plan.findByText("今天暂无待办。")).toBeVisible();
+    expect(recent.getAllByText("已保存文档 · 1 篇")).toHaveLength(1);
   });
   it("SIMULATED: Stitch workbench preserves real object callbacks and uses the shared companion without a home conversation request", async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[{item_key:"due_item",next_review:"2020-01-01T00:00:00Z"}]});

@@ -193,13 +193,13 @@ license text is preserved alongside the model; inference code is
 
 ## Bundled speech-to-text model and media decoder (2026-10-25)
 
-The packaged Windows candidate ships one transcript model inside its own runtime, so an
-installed machine can transcribe an MP4/MP3 without a model library, an environment variable
-or a first-run download. `scripts/release/stage_backend_runtime.py` copies an explicit donor
-directory to `runtime/models/asr/<name>/` (a `runtime/` bundle resource), records every file's
-SHA-256 in `backend-runtime-manifest.json`, and writes `aaos-model.json` beside the weights.
-`services/python-workers/media/worker_transcribe.py` discovers that directory before it
-consults any machine-level declaration; when no model is present it fails by name.
+A Windows build includes speech recognition weights only when
+`scripts/release/stage_backend_runtime.py` receives a model directory through
+`--asr-model`. Check `asr_model.status` in `backend-runtime-manifest.json`.
+For `BUNDLED`, verify the files in `runtime/models/asr/<name>/` against the
+recorded SHA-256 values and the adjacent `aaos-model.json`. A status of
+`MISSING` means the build contains no transcription model. An external model
+can support a local test without adding its weights to the package.
 
 | Component | Version | License | Bundled location |
 |---|---|---|---|
@@ -243,7 +243,7 @@ Weights measured on this host before packaging (bytes / SHA-256): `model.bin` 14
 2,203,239 / `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab`;
 `vocabulary.txt` 459,861 / `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913`;
 `config.json` 2,309 / `56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a`.
-The donor stays outside Git; only the built candidate carries a copy.
+The donor stays outside Git. The model location above applies to builds that include the weights.
 
 The decoder is PyAV with the FFmpeg libraries it distributes. The project does **not** ship a
 system `ffmpeg.exe`: the only build available on this host is a GPLv3 full build (695 MB), which
@@ -270,7 +270,7 @@ inventory, with redistribution review still open.
 | PDFium in pypdfium2_raw/pdfium.dll | 152.0.7947.0 | PDFium, pdfium-binaries and build notices listed below |
 | pdfplumber | 0.11.10 | MIT |
 | pdfminer.six | 20260107 | MIT |
-| Pillow | 13.0.0 | MIT-CMU |
+| Pillow | 13.1.0 | MIT-CMU |
 | cryptography | 49.0.0 | Apache-2.0 OR BSD-3-Clause |
 | cffi | 2.1.0 | MIT-0 |
 | pycparser | 3.0 | BSD-3-Clause |

@@ -165,6 +165,20 @@ for(const theme of ['white','black']){
    stored!==rawCustom||reset.canvas!==palette.canvas||reset.finish?.kind!=='solid'||reset.finish.veil!==17||
    ['videoId','videoPoster','videoPaused','builtinWallpaper','image'].some(k=>Object.hasOwn(reset.finish,k)))throw Error('Mobile neutral default or explicit image migration changed: '+theme)
 }
+// Retired classic-flat is accepted only as a legacy storage read. Do not
+// rewrite old bytes on read or discard either tone or advanced preferences.
+const tones={white:{...contract.neutralTone(),strength:11},black:{...contract.neutralTone(),strength:7}}
+const advanced={reading:'125',corners:'soft',spacing:'compact',edge:'clear'}
+for(const version of [1,2]){
+ const rawSurface=JSON.stringify({version,style:'classic-flat',tones,...(version===2?{advanced}:{})})
+ stored=rawSurface
+ const migrated=contract.readSurfaceAppearance(store)
+ if(migrated.style!=='sideglass'||JSON.stringify(migrated.tones)!==JSON.stringify(tones)||
+    (version===2&&JSON.stringify(migrated.advanced)!==JSON.stringify(advanced))||stored!==rawSurface||
+    contract.persistSurfaceAppearance({...migrated,style:'classic-flat'},store)||stored!==rawSurface||
+    !contract.persistSurfaceAppearance(migrated,store)||JSON.parse(stored).style!=='sideglass'||JSON.parse(stored).version!==2)
+   throw Error('Legacy surface migration or canonical write failed: '+version)
+}
 const generatedJs=result.outputFiles[0].text
 if(generatedJs.includes('builtin-wallpapers/')||generatedJs.includes('sourceArchiveSha256')||
    generatedJs.includes('import.meta.glob')||generatedJs.includes('HTMLVideoElement')||generatedJs.includes('usesApprovedSideglass'))throw Error('Mobile projection contains desktop media implementation')

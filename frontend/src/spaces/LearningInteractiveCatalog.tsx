@@ -57,23 +57,24 @@ export function LearningInteractiveCatalog({onOpen,onCourses}: {onCourses?:()=>v
   }
   useLayoutEffect(()=>{request.current++;setListedScope(null);setRows([]);setCursor(null);setKnown(false);setFailed(false);setUnverified(0);setLoading(false);consumed.current.clear();seenDocuments.current.clear();if(scope)void load();return()=>{request.current++;};},[scope]);
   const currentRows=listedScope===scope?rows:[];
-  return <section className="learning-interactive-catalog" aria-label="互动课件目录">
+  return <section className="learning-interactive-catalog" aria-label="互动课件目录" data-context-surface="learning" data-context-identity={scope??undefined}>
     <div className="interactive-catalog-actions">
       <p>继续已保存的课堂互动、图示和演示。打开时会核对课件和材料的固定版本。</p>
-      <Button variant="secondary" disabled={!scope||loading} onClick={()=>void load()}><RefreshCw size={16}/>刷新课件</Button></div>
+      <Button data-context-command="refresh" variant="secondary" disabled={!scope||loading} onClick={()=>void load()}><RefreshCw size={16}/>刷新课件</Button></div>
     {!scope && <p role="status">核对工作区后可读取已保存课件。</p>}
     {loading&&<p role="status">正在核对课件目录…</p>}
     {failed&&<StatusBanner title="课件目录读取失败，保留已读取的记录。" tone="danger" />}
     {unverified>0&&<p role="status">有 {unverified} 份记录未能核对，未列为可打开课件。</p>}
     {known&&!failed&&!currentRows.length&&!cursor&&<EmptyState compact icon={MonitorPlay} title={unverified?"暂无已核对的互动课件":"还没有已保存的互动课件"}
       description={unverified?"请回到课程核对原场景和版本。":"可从课程里导入课堂场景，或在下方体验内置样课。"}
-      action={onCourses&&<Button variant="secondary" onClick={onCourses}>前往课程</Button>}/>}
-    {currentRows.length>0&&<ul className="stitch-learning-course-list" aria-label="已保存互动课件">{currentRows.map(row=><li key={row.scene.document_id}>
-      <button type="button" disabled={!onOpen||loading} onClick={()=>{const ticket=request.current;onOpen?.(row,()=>interactiveSelectionCurrent(scope,currentScope.current,ticket,request.current));}}>{documentDisplayTitle(row.title,true)}</button>
+      action={onCourses&&<Button data-context-command="open" variant="secondary" onClick={onCourses}>前往课程</Button>}/>}
+    {currentRows.length>0&&<ul className="stitch-learning-course-list" aria-label="已保存互动课件">{currentRows.map(row=><li key={row.scene.document_id}
+      data-context-surface="learning" data-context-identity={JSON.stringify([scope,row.scene,row.source])}>
+      <button type="button" data-context-command="open" data-context-label="打开固定课件" data-context-reason={loading?"正在核对课件目录":"当前视图不支持打开课件"} disabled={!onOpen||loading} onClick={()=>{const ticket=request.current;onOpen?.(row,()=>interactiveSelectionCurrent(scope,currentScope.current,ticket,request.current));}}>{documentDisplayTitle(row.title,true)}</button>
       <small>互动候选 · 课件 V{row.scene.version} · 固定材料 V{row.source.version} · 打开时核对可呈现性</small>
     </li>)}</ul>}
-    {cursor&&<Button variant="secondary" disabled={loading} onClick={()=>void load(cursor)}>查找更多互动课件</Button>}
-    <details className="interactive-sample-disclosure" open={sample} onToggle={event=>setSample(event.currentTarget.open)}>
+    {cursor&&<Button data-context-command="view" variant="secondary" disabled={loading} onClick={()=>void load(cursor)}>查找更多互动课件</Button>}
+    <details className="interactive-sample-disclosure" data-context-native="" open={sample} onToggle={event=>setSample(event.currentTarget.open)}>
       <summary>体验内置样课（不是我的课程，不计学习记录）</summary>
       {sample&&<Suspense fallback={<p role="status">正在打开内置课件…</p>}><InteractiveSample/></Suspense>}
     </details>

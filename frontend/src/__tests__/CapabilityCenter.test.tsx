@@ -14,7 +14,8 @@ describe("capability center uses existing identities without inventing runtime a
   it("labels only actual destinations, and opens details before any page", async () => {
     const user = userEvent.setup(), onNavigate = vi.fn(), onOpenPage = vi.fn();
     const { rerender } = render(<CanonicalCapabilitiesSpace onNavigate={onNavigate}/>);
-    const course = () => screen.getByRole("button", { name: /LER 视觉教学与课件/ });
+    await user.click(screen.getByText(/LER 视觉教学与课件/,{selector:".capability-family-name"}));
+    const course = () => screen.getByRole("button", { name: /LER 视觉教学与课件.*查看详情/ });
     expect(course()).toHaveTextContent("查看详情");
     expect(course().closest("li")).toHaveTextContent("暂无产品入口");
     expect(screen.queryByText("显示 16 / 16 个能力族")).toBeNull();

@@ -66,9 +66,9 @@ describe("direct production background entry",()=>{
   });
   it("direct gradient endpoints are edited in same transaction",async()=>{
     render(tree);press("渐变");press("选择渐变起点");setHex("#f0f5ff");await finishPicker();
-    press("选择渐变终点");setHex("#224466");await finishPicker();expect(screen.getByRole("slider",{name:"遮罩"})).toHaveValue("35");
+    press("选择渐变终点");setHex("#224466");await finishPicker();expect(screen.getByRole("slider",{name:"遮罩"})).toHaveValue("27");
     expect(readPalettes()).toEqual({});press("保存配色");
-    expect(readPalettes().white).toMatchObject({canvas:"#f0f5ff",finish:{kind:"gradient",stop:"#224466",veil:35}});
+    expect(readPalettes().white).toMatchObject({canvas:"#f0f5ff",finish:{kind:"gradient",stop:"#224466",veil:27}});
   });
   it("default background restores canvas and silver preserving material/other fields",()=>{
     savePalettes({white:{...DEFAULT_PALETTES.white,canvas:"#f0f5ff",accent:"#58408b",name:"保留方案",finish:{...baseFinish,kind:"gradient",stop:"#224466",refraction:41,veil:17}}});
@@ -85,8 +85,8 @@ describe("direct production background entry",()=>{
     canvas();const image=bitmap();vi.stubGlobal("createImageBitmap",vi.fn(async()=>image));
     render(tree);chooseFile(pngFile());await waitFor(()=>expect(screen.getByRole("button",{name:"更换本机背景图"})).toBeVisible());
     expect(image.close).toHaveBeenCalledTimes(1);expect(screen.getByRole("combobox",{name:"铺放"})).toBeVisible();
-    expect(screen.getByRole("slider",{name:"遮罩"})).toHaveValue("35");expect(readPalettes()).toEqual({});press("保存配色");
-    const saved=readPalettes().white!;expect(saved.finish).toMatchObject({kind:"image",image:JPEG,veil:35});
+    expect(screen.getByRole("slider",{name:"遮罩"})).toHaveValue("27");expect(readPalettes()).toEqual({});press("保存配色");
+    const saved=readPalettes().white!;expect(saved.finish).toMatchObject({kind:"image",image:JPEG,veil:27});
     expect(encodePalette("white",saved)).not.toContain("data:image");
   });
   it("replacement preserves saved veil and corrupt file does not overwrite",async()=>{

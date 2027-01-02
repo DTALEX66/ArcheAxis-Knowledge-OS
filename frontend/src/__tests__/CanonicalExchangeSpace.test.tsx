@@ -1,3 +1,4 @@
+import { surfaceCommands } from "../presentation/contextActions";
 import {chooseRadix} from "../test/chooseRadix";
 import { StrictMode } from "react";
 import { webcrypto } from "node:crypto";
@@ -324,6 +325,29 @@ describe("reading a single import from the exchange page", () => {
   expect(screen.getAllByRole("button",{name:"阅读此原件与整理知识候选"})).toHaveLength(1);
   fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
   expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:sha,sha256:sha,job_id:undefined});
+ });
+ it("binds the menu to the verified detail and drops stale actions without opening or downloading",async()=>{
+  const item={...source(),original_name:"观测.srt"};
+  const read=await importSrt([{...item,source_id:"other",source_revision:"later"},item]);
+  const detail=screen.getByRole("region",{name:"原件及转换详情"});
+  const label="阅读此原件与整理知识候选";
+  await within(detail).findByRole("button",{name:label});
+  expect(screen.queryByRole("button",{name:"直接阅读"})).toBeNull();
+  expect(JSON.parse(detail.dataset.contextIdentity!)).toEqual(["source-1",sha,sha,null]);
+  const actions=surfaceCommands(detail);
+  const open=actions.find(action=>action.label===label)!;
+  const download=actions.find(action=>action.label==="下载已核对的原文件")!;
+  expect(download.confirm).toMatch(/固定原件/);
+  expect(read).not.toHaveBeenCalled();
+  expect(downloadBytes).not.toHaveBeenCalled();
+  expect(open.current()).toBe(true);
+  act(()=>{open.run();});
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:sha,sha256:sha,job_id:undefined});
+  cleanup();
+  expect(open.current()).toBe(false);
+  expect(download.current()).toBe(false);
+  expect(downloadBytes).not.toHaveBeenCalled();
  });
  it("keeps the receipt but offers no shortcut for a mismatched version or digest",async()=>{
   await importSrt([{...source(),sha256:"9".repeat(64)}]);

@@ -146,14 +146,19 @@ def _wait_for_screenshot(path: Path) -> bool:
 
 
 def _remove_browser_directory(path: str | Path) -> None:
-    """Allow owned Chromium children a bounded interval to release file handles."""
+    """Allow owned Chromium children a bounded interval to release file handles.
+
+    A late child process can write into the owned profile after ``rmtree`` has
+    returned, so a successful removal call alone does not prove the owned root
+    is gone.  The same bounded interval keeps retrying until the owned root
+    itself disappears; a root that still exists at the deadline is an error.
+    """
     deadline = time.monotonic() + 5.0
     while True:
         try:
             shutil.rmtree(path)
-            return
         except FileNotFoundError:
-            return
+            pass
         except OSError as error:
             retryable = (isinstance(error, PermissionError)
                          or error.errno == errno.ENOTEMPTY
@@ -163,6 +168,14 @@ def _remove_browser_directory(path: str | Path) -> None:
             if time.monotonic() >= deadline:
                 raise
             time.sleep(SCREENSHOT_READY_POLL_SECONDS)
+            continue
+        if not Path(native_path(path)).exists():
+            return
+        if time.monotonic() >= deadline:
+            raise OSError(
+                errno.ENOTEMPTY, "owned browser directory still exists after cleanup", str(path)
+            )
+        time.sleep(SCREENSHOT_READY_POLL_SECONDS)
 
 
 def screenshot_web(url: str, out_path: str | Path, *, width: int = 1280) -> dict[str, Any]:

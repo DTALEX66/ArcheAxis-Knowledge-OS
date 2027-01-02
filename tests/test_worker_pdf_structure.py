@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("pymupdf", reason="PyMuPDF is the native PDF engine under test")
+pytest.importorskip("pymupdf", reason="PyMuPDF generates the synthetic fixture and supplies a legacy geometry comparison")
 import pymupdf  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -94,8 +94,41 @@ def test_embedded_highlight_comment_and_geometry_are_separate_from_body(tmp_path
         original = next(page.annots())
         row, = _structure(result)["embedded_annotations"]["items"]
         assert (row["page"], row["xref"], row["type"]) == (1, original.xref, "Highlight")
-        assert row["bbox"] == list(original.rect)
-        assert row["vertices"] == [list(point) for point in original.vertices]
+        # PyMuPDF writes this synthetic fixture, but its rect/vertices accessors
+        # round through the old engine's float32 geometry. The candidate schema
+        # instead projects the literal PDF points from the unrotated effective
+        # CropBox with the top-left origin, without inheriting old coordinates.
+        def literal_array(xref, name, count):
+            kind, value = independent.xref_get_key(xref, name)
+            assert kind == "array" and value.startswith("[") and value.endswith("]")
+            numbers = [float(part) for part in value[1:-1].split()]
+            assert len(numbers) == count
+            return numbers
+
+        assert page.rotation == 0
+        assert independent.xref_get_key(page.xref, "CropBox")[0] == "null"
+        media = literal_array(page.xref, "MediaBox", 4)
+        left, bottom, right, top = media
+        rect = literal_array(original.xref, "Rect", 4)
+        x0, y0, x1, y1 = rect
+        quad = literal_array(original.xref, "QuadPoints", 8)
+        expected_bbox = [x0 - left, top - y1, x1 - left, top - y0]
+        expected_vertices = [[quad[i] - left, top - quad[i + 1]] for i in range(0, len(quad), 2)]
+        assert row["bbox"] == expected_bbox
+        assert row["vertices"] == expected_vertices
+        assert all(expected_bbox[0] <= x <= expected_bbox[2] and expected_bbox[1] <= y <= expected_bbox[3]
+                   for x, y in row["vertices"])
+        assert _structure(result)["embedded_annotations"]["coordinate_schema"] == "aaos-pdf-crop-top-left-unrotated-v1"
+        receipt = _structure(result)["page_facts"][0]["page_geometry"]
+        assert receipt["effective_crop_box"] == media
+        assert receipt["historical_coordinates"] == "UNCHANGED_DIFFERENT_SCHEMA"
+
+        # Independently bound the legacy view's small representation difference;
+        # the exact raw-source assertions above, not this comparison, are the contract.
+        assert row["bbox"] == pytest.approx(list(original.rect), rel=0, abs=0.0001)
+        assert len(original.vertices) == len(row["vertices"])
+        for actual, legacy in zip(row["vertices"], original.vertices):
+            assert actual == pytest.approx(list(legacy), rel=0, abs=0.0001)
         assert row["comment"] == original.info["content"] == "Check the denominator"
         assert not row["comment_capped"] and not row["vertices_capped"]
     assert sample.read_bytes() == raw
@@ -103,10 +136,13 @@ def test_embedded_highlight_comment_and_geometry_are_separate_from_body(tmp_path
     assert result["structure"] == [{"kind": "line", "path": ["page-1", "line-1"],
                                     "char_start": 0, "char_end": len(result["text"])}]
     monkeypatch.setattr(worker, "ANNOTATION_COMMENT_CAP", 5)
+    monkeypatch.setattr(worker, "ANNOTATION_VERTEX_CAP", 2)
     bounded = worker.extract(str(sample))
     partial, = _structure(bounded)["embedded_annotations"]["items"]
     assert partial["comment"] == "Check" and partial["comment_capped"]
+    assert partial["vertices"] == expected_vertices[:2] and partial["vertices_capped"]
     assert "truncated" in bounded["loss_receipt"]["loss_note"]
+    assert sample.read_bytes() == raw
 
 
 def test_two_text_blocks_are_reported_as_two_blocks(tmp_path: Path):

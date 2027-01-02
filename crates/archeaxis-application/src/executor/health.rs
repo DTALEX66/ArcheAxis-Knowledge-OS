@@ -178,10 +178,20 @@ fn handshake(
         .stdout
         .take()
         .ok_or("worker health stdout unavailable")?;
+    #[cfg(windows)]
+    let cancel_handle = {
+        use std::os::windows::io::AsHandle;
+        stdout
+            .as_handle()
+            .try_clone_to_owned()
+            .map_err(|e| format!("worker health cancellation handle unavailable: {e}"))?
+    };
     let (send, receive) = mpsc::channel();
+    let (drain_send, drain_receive) = mpsc::channel();
     let reader = thread::spawn(move || {
+        let mut stdout = BufReader::new(stdout);
         let mut line = Vec::new();
-        let result = BufReader::new(stdout)
+        let result = (&mut stdout)
             .take((MAX_FRAME_BYTES + 1) as u64)
             .read_until(b'\n', &mut line)
             .map_err(|e| e.to_string())
@@ -193,6 +203,12 @@ fn handshake(
                 }
             });
         let _ = send.send(result);
+        // The existing input-free close emits one small rejected frame, not a job
+        // result from an actual request. Retain only a bounded trailing receipt;
+        // less than the limit proves EOF, and an excess frame fails qualification.
+        let mut trailing = Vec::new();
+        let drained = (&mut stdout).take(4097).read_to_end(&mut trailing).map(|_| trailing);
+        let _ = drain_send.send(drained);
     });
     // Keep stdin open while awaiting hello. No request bytes or user content are sent.
     let result = receive
@@ -219,20 +235,127 @@ fn handshake(
     // actual worker exit and release its staging directory too.
     drop(child.0.stdin.take());
     let exit_deadline = Instant::now() + Duration::from_millis(500);
-    while Instant::now() < exit_deadline {
+    let exit = loop {
         match child.0.try_wait() {
-            Ok(Some(_)) | Err(_) => break,
-            Ok(None) => thread::sleep(Duration::from_millis(10)),
+            Ok(Some(status)) => break status.code().ok_or_else(|| "worker health exit unverified".to_owned()),
+            Err(error) => break Err(format!("worker health exit unverified: {error}")),
+            Ok(None) if Instant::now() < exit_deadline => {
+                thread::sleep(Duration::from_millis(10));
+            }
+            Ok(None) => break Err("worker health exit unverified before timeout".into()),
         }
-    }
+    };
     drop(child);
-    let _ = reader.join();
-    if let Err(error) = dir.close() {
-        let cleanup = format!("worker health staging cleanup unverified: {error}");
-        return Err(match result {
+    let drained = finish_worker_pipe_tasks(
+        [reader],
+        Duration::from_secs(1),
+        #[cfg(windows)]
+        &[cancel_handle],
+    );
+    let trailing = if drained {
+        drain_receive.try_recv()
+            .map_err(|_| "worker health pipe cleanup incomplete".to_owned())
+            .and_then(|receipt| receipt.map_err(|error| format!("worker health pipe read failed: {error}")))
+    } else {
+        Err("worker health pipe cleanup incomplete".into())
+    };
+    let closure = match (exit, trailing) {
+        (Ok(code), Ok(bytes)) if health_close_valid(code, &bytes) => Ok(()),
+        (Ok(_), Ok(_)) => Err("worker health exit or empty-request receipt unexpected".into()),
+        (Err(exit), Err(pipe)) => Err(format!("{exit}; {pipe}")),
+        (Err(reason), _) | (_, Err(reason)) => Err(reason),
+    };
+    let result = require_health_cleanup(result, closure);
+    require_health_cleanup(
+        result,
+        dir.close().map_err(|error| format!("worker health staging cleanup unverified: {error}")),
+    )
+}
+
+// The declared NDJSON health probe never sends a job. Its exact current
+// single-shot transport rejects EOF as an empty request and normally exits 1.
+// Require that exact receipt, not arbitrary exit 1; zero with no trailing frame
+// is the normal hello-only close. The 4097-byte read cap means an accepted
+// receipt of at most 4096 bytes was read to EOF.
+fn health_close_valid(code: i32, trailing: &[u8]) -> bool {
+    if code == 0 {
+        return trailing.is_empty();
+    }
+    if code != 1 || trailing.len() > 4096 || trailing.last() != Some(&b'\n') {
+        return false;
+    }
+    serde_json::from_slice::<serde_json::Value>(trailing).is_ok_and(|receipt| {
+        receipt == serde_json::json!({
+            "schema": "archeaxis.worker-response/v1", "type": "job_result",
+            "request_id": "", "job_id": "", "attempt": 1, "protocol_minor": 0,
+            "status": "rejected", "outputs": [], "measurements": {}, "warnings": [],
+            "error": {"code": "AAK-VAL-001", "message": "request line is empty", "retryable": false}
+        })
+    })
+}
+
+fn require_health_cleanup<T>(result: Result<T, String>, cleanup: Result<(), String>) -> Result<T, String> {
+    match cleanup {
+        Ok(()) => result,
+        Err(cleanup) => Err(match result {
             Ok(_) => cleanup,
             Err(reason) => format!("{reason}; {cleanup}"),
-        });
+        }),
     }
-    result
+}
+
+#[cfg(test)]
+mod cleanup_tests {
+    use super::{health_close_valid, require_health_cleanup};
+
+    #[test]
+    fn exact_input_free_ndjson_rejection_is_a_normal_close_not_a_business_success() {
+        let mut expected = serde_json::json!({
+            "schema": "archeaxis.worker-response/v1", "type": "job_result",
+            "request_id": "", "job_id": "", "attempt": 1, "protocol_minor": 0,
+            "status": "rejected", "outputs": [], "measurements": {}, "warnings": [],
+            "error": {"code": "AAK-VAL-001", "message": "request line is empty", "retryable": false}
+        });
+        let encode = |value: &serde_json::Value| {
+            let mut bytes = serde_json::to_vec(value).unwrap();
+            bytes.push(b'\n');
+            bytes
+        };
+        let valid = encode(&expected);
+        assert!(health_close_valid(0, b""));
+        assert!(health_close_valid(1, &valid));
+        assert!(!health_close_valid(0, &valid));
+        assert!(!health_close_valid(1, b""));
+        assert!(!health_close_valid(2, &valid));
+        assert!(!health_close_valid(1, &valid[..valid.len() - 1]));
+        assert!(!health_close_valid(1, &[valid.as_slice(), valid.as_slice()].concat()));
+        assert!(!health_close_valid(1, &vec![b'x'; 4097]));
+        expected["error"]["message"] = serde_json::json!("different failure");
+        assert!(!health_close_valid(1, &encode(&expected)));
+    }
+
+    #[test]
+    fn hello_only_qualifies_after_normal_verified_cleanup() {
+        assert_eq!(require_health_cleanup(Ok("identity"), Ok(())), Ok("identity"));
+        assert_eq!(
+            require_health_cleanup(Ok("identity"), Err("worker health exit unverified before timeout".into())),
+            Err("worker health exit unverified before timeout".into())
+        );
+        assert_eq!(
+            require_health_cleanup(Ok("identity"), Err("worker health pipe cleanup incomplete".into())),
+            Err("worker health pipe cleanup incomplete".into())
+        );
+    }
+
+    #[test]
+    fn cleanup_does_not_hide_the_original_hello_failure() {
+        assert_eq!(
+            require_health_cleanup::<()>(Err("worker hello timed out".into()), Err("worker health pipe cleanup incomplete".into())),
+            Err("worker hello timed out; worker health pipe cleanup incomplete".into())
+        );
+        assert_eq!(
+            require_health_cleanup::<()>(Err("PDF_DEPENDENCY_MISSING".into()), Ok(())),
+            Err("PDF_DEPENDENCY_MISSING".into())
+        );
+    }
 }

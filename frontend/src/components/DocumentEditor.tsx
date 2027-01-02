@@ -325,16 +325,16 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, m
     const chain=editor.chain().focus();
     if(mark==="bold")chain.toggleBold().run();else chain.toggleItalic().run();
   }
-  return <section className="document-editor" aria-label="文档草稿编辑器" data-context-surface="document-editor"
+  return <section className="document-editor" aria-label="文档草稿编辑器" data-context-surface="document-editor" data-context-identity={JSON.stringify([currentVersion.current,changes])}
     ref={element => { element?.toggleAttribute("inert", Boolean(writePaused)); }}>
     <nav aria-label="草稿工具栏">
       <button type="button" className="document-format" title="加粗" onClick={() => editor?.chain().focus().toggleBold().run()}><Bold aria-hidden size={16}/><span>加粗</span></button>
-      <button type="button" className="document-format" title="撤销" data-context-command="undo" onClick={() => editor?.chain().focus().undo().run()}><Undo2 aria-hidden size={16}/><span>撤销</span></button>
-      <button type="button" className="document-format" title="重做" data-context-command="redo" onClick={() => editor?.chain().focus().redo().run()}><Redo2 aria-hidden size={16}/><span>重做</span></button>
-      <button type="button" data-guide="document-save" data-context-command="save" disabled={journalPending.current||blocked.current==="conflict"} aria-busy={savePhase==="working" || undefined} onClick={() => void save()}>
+      <button type="button" className="document-format" title="撤销" data-context-command="undo" disabled={!editor?.can().undo()} data-context-reason="没有可撤销的编辑" onClick={() => editor?.chain().focus().undo().run()}><Undo2 aria-hidden size={16}/><span>撤销</span></button>
+      <button type="button" className="document-format" title="重做" data-context-command="redo" disabled={!editor?.can().redo()} data-context-reason="没有可重做的编辑" onClick={() => editor?.chain().focus().redo().run()}><Redo2 aria-hidden size={16}/><span>重做</span></button>
+      <button type="button" data-guide="document-save" data-context-command="save" data-context-reason={journalPending.current?"请先核对草稿保全":"请先比较冲突版本"} disabled={journalPending.current||blocked.current==="conflict"} aria-busy={savePhase==="working" || undefined} onClick={() => void save()}>
         <MotionCue kind="feedback" phase={savePhase==="working"?savePhase:failure?"attention":savePhase}/>保存草稿
       </button>
-      {journalPending.current&&onRetryWorkingState?<button type="button" onClick={()=>void retryJournal()}>仅核对工作草稿保全</button>:null}
+      {journalPending.current&&onRetryWorkingState?<button type="button" data-context-command="retry" onClick={()=>void retryJournal()}>仅核对工作草稿保全</button>:null}
       {onCreateReference ? <button type="button" data-context-command="cite" onClick={() => void cite()}>引用当前页</button> : null}
     </nav>
     <div className="document-editor-input" onCompositionStart={() => { composing.current = true; editor?.commands.setMeta("documentSelectionMenu","hide"); }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
@@ -349,7 +349,7 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, m
       </BubbleMenu>:null}
     </div>
     {blocked.current==="conflict"&&onReadConflict?<section aria-label="文档版本冲突恢复">
-      <button type="button" onClick={()=>void readConflict()}>读取当前版本并比较（保留草稿）</button>
+      <button type="button" data-context-command="compare" onClick={()=>void readConflict()}>读取当前版本并比较（保留草稿）</button>
       {comparison?<>
         <p>合并前原稿尚未归档为永久历史；编辑会更新独立工作草稿，明确保存才写入正文版本。</p>
         <p>原基准 v{comparison.base.version} · 当前已保存 v{comparison.current.version} · 我的草稿正文仍可编辑</p>

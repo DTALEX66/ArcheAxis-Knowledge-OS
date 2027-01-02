@@ -11,6 +11,7 @@ import { CoreReadingPlaceProvider, useCoreReadingPlace } from "../presentation/u
 import { CoreWorkingStateProvider, useCoreWorkingState } from "../presentation/useCoreWorkingState";
 import {CompanionSessionProvider} from "../companion/CompanionSessionProvider";
 import {ConversationPanel} from "../components/ConversationPanel";
+import {ZhizhiSidebarMode} from "../components/ZhizhiSidebarMode";
 import {FrontendFailureNotice} from "../components/FrontendFailureNotice";
 import {DiagnosticCenter, DiagnosticCenterTrigger, RawReceiptButton} from "../components/DiagnosticConsole";
 import {userErrorMessage} from "../presentation/labels";
@@ -304,6 +305,14 @@ function AppBody() {
   const [workingDetailsOpen,setWorkingDetailsOpen]=useState(false);
   const workingDetailsOpener=useRef<HTMLButtonElement|null>(null);
   const [knowledgeRailCollapsed,setKnowledgeRailCollapsed]=useState(false);
+  const railCollapseControl=useRef<HTMLButtonElement>(null), railCollapseFocus=useRef(false);
+  useLayoutEffect(()=>{
+    if(!railCollapseFocus.current)return;
+    railCollapseFocus.current=false;
+    // Some DOM engines lose focus when moving a focused keyed footer control.
+    // Restore only from the explicit user toggle, never on unrelated navigation.
+    if(!document.activeElement||document.activeElement===document.body)railCollapseControl.current?.focus({preventScroll:true});
+  },[knowledgeRailCollapsed]);
   const [compactRail,setCompactRail]=useState(()=>window.matchMedia?.("(max-width: 720px)").matches??false);
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [directoryOutlet,setDirectoryOutlet]=useState<HTMLDivElement|null>(null);
@@ -1563,8 +1572,9 @@ function AppBody() {
     </button>
     <div className="knowledge-current-directory" ref={setDirectoryOutlet} hidden={knowledgeRailCollapsed||!sideglass.available}/>
   </div>;
-  const collapseControl=<button type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>setKnowledgeRailCollapsed(value=>!value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg></button>;
-  const rail=<FusionWorkspaceRail vertical={sidebarLayout} contextSlot={sidebarContext} utilitySlot={sidebarLayout?collapseControl:undefined} mast={sidebarLayout||compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
+  const collapseControl=<button ref={railCollapseControl} type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>{railCollapseFocus.current=true;setKnowledgeRailCollapsed(value=>!value);}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg></button>;
+  const railGuide=<button type="button" className="knowledge-rail-help" data-fusion-help="" aria-label="使用引导 F1" aria-keyshortcuts="F1" title="使用引导 F1" onClick={()=>requestFirstUseGuide("context")}><AaosIcon name="Help" size={18}/><span>使用引导</span><kbd aria-hidden="true">F1</kbd></button>;
+  const rail=<FusionWorkspaceRail vertical={sidebarLayout} collapsed={knowledgeRailCollapsed} contextSlot={sidebarContext} helpSlot={sidebarLayout?railGuide:undefined} utilitySlot={sidebarLayout?collapseControl:undefined} mast={sidebarLayout||compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
     const accepted=openPage(page,keepFocus);
     if(compactRail&&!keepFocus){
       drawerSelected.current=accepted&&page!==uiPageId;
@@ -1584,7 +1594,7 @@ function AppBody() {
   const auxiliaryActions = !learningFocus && <>
     <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={event => toggleCompanion(event.currentTarget)}><AaosIcon name="HumanAi" size={17} />{companionVisible ? "收起伴学" : "打开伴学"}</button>
     <button type="button" onClick={()=>openPage("16")}><AaosIcon name="ImportDocument" size={17}/>导入</button>
-    <button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={()=>requestFirstUseGuide("context")}><AaosIcon name="Help" size={17}/>使用引导</button>
+    {!sidebarLayout&&<button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={()=>requestFirstUseGuide("context")}><AaosIcon name="Help" size={17}/>使用引导</button>}
   </>;
   return (
     <MotionConfig reducedMotion="user">
@@ -1676,7 +1686,7 @@ function AppBody() {
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target instanceof Element && event.target.closest('[role="dialog"],[role="alertdialog"]'))) { event.preventDefault(); toggleCompanion(); } }}>
           <OpticalLayer role="floating"/>
           <div className="fusion-panel-bar"><strong>知知 · 伴学助手</strong><button type="button" onClick={()=>{toggleCompanion();requestFirstUseGuide("context");}}>本页提示</button><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
-          <ConversationPanel slot="sidebar" onOpenAiLibrary={()=>requestPage("13",false,closeCompanionForNavigation)} onOpenMemoryProfile={()=>requestPage("14",false,closeCompanionForNavigation)} onOpenModelSettings={()=>requestSettingsSection("models",closeCompanionForNavigation)} />
+          <ZhizhiSidebarMode page={uiPageId}>{sidebarHelpHidden=><ConversationPanel key="existing-zhizhi-companion" slot="sidebar" sidebarHelpHidden={sidebarHelpHidden} onOpenAiLibrary={()=>requestPage("13",false,closeCompanionForNavigation)} onOpenMemoryProfile={()=>requestPage("14",false,closeCompanionForNavigation)} onOpenModelSettings={()=>requestSettingsSection("models",closeCompanionForNavigation)} />}</ZhizhiSidebarMode>
         </aside>}
         </div></ClassroomLocation.Provider></MaterialVisit>
       </div>

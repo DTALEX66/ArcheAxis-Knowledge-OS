@@ -86,6 +86,8 @@ pub struct MainModel {
 pub enum Assignment {
     Inherit,
     Disabled,
+    /// Intentionally unbound. A future main-model edit must not repopulate this lane.
+    ManualEmpty,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -139,7 +141,18 @@ impl RoutingPreferences {
                 return Err(invalid());
             }
             let expected = match rule.assignment {
-                Assignment::Disabled => None,
+                // Speech uses its own selector. OCR and fast document checks are reserved.
+                Assignment::ManualEmpty
+                    if matches!(
+                        rule.purpose,
+                        Purpose::SpeechInput | Purpose::SpeechOutput | Purpose::Ocr
+                    ) || (rule.purpose == Purpose::DocumentCheck && rule.lane != Lane::Deep) =>
+                {
+                    return Err(invalid());
+                }
+                // Only Disabled changes the error returned by resolve. ManualEmpty
+                // has no materialized binding and therefore remains unbound.
+                Assignment::Disabled | Assignment::ManualEmpty => None,
                 Assignment::Inherit
                     if main_purpose(&rule.purpose)
                         && (rule.purpose != Purpose::DocumentCheck || rule.lane == Lane::Deep) =>

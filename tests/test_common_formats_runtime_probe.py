@@ -37,15 +37,19 @@ def materials(probe, tmp_path):
     return directory
 
 
-def snapshot(result):
+def snapshot(extension, result):
     loss = copy.deepcopy(result["loss_receipt"])
-    if loss["engine"] != "pymupdf-native-pdf":
+    if extension != "pdf":
         loss["params"]["worker_structure"] = result["structure"]
     loss.setdefault("losses", [])
     outputs = {"text": result["text"], "document_structure": json.dumps(result["structure"]),
                "loss_report": json.dumps(loss)}
+    # Simulate the Core quality projection: the persisted worker identity and
+    # the loss receipt version are returned separately from the loss report.
+    quality = {"engine": result.get("engine", loss["engine"]),
+               "engine_version": loss["engine_version"]}
     return {"job": {"status": 200, "body": {"state": "succeeded", "attempt": 1}},
-            "quality": {"status": 200, "body": {}},
+            "quality": {"status": 200, "body": quality},
             **{key: {"status": 200, "body": {"content": value,
                                              "metadata": {"sha256": hashlib.sha256(value.encode()).hexdigest(),
                                                           "byte_length": len(value.encode())}}}
@@ -57,13 +61,20 @@ def test_generated_chinese_composite_files_are_actual_content_not_header_metadat
     script = "worker_pdf.py" if extension == "pdf" else "worker_office.py"
     worker = probe.load_worker("actual_common_" + extension, ROOT / "services/python-workers/document" / script)
     result = worker.extract(str(materials / f"complex.{extension}"))
-    text, loss, positions = probe.validate_outputs(extension, snapshot(result))
+    text, loss, positions = probe.validate_outputs(extension, snapshot(extension, result))
     assert "中文" in text and len(positions) >= 2
-    bad = snapshot(result)
+    if extension == "pdf":
+        # Neither a stale engine nor a stale version may pass quality validation.
+        for field in ("engine", "engine_version"):
+            bad = snapshot(extension, result)
+            bad["quality"]["body"][field] = "stale"
+            with pytest.raises(AssertionError):
+                probe.validate_outputs(extension, bad)
+    bad = snapshot(extension, result)
     bad["text"]["body"]["metadata"]["sha256"] = "0" * 64
     with pytest.raises(AssertionError):
         probe.validate_outputs(extension, bad)
-    bad = snapshot(result)
+    bad = snapshot(extension, result)
     bad["job"]["body"]["state"] = "failed"
     with pytest.raises(AssertionError):
         probe.validate_outputs(extension, bad)

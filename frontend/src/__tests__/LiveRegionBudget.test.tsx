@@ -422,7 +422,8 @@ describe("raw payloads stay off the reading surface", () => {
     bridge.call.mockImplementation(async(operation:string,payload:{body:{scope:string;operations:readonly string[]}})=>{expect(operation).toBe("operation_readiness");expect(payload.body).toEqual({scope:"view:CAP-0050",operations:["machine.answer"]});return {schema:"archeaxis.operation-readiness/v1",scope:payload.body.scope,observed_at_ms:Date.now(),expires_at_ms:expires,aggregate:"NOT_READY",network_performed:false,models_loaded:false,execution_authorized:false,operations:[observation]};});
     const { container } = render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} />);
     expect(bridge.call).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole("button", { name: /AI 学习资产与受控调用/ }));
+    await userEvent.setup().click(screen.getByText(/AI 学习资产与受控调用/,{selector:".capability-family-name"}));
+    await userEvent.setup().click(screen.getByRole("button", { name: /AI 学习资产与受控调用.*查看详情/ }));
     await screen.findByText(/已读取当前视图权限/);
 
     const permission = screen.getByText("查看各项权限 · 1 项已禁用",{selector:"summary"});

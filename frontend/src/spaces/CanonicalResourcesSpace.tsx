@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Cable, GraduationCap, Puzzle, Cpu, PanelsTopLeft, FileCode, Package, Clock3, CircleSlash } from "lucide-react";
 import { coreCommand } from "../api/core";
-import { RESOURCE_CATALOG, type ResourceClass, type ResourceEntry, type ResourceEvidence } from "../api/generated/resource-catalog";
+import type { ResourceCatalog, ResourceClass, ResourceEntry, ResourceEvidence } from "../api/generated/resource-catalog";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { AaosField } from "../design-system/AaosPrimitives";
 import { AaosSelect } from "../design-system/AaosSelect";
@@ -30,6 +30,18 @@ const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理�
 // Concise, real upstream aliases from the existing source register. Raw repo paths,
 // package variants and exact historical names remain in the one diagnostic record.
 const conciseNames:Readonly<Record<string,string>>={antiword:"antiword",apachetika:"Apache Tika",apscheduler:"APScheduler",azulzulucommunityjre21:"Azul Zulu Community JRE 21",chromium:"Chromium",crawl4ai:"Crawl4AI",fasterwhisper:"faster-whisper",ffmpeg:"FFmpeg",fsrs:"py-fsrs",jiwer:"JiWER",jsonschemaspec:"JSON Schema",kuzu:"Kùzu",langfuse:"Langfuse",litellm:"LiteLLM",loguru:"Loguru",magika:"Magika",markitdown:"MarkItDown",networkx:"NetworkX",openapispecification:"OpenAPI Specification",pdfjs:"PDF.js",prosemirror:"ProseMirror",pymupdf:"PyMuPDF",pytesseracttesseractocr:"Tesseract-OCR",rapidfuzz:"RapidFuzz",rapidocr:"RapidOCR",sherpaonnx:"sherpa-onnx",silerovad:"Silero VAD",sqlitevec:"sqlite-vec",structlog:"structlog",syft:"Syft",tiptap:"Tiptap",trafilatura:"Trafilatura"};
+// The immutable source register is only used by P15. Keep it out of the
+// default workbench entry chunk; the current workspace read remains separate.
+let savedCatalog: ResourceCatalog | undefined;
+let catalogLoad: Promise<ResourceCatalog> | undefined;
+function loadResourceCatalog(): Promise<ResourceCatalog> {
+  if (savedCatalog) return Promise.resolve(savedCatalog);
+  if (!catalogLoad) catalogLoad = import("../api/generated/resource-catalog").then(({ RESOURCE_CATALOG }) => {
+    savedCatalog = RESOURCE_CATALOG;
+    return RESOURCE_CATALOG;
+  }).finally(() => { catalogLoad = undefined; });
+  return catalogLoad;
+}
 const RESOURCE_PAGE_SIZE=8;
 // Category glyphs are the existing Lucide primitives, not upstream logos or
 // indicators of installation, availability, connection, or endorsement.
@@ -93,6 +105,15 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const futureHost=useFutureHostReadBasis();
+  const [catalog,setCatalog] = useState<ResourceCatalog|undefined>(()=>savedCatalog);
+  const [catalogFailed,setCatalogFailed] = useState(false);
+  const [catalogAttempt,setCatalogAttempt] = useState(0);
+  useEffect(()=>{
+    if (catalog) return;
+    let active=true;
+    void loadResourceCatalog().then(value=>{if(active)setCatalog(value);},()=>{if(active)setCatalogFailed(true);});
+    return()=>{active=false;};
+  },[catalog,catalogAttempt]);
   const [tab, setTab] = useState("resources");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ResourceClass | "all">("all");
@@ -207,7 +228,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     setMessage(""); setTab(next);
   }
   const term = query.trim().toLocaleLowerCase();
-  const projected = useMemo(()=>RESOURCE_CATALOG.entries.map(entry => ({entry,slot:projectResourceReadSlot(entry,read)})),[read]);
+  const projected = useMemo(()=>(catalog?.entries??[]).map(entry => ({entry,slot:projectResourceReadSlot(entry,read)})),[catalog,read]);
   const visible = useMemo(()=>projected.filter(({entry,slot}) => (category === "all" || entry.surface_class === category)
     && matchesDirectoryStatus(slot,statusFilter)
     && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term))),[projected,category,statusFilter,term]);
@@ -235,20 +256,37 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
 
   const directory = <section className="resource-directory-pane" data-source-selection={selected?"selected":"waiting"} data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
-    <p className="resources-intro">查看 {RESOURCE_CATALOG.entries.length} 项资源来源（不是能力数量）。工作区开关、连接与具体任务授权分别确认。</p>
-    <div className="resources-controls"><AaosField ref={sourceSearch} label="查找资源" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
-      <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={value=>{setCategory(value);setSourcePage(0);}}/>
-      <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={value=>{setStatusFilter(value);setSourcePage(0);}}/>
+    {catalog ? <><p className="resources-intro">查看 {catalog.entries.length} 项资源来源（不是能力数量）。工作区开关、连接与具体任务授权分别确认。</p>
+    <div className="resources-controls" data-context-surface="capability" data-context-identity="resource-filters"><AaosField ref={sourceSearch} label="查找资源" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
+      <AaosSelect contextCommand="filter" label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={value=>{setCategory(value);setSourcePage(0);}}/>
+      <AaosSelect contextCommand="filter" label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={value=>{setStatusFilter(value);setSourcePage(0);}}/>
     </div>
     <p><span role="status">筛选结果 {visible.length} 项。</span>浏览不会安装、升级、授权或启动组件。</p>
     {!visible.length && <div className="resources-empty">
       <span>没有匹配的来源。可更换关键词或清空筛选。</span>
       <Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");setSourcePage(0);sourceSearch.current?.focus();}}>清空来源筛选</Button>
-    </div>}
-    <div className="stitch-resource-browser resources-directory" data-no-matches={!visible.length}>
-      <div className="resources-list-pane"><ul ref={sourceList} className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => {
+    </div>}</> : catalogFailed ? <>
+      <p role="alert">资源来源目录未能读取；不会显示未核对的来源数量。</p>
+      <Button variant="secondary" onClick={()=>{setCatalogFailed(false);setCatalogAttempt(value=>value+1);}}>重新读取资源来源目录</Button>
+    </> : <p role="status">正在读取资源来源目录…</p>}
+    <div className="stitch-resource-browser resources-directory" data-no-matches={catalog ? !visible.length : undefined}>
+      {catalog ? <nav className="resources-by-class" aria-label="按来源类别浏览">
+        <h3>来源分类</h3>
+        {resourceCategoryOptions.map(option=>{
+          const Glyph=option.value==="all"?Cable:resourceClassGlyph[option.value];
+          const total=projected.filter(({entry})=>option.value==="all"||entry.surface_class===option.value).length;
+          return <button type="button" key={option.value} data-context-surface="capability" data-context-identity={"resource-class-"+option.value}
+            data-context-command="filter" data-context-label={"筛选"+option.label}
+            aria-pressed={category===option.value} onClick={()=>{setCategory(option.value);setSourcePage(0);}}>
+            <Glyph size={17} aria-hidden="true"/><span>{option.label}</span><small>{total}</small>
+          </button>;
+        })}
+        <small>数量按全部登记来源统计。</small>
+      </nav> : <div className="resources-by-class" aria-hidden="true"/>}
+      <div className="resources-list-pane">{catalog ? <><ul ref={sourceList} className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => {
         const Glyph=resourceClassGlyph[entry.surface_class];
-        return <li key={entry.stable_key} data-resource-key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
+        return <li key={entry.stable_key} data-resource-key={entry.stable_key} data-context-surface="capability" data-context-identity={entry.stable_key}>
+          <button type="button" data-context-command={entry.surface_class==="future_candidate"?undefined:"inspect"} data-context-label="查看来源详情" aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
           <Glyph size={22} className="resource-class-icon" aria-hidden="true" focusable="false"/>
           <span className="resources-row-copy"><strong>{resourceTitle(entry)}</strong><span className="resources-row-meta"><span>{SURFACE_CLASS_LABEL[entry.surface_class]}</span><span className="resource-directory-observation">{directoryStatusLabel(slot)}</span></span></span>
         </button></li>;
@@ -257,8 +295,8 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         <Button disabled={currentPage===0} onClick={()=>turnSourcePage(currentPage-1)}>上一页来源</Button>
         <span aria-live="polite">第 {currentPage+1} / {pageCount} 页 · {visible.length} 项</span>
         <Button disabled={currentPage+1>=pageCount} onClick={()=>turnSourcePage(currentPage+1)}>下一页来源</Button>
-      </div>:null}</div>
-      <div className="resources-inspector-stack"><aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
+      </div>:null}</> : null}</div>
+      <div className="resources-inspector-stack"><aside aria-label="资源来源详情" className="stitch-resource-details" data-context-surface="capability" data-context-identity={selected?.stable_key??"unselected"}>{!catalog ? <><h3>来源详情</h3><p>来源目录尚未读取。</p></> : selected ? <>
         <h3 ref={selectedHeading} tabIndex={-1}>{resourceTitle(selected)}</h3>
         {selectedIndex<0?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)!==currentPage?<p>已选来源位于第 {Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)+1} 页，详情仍保留。 <Button onClick={()=>turnSourcePage(Math.floor(selectedIndex/RESOURCE_PAGE_SIZE),"selected")}>返回所选来源页</Button></p>:null}
         <p>类别：{SURFACE_CLASS_LABEL[selected.surface_class]} · 历史接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
@@ -270,7 +308,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         <FutureHostBoundary page="P15" anchor="settings.resourceInspector" active={futureHostActive&&tab==="resources"&&!restoring}
           scope={futureHost.scope} object={resourceHostObject(connection)} objectScope={read.state==="read"?futureHost.scopeOf(read.rows):null}
           workspaceSetting={connection?.setting}/>
-        {canLocate?<Button onClick={()=>{const button=actionButtons.current.get(connection!.route!);button?.scrollIntoView?.({block:"nearest"});button?.focus({preventScroll:true});}}>定位此来源的工作区开关</Button>:null}
+        {canLocate?<Button data-context-command={selected.surface_class==="future_candidate"?undefined:"view"} data-context-label="定位此来源的工作区开关" onClick={()=>{const button=actionButtons.current.get(connection!.route!);button?.scrollIntoView?.({block:"nearest"});button?.focus({preventScroll:true});}}>定位此来源的工作区开关</Button>:null}
         <details key={selected.stable_key} className="resources-technical">
           <summary>版本、许可、权限与运行依据</summary>
           <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"} · 登记时启用条件：{selected.qualification.activation.state === "FROZEN" ? "当时冻结" : "仅供参考"} · 原始登记冲突 {conflicts.length} 条。</p>
@@ -288,8 +326,10 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
           <Evidence title="实测资格" evidence={selected.qualification.evidence.qualification}/>
         </details>
       </> : <><h3>选择一项来源</h3><p>查看所选来源的接入条件、连接状态与使用限制。不选择也可继续浏览或使用现有工作区设置。</p></>}</aside>
-    <section aria-label="工作区能力设置与连接"><h3>工作区能力设置与连接</h3>
-      <Button variant="secondary" disabled={changing !== null||restoring} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
+    <section aria-label="工作区能力设置与连接" data-context-surface="settings" data-context-identity="workspace-capabilities"><h3>工作区能力设置与连接</h3>
+      <Button variant="secondary" data-context-command="refresh" data-context-label="刷新工作区能力设置"
+        data-context-reason={restoring?"正在恢复工作区":changing!==null?"正在更新工作区设置":undefined}
+        disabled={changing !== null||restoring} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
       {restoring?<p role="status">工作区正在恢复，暂停读取和变更设置。</p>:workspaceNotice?<p role="status">{workspaceNotice}</p>:null}
       <p>开关只影响当前工作区，不安装组件或更改模型、服务设置。禁用后，已启动的任务仍会继续。</p>
       {changing ? <p role="status">正在更新 {changing === "template.T3" ? "学习与实践模板" : capabilityName(changing)}，等待保存结果…</p> : null}
@@ -309,10 +349,10 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
       <p>这些只读规划属于既有能力目录；没有可运行的扩展对象。未接入、未确认安装、未启用、未授权，不提供执行操作。</p>
       <ul>{resourceFutureSlots.map(slot=><li key={slot.id} data-planned-slot={slot.id}><h4>{futureTitles[slot.id]}</h4><p>规划范围：{futurePlanningScope(slot.id)}</p><p>规划承载位置：{slot.container}</p><p>适用对象：{slot.object_context}</p><small>接入后仍须确认版本、许可、权限、实际结果和停用方式；当前不可运行。</small></li>)}</ul>
     </details>
-    <details className="resources-technical"><summary>资源目录登记与启用规则</summary>
-      <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源，原始登记冲突 {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条。查看原始登记以核对记录版本与冲突依据。</p>
-      <RawReceiptButton visibleLabel="查看目录原始登记" label="资源来源与启用规则详情" payload={{ sources: RESOURCE_CATALOG.sources, original: RESOURCE_CATALOG.crosswalk_metadata, overlay: RESOURCE_CATALOG.qualification_metadata, freeze: RESOURCE_CATALOG.freeze_register }}/>
-    </details>
+    {catalog ? <details className="resources-technical"><summary>资源目录登记与启用规则</summary>
+      <p>历史登记 {catalog.entries.length} 项来源，原始登记冲突 {String(catalog.crosswalk_metadata.conflict_count)} 条。查看原始登记以核对记录版本与冲突依据。</p>
+      <RawReceiptButton visibleLabel="查看目录原始登记" label="资源来源与启用规则详情" payload={{ sources: catalog.sources, original: catalog.crosswalk_metadata, overlay: catalog.qualification_metadata, freeze: catalog.freeze_register }}/>
+    </details> : null}
     </div></div>
   </section>;
   return <TabsPrimitive.Root orientation="vertical" value={tab} onValueChange={changeTab} activationMode="manual">

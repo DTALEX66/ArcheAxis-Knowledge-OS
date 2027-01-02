@@ -81,6 +81,7 @@ export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, e
 }) {
   const [course, setCourse] = useState<Course | null>(null);
   const [lesson, setLesson] = useState<Record<string, unknown> | null>(null);
+  const [focusLesson,setFocusLesson]=useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState<{ cause: unknown; specific?: boolean } | null>(null);
@@ -261,19 +262,29 @@ export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, e
   }
   const text=lesson?String(record(lesson.lesson).content):null;
   const body=course&&lesson?nativeLessonBody(course,lesson):null;
-  const refresh=courseId?<button type="button" disabled={busy} onClick={refreshStored}>重新读取保存的课程</button>:null;
-  return <section aria-label="课程与课时" className={compact?"learning-lesson":undefined}>
+  const readingLesson=compact&&!readOnly&&!!course;
+  const goals=course&&<><h6>学习目标</h6><ul>{course.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul></>;
+  const refresh=courseId?<button type="button" disabled={busy} onClick={refreshStored}
+    data-context-command={compact?"refresh":undefined}>重新读取保存的课程</button>:null;
+  return <section aria-label="课程与课时" className={compact?"learning-lesson":undefined}
+    data-lesson-reader={readingLesson?focusLesson?"focused":"outline":undefined}
+    data-context-surface={compact?"learning":undefined}
+    data-context-identity={compact?JSON.stringify([scopeKey,courseId,knowledgeId,course?.id,course?.artifactId,course?.knowledgeId,
+      course?.sourceId,course?.sourceRevision,lesson?.snapshot_sha256,course?.stale]):undefined}>
     {!compact&&<><h4>课程与课时</h4><p>课程取自已接受的知识，生成不计入掌握记录。</p></>}
     {!readOnly && knowledgeId && !courseId ? <button disabled={busy} aria-busy={busy} onClick={() => void generate()}>{busy ? "正在生成并核对课时…" : "从当前知识生成课程与课时"}</button> : null}
     {(!compact || !course) && refresh}
+    {readingLesson&&!focusLesson&&<aside className="lesson-goals" aria-label="本课目标">{goals}</aside>}
     {course ? <article className="library-document" aria-label="课程候选课时">{compact?<h2>{course.title}</h2>:<h5>{course.title}</h5>}<p>{course.stale ? "历史课程 · 来源绑定失效 · 只读" : compact ? "固定版本 · 课程待复核" : "课程候选 · 需人工复核 · 来源版本已由本地服务核对"}</p>
       {body!==null?<section aria-label="已保存课时正文"><h6>课时正文</h6><div className="course-statement" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{body}</div></section>:
         <><h6>知识要点</h6>{course.components.map((component, index) => <div key={index}><strong>{component.title}</strong><p className="course-statement">{component.statement}</p></div>)}</>}
       {compact&&<div className="learning-lesson-actions">
-        {onReadSource&&sourceVisitActive&&lesson&&<button type="button" ref={sourceTrigger} disabled={busy||sourceChecking} onClick={()=>void visitSource()}>{sourceChecking?"正在核对课时来源…":"定位课时原文"}</button>}
+        {readingLesson&&<button type="button" aria-pressed={focusLesson} data-context-command="view"
+          onClick={()=>setFocusLesson(current=>!current)}>{focusLesson?"显示学习目标":"专注课时正文"}</button>}
+        {onReadSource&&sourceVisitActive&&lesson&&<button type="button" data-context-command="source" ref={sourceTrigger} disabled={busy||sourceChecking} onClick={()=>void visitSource()}>{sourceChecking?"正在核对课时来源…":"定位课时原文"}</button>}
         {!readOnly&&!course.stale&&lesson&&<button className="learning-primary" type="button" disabled={busy} onClick={()=>void study()}>由课程课时建立学习问题</button>}
       </div>}
-      <h6>学习目标</h6><ul>{course.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>
+      {!readingLesson&&goals}
       <details><summary>查看绑定版本</summary><p>绑定知识版本：{course.knowledgeId} · 来源修订：{course.sourceRevision}</p>
         {compact&&<><KnowledgeCurrentnessNotice knowledgeId={course.knowledgeId} onRecheck={refreshStored}/>{refresh}
           {lesson&&<RawReceiptButton label="课程课时渲染回执" payload={lesson}/>}</>}

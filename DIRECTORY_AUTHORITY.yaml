@@ -1158,6 +1158,11 @@ ignored_local_roots:
   - .project-local/tmp/
   - .project-local/logs/
   - .project-local/artifacts/
+  # Shared project-local coordination, reviewed receipts and local toolchain state.
+  # Classification does not grant remote authority, deletion or capacity relief.
+  - .project-local/coordination/
+  - .project-local/receipts/
+  - .project-local/toolchains/
   # AGENTS.md source-preservation archive; original bytes remain local, not Git payload.
   - .project-local/archives/
   # evidence roots: large run/recovery archives kept in the ignored development root, of

@@ -459,3 +459,82 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media (forced-colors:active) {
   .fixed-transform-reader mark {outline:1px solid Highlight}
 }
+
+/* P02 business-only directory; the selected object's existing App inspector is
+   an explicit auxiliary pane, never a second permanently mounted middle rail. */
+.stitch-library-page .library-business-facets {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;
+}
+.space-view[data-space-page="02"] .library-business-facets.stitch-library-quick-views {
+  display:flex;align-items:center;flex-wrap:wrap;margin:0;
+  & > button {width:auto;max-width:100%;flex:0 1 auto}
+}
+.stitch-library-page .library-business-facets > .library-business-tags {
+  margin:0;padding:0;border:0;min-width:0;
+}
+.stitch-library-page .library-business-facets > .library-business-tags[open],
+.stitch-library-page .library-business-facets > .aaos-content-context[open] {flex:1 1 100%}
+.stitch-library-page .library-business-tags summary {cursor:pointer;min-height:32px;display:list-item;padding-block:5px}
+.stitch-library-page .library-title-inspect {
+  display:block;width:100%;min-width:0;min-height:32px;text-align:start;padding:0;
+  border:0;background:transparent;color:inherit;overflow-wrap:anywhere;cursor:pointer;font:inherit;
+}
+.stitch-library-page .library-title-inspect:disabled {cursor:default}
+.stitch-library-page .library-title-inspect:not(:disabled):hover {text-decoration:underline}
+.stitch-library-page .library-business-only:not([data-sideglass-dock-frame]) {display:flex;flex-direction:column;min-width:0}
+.stitch-library-page .library-business-only:not([data-sideglass-dock-frame]) > .library-content {min-width:0;width:100%}
+/* Without a legacy SecondaryRail the dock hook may not set data-sideglass-dock-frame.
+   Preserve P02's existing bounded result scroll in that unmanaged case only. */
+@media(min-width:1240px) and (min-height:640px) {
+  .space-view[data-space-page="02"] .library-business-only:not([data-sideglass-dock-frame]) {
+    block-size:var(--sideglass-work-min,calc(100dvh - 119px));max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));min-block-size:0;
+  }
+  .space-view[data-space-page="02"] .library-business-only:not([data-sideglass-dock-frame]) > .library-content {
+    block-size:100%;max-block-size:100%;min-block-size:0;overflow:clip;
+  }
+  .space-view[data-space-page="02"] .library-business-only:not([data-sideglass-dock-frame]) .sideglass-library-body {
+    display:flex;flex-direction:column;block-size:100%;max-block-size:100%;min-block-size:0;overflow:clip;
+  }
+  .space-view[data-space-page="02"] .library-business-only:not([data-sideglass-dock-frame]) .sideglass-library-body > :not(.stitch-library-results,.optical-film,.space-card[aria-label="知识账本"]) {flex:0 0 auto}
+  .space-view[data-space-page="02"] .library-business-only:not([data-sideglass-dock-frame]) .sideglass-library-body > .space-card[aria-label="知识账本"]:not([hidden]) {
+    flex:0 1 auto;max-block-size:38%;min-block-size:0;overflow:auto;overscroll-behavior:contain;
+  }
+  .space-view[data-space-page="02"] .library-business-only:not([data-sideglass-dock-frame]) .sideglass-library-body > .stitch-library-results {
+    flex:1 1 0;min-block-size:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+  }
+}
+
+/* The title is a secondary action inside its row. Keep keyboard focus visible
+   and leave enough room for the independently scrolling result list. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="02"] .stitch-library-page .library-business-only .sideglass-library-body {
+  gap:14px;
+  padding:clamp(16px,1.5vw,26px) clamp(16px,1.8vw,30px);
+  & > .stitch-library-quick-views.library-business-facets {
+    gap:6px;
+    & > button {border-radius:10px;padding-inline:9px;box-shadow:none;background:transparent;border-color:transparent}
+    & > button[aria-pressed=true] {color:var(--aaos-text);background:var(--aaos-surface);border-color:var(--commercial-edge);font-weight:600}
+    & > button:not([aria-pressed=true]):is(:hover,:focus-visible) {background:var(--ax-hover)}
+    & > .library-business-tags:not([open]) {margin-inline-start:auto}
+  }
+  & > .stitch-library-compact-toolbar {
+    margin-block:0;gap:10px;align-items:center;
+    & .aaos-field:has(input[type=search]) {flex:1 1 240px}
+    & .aaos-choice {min-width:0;flex:0 1 132px}
+    & .aaos-choice > button.aaos-choice-trigger {border-radius:10px;box-shadow:none}
+  }
+  & .stitch-library-results .stitch-document-card-copy h4 > button.library-title-inspect {
+    display:block;width:fit-content;max-width:100%;height:auto;min-height:32px;padding:2px 4px;
+    text-align:start;white-space:normal;overflow-wrap:anywhere;
+    color:inherit;background:none;box-shadow:none;border:0;border-radius:6px;
+    &:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:1px}
+    &:is(:hover,:focus-visible):not(:disabled){color:var(--commercial-link);text-decoration:underline;text-underline-offset:.2em}
+    @media (any-pointer:coarse){min-height:44px}
+  }
+  & .stitch-library-results .stitch-document-card {padding-block:6px}
+  & .stitch-library-results .stitch-document-card-copy p {padding-inline-start:4px}
+  @media (max-height:720px) {
+    gap:8px;
+    padding-block:12px;
+  }
+}

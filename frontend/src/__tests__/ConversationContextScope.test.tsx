@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {webcrypto} from "node:crypto";
-import {ConversationContextScope} from "../components/ConversationContextScope";
+import {ConversationContextScope,conversationScopeSummary} from "../components/ConversationContextScope";
 import {ConversationPanel} from "../components/ConversationPanel";
 import type {ConversationPreviewDto, ConversationRequestDto} from "../api/generated/conversation";
 
@@ -95,4 +95,46 @@ it("explicit navigation is inert for inference and the view shows the actual pre
   fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"新问题"}});
   expect(screen.queryByLabelText("会话冻结上下文")).toBeNull();
   expect(screen.queryByText("确认执行同一会话请求")).toBeNull();
+});
+
+it("reader keeps the local draft and frozen permission summary compact without changing execution",async()=>{
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op==="model_configuration_get")return {revision:0};
+    if(op==="conversation_history")return p.body.session_id?session:{schema:"archeaxis.conversation-catalog/v1",sessions:[summary],limit:16};
+    if(op==="conversation_request"&&p.body.preview)return frozen({...p.body,preview:false,confirmed_plan_sha256:null});
+    throw Error("Unexpected operation: "+op);
+  });
+  render(<ConversationPanel slot="reader"/>);
+  expect(screen.getByRole("status",{name:"本次权限范围"})).toHaveTextContent("本机工作区 · 未附固定材料 · 新问题未授权外发");
+  fireEvent.click(screen.getByText("会话与历史管理"));
+  await screen.findByText("合成会话 · 1");
+  fireEvent.change(screen.getByLabelText("已保存会话"),{target:{value:"session_a"}});
+  await screen.findByText("当前会话：合成会话");
+  expect(screen.getByLabelText("会话问题")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"合成问题"}});
+  fireEvent.click(screen.getByText("预览会话请求"));
+  const scope=await screen.findByLabelText("本次权限范围") as HTMLDetailsElement;
+  expect(scope.tagName).toBe("DETAILS");expect(scope.open).toBe(false);
+  expect(scope.querySelector("summary")).toHaveTextContent("本机服务 · 未附加固定材料 · 未授权外发");
+  expect(screen.getByLabelText("会话问题")).toBeVisible();
+  expect(screen.getByText("确认执行同一会话请求")).toBeEnabled();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="conversation_request")).toHaveLength(1);
+  fireEvent.click(scope.querySelector("summary")!);
+  await waitFor(()=>expect(scope.open).toBe(true));
+  expect(within(scope).getByText("合成获准记忆")).toBeVisible();
+  expect(within(scope).getByText("本次会话未消费 AI 库授权；人物记忆不是知识或操作权限。")).toBeVisible();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="conversation_request")).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"新问题"}});
+  expect(screen.queryByText("确认执行同一会话请求")).toBeNull();
+  expect(screen.getByRole("status",{name:"本次权限范围"})).toHaveTextContent("新问题未授权外发");
+});
+it("uses only a recognised frozen jurisdiction and never describes a network preview as an existing grant",()=>{
+  const preview=frozen();
+  expect(conversationScopeSummary(preview)).toBe("本机服务 · 未附加固定材料 · 未授权外发");
+  preview.plan.destination="PUBLIC_HTTPS";
+  expect(conversationScopeSummary(preview)).toBe("公网服务 · 未附加固定材料 · 本次外发待确认");
+  preview.plan.destination="PRIVATE_NETWORK";
+  expect(conversationScopeSummary(preview)).toBe("自建网络 · 未附加固定材料 · 本次外发待确认");
+  preview.plan_sha256="invalid";
+  expect(conversationScopeSummary(preview)).toBe("本次权限范围待核对");
 });

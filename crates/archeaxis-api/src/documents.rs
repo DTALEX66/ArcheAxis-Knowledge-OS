@@ -194,7 +194,8 @@ pub(crate) async fn export(
             loss.as_array_mut().unwrap().push(json!({"code":"expression_media_reference_only","message":"The expression layout and immutable media references are preserved in the snapshot; referenced CAS media bytes are not packaged. Use a verified workspace archive for full recovery."}));
             loss.as_array_mut().unwrap().push(json!({"code":"expression_engine_not_executed","message":"Animation, simulation and spatial metadata are inert declarations; no engine execution is included."}));
         }
-        let mut manifest=json!({"schema":"archeaxis-document-export-1","document":snapshot,"anchors":anchors,"projection_sha256":projection_sha256,"loss":loss});
+        let markdown_sha256=format!("{:x}",Sha256::digest(markdown.as_bytes()));
+        let mut manifest=json!({"schema":"archeaxis-document-export-1","document":snapshot,"anchors":anchors,"projection_sha256":projection_sha256,"markdown_sha256":markdown_sha256,"loss":loss});
         if let Some(collection)=archeaxis_domain::collection::export_metadata(&snapshot["editor_json"]) {
             manifest["collection_export"]=collection;
         }

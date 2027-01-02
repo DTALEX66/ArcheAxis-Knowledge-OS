@@ -12,7 +12,7 @@ import { freezeManualAttempt, freezeRegisteredImageAttempt, registeredImageDispa
 import { folderExecutionAck, folderCancelAck, folderJobStatus, terminalJobState } from "../presentation/folderIngestExecution";
 import { coreCommand } from "../api/core";
 import { conversionKindFor } from "../api/conversionKinds";
-import { estimateMediaWork, formatEstimate, describeSplit, MEDIA_CEILING_MS, MEDIA_REALTIME_FACTOR, type SplitProgress } from "../presentation/mediaEstimate";
+import { estimateMediaWork, formatEstimate, describeSplit, partialMediaNotice, MEDIA_CEILING_MS, MEDIA_REALTIME_FACTOR, type SplitProgress } from "../presentation/mediaEstimate";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { ConversionRecoveryNotice } from "./ConversionRecoveryNotice";
 import { DataTable, Section } from "./RealData";
@@ -278,7 +278,9 @@ export function JobContent({onOpenModelSettings,sourceId,name,pinnedJobId,regist
    if(verified)setTranscription(verified);if(verifiedEpub)setEpub(verifiedEpub);setText(textOutput.content);setTransform(saved);setProof({structure:parsedStructure,loss:parsedLoss,quality});
    setReadbackFiles([{source_id:sourceId,job_id:id,request_id:String(state.request_id),attempt:Number(state.attempt),name:"正文.txt",content:textOutput.content,media_type:"text/plain"},{source_id:sourceId,job_id:id,request_id:String(state.request_id),attempt:Number(state.attempt),name:"结构.json",content:structure.content,media_type:"application/json"},{source_id:sourceId,job_id:id,request_id:String(state.request_id),attempt:Number(state.attempt),name:"损失.json",content:loss.content,media_type:"application/json"},{source_id:sourceId,job_id:id,request_id:String(state.request_id),attempt:Number(state.attempt),name:"引擎回执.json",content:JSON.stringify(quality,null,2),media_type:"application/json"}]);
    setJob(typeof latest?.job_id==="string"?latest.job_id:id);setLatestState(latest??state);
-   setMessage(`已读回持久化${resultLabel}；最新处理状态与已成功的内容分别保留。${listing.jobs_capped===true?"仅检查最近 50 个来源任务。":""}`);
+   const partial=partialMediaNotice(verified?.pipeline);
+   const readback=partial?`已读回保存的结果。${partial}`:`已读回持久化${resultLabel}；最新处理状态与已成功的内容分别保留。`;
+   setMessage(readback+(listing.jobs_capped===true?"仅检查最近 50 个来源任务。":""));
    if(registeredPdfPage)registeredPdfPage.onVerifiedResult();
   })().catch((cause:unknown)=>{if(current()){setReadbackFailure({origin:cause});setMessage(readbackUnconfirmed);}});
   return()=>{active=false;};
@@ -338,10 +340,17 @@ export function JobContent({onOpenModelSettings,sourceId,name,pinnedJobId,regist
   let next=a;const cap=a.mode==="split"?(mediaEstimate?.windowsTotal??0)+1:1;
   for(let round=1;round<=cap&&current();round++){
    setJob(next.job_id);const loss=await runAndPublish(next,send,current);if(!loss||!current())return;
-   if(next.mode!=="split"){const params=record(loss.params??{});const scanPages=Array.isArray(params.pages_without_text)?params.pages_without_text:[];setMessage(next.kind==="pdf"&&scanPages.length?`PDF 文字层处理已完成；${scanPages.length} 页没有文字层，仍需页面识别。请读取页面与识别文本，再选择页面处理。`:"转换已完成；请检查下方正文、结构和内容损失说明。");return;}
+   const params=record(loss.params??{});
+   const partial=next.kind==="transcribe"||next.kind==="video"?partialMediaNotice(params.worker_output):null;
+   if(next.mode!=="split"){
+    const scanPages=Array.isArray(params.pages_without_text)?params.pages_without_text:[];
+    setMessage(partial??(next.kind==="pdf"&&scanPages.length?`PDF 文字层处理已完成；${scanPages.length} 页没有文字层，仍需页面识别。请读取页面与识别文本，再选择页面处理。`:"转换已完成；请检查下方正文、结构和内容损失说明。"));
+    return;
+   }
    const progress=verifiedSplitProgress(loss);setSplitProgress(progress);
    if(!progress){setAttempt(next);throw new Error("分段记录未提供；不能自动启动下一轮");}
-   if(progress.status==="complete"){setMessage(`分段转写已完成：${describeSplit(progress)}请检查下方正文、结构和内容损失说明。`);return;}
+   if(progress.status==="complete"){setMessage(partial??`分段转写已完成：${describeSplit(progress)}请检查下方正文、结构和内容损失说明。`);return;}
+   if(progress.present===0){setMessage("尚无完整转写的分段，已停止自动处理。请核对现有文字后再决定是否重新执行。");return;}
    if(round===cap)throw new Error("split did not complete within the planned rounds");
    next=freezeManualAttempt(a.source_id,a.source_revision,a.kind,a.identity,true,a.body.words);setAttempt(next);send=true;setMessage(`分段执行第 ${round+1} 次（单次上限 ${formatEstimate(MEDIA_CEILING_MS)}）；按已读回窗口记录复用完成的分段。`);
   }

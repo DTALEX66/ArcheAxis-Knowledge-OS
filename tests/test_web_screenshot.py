@@ -165,3 +165,64 @@ def test_profile_cleanup_recognizes_windows_directory_not_empty(monkeypatch, tmp
     assert caught.value is error
     # Both ticks were consumed: failure was classified as retryable, then timed out.
     assert list(ticks) == []
+
+
+def test_profile_cleanup_retries_while_owned_root_reappears(monkeypatch, tmp_path):
+    """A late browser child can recreate the owned root after rmtree returns."""
+    profile = tmp_path / 'owned-profile'
+    profile.mkdir()
+    remove = web_screenshot.shutil.rmtree
+    calls = []
+
+    def late_child_writes_root(path):
+        calls.append(path)
+        if len(calls) == 1:
+            remove(path)
+            (web_screenshot.Path(path) / 'Variations').mkdir(parents=True)
+            (web_screenshot.Path(path) / 'Variations' / 'seed').write_bytes(b'late child')
+            return
+        remove(path)
+
+    monkeypatch.setattr(web_screenshot.shutil, 'rmtree', late_child_writes_root)
+    monkeypatch.setattr(web_screenshot.time, 'sleep', lambda _: None)
+    web_screenshot._remove_browser_directory(profile)
+    assert len(calls) == 2
+    assert not profile.exists()
+
+
+def test_profile_cleanup_does_not_trust_missing_child_while_root_remains(monkeypatch, tmp_path):
+    """FileNotFoundError for a vanished child must not hide a still-owned root."""
+    profile = tmp_path / 'owned-profile'
+    profile.mkdir()
+    remove = web_screenshot.shutil.rmtree
+    calls = []
+
+    def missing_child_race(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise FileNotFoundError('child vanished during traversal')
+        remove(path)
+
+    monkeypatch.setattr(web_screenshot.shutil, 'rmtree', missing_child_race)
+    monkeypatch.setattr(web_screenshot.time, 'sleep', lambda _: None)
+    web_screenshot._remove_browser_directory(profile)
+    assert len(calls) == 2
+    assert not profile.exists()
+
+
+def test_profile_cleanup_fails_when_owned_root_is_never_removed(monkeypatch, tmp_path):
+    """A root that persists past the deadline must still be reported as a failure."""
+    profile = tmp_path / 'owned-profile'
+    profile.mkdir()
+    ticks = iter((0.0, 6.0))
+
+    def never_removed(path):
+        (web_screenshot.Path(path) / 'late-child').write_bytes(b'still writing')
+
+    monkeypatch.setattr(web_screenshot.shutil, 'rmtree', never_removed)
+    monkeypatch.setattr(web_screenshot.time, 'monotonic', lambda: next(ticks))
+    monkeypatch.setattr(web_screenshot.time, 'sleep', lambda _: None)
+    with pytest.raises(OSError) as caught:
+        web_screenshot._remove_browser_directory(profile)
+    assert 'still exists after cleanup' in str(caught.value)
+    assert list(ticks) == []

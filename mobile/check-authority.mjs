@@ -17,7 +17,8 @@ import {dirname, join, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {isDeepStrictEqual} from 'node:util'
 import {qaRoot} from './check-env.mjs'
-import {AssetContractError, EXPECTED, REQUIRED_VISUALS, DISTRIBUTED_VISUALS, VISUAL_SLOTS, buildRoutes, verifyAuthority, verifyManifest} from './authority.mjs'
+import {checkBrandPaths,checkWordmarkPaths} from './check-navigation-brand.mjs'
+import {AssetContractError, EXPECTED, INSTALL_ICONS, REQUIRED_VISUALS, DISTRIBUTED_VISUALS, VISUAL_SLOTS, buildRoutes, verifyAuthority, verifyManifest} from './authority.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const argv = process.argv.slice(2)
@@ -139,6 +140,7 @@ function makeFixture(name) {
   for (const file of ['server.mjs', 'authority.mjs', 'portable.mjs', 'index.html', 'app.css', 'app.webmanifest', 'app.js', 'exchange.js', 'sw.js', 'NOTICE.txt']) {
     copyFileSync(join(root, 'mobile', file), join(mobile, file))
   }
+  for(const icon of INSTALL_ICONS)copyFixtureFile(dir,'mobile/'+icon.file)
   writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs'), '// contract fixture stub, not PDF.js\nexport const fixture = true\n')
   writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'), '// contract fixture stub, not the PDF.js worker\n')
   writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'LICENSE'), 'contract fixture stub license, not PDF.js\n')
@@ -201,15 +203,20 @@ function checkUnchangedAppMapping() {
   const referenced = new Set([...css.matchAll(/url\(\/([a-z0-9-]+\.webp)\)/g)].map(match => '/' + match[1]))
   for (const name of pairs.map(match => match[2])) referenced.add('/' + name + '.webp')
   referenced.add('/brand-icon.png')
-  assert.ok(js.includes("asset('brand-glass.png')"))
-  referenced.add('/brand-glass.png')
-  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/leaf.webp', '/wave.webp'].sort(),
-    'mobile active business art must stay on four declared visual slots and brand files')
+  const mark=js.match(/<svg class="aaos-brand-mark"[^>]*>([\s\S]*?)<\/svg>/)
+  assert.ok(mark,'mobile navigation must use the original vector symbol')
+  checkBrandPaths([...mark[1].matchAll(/<path d="([^"]+)"\/>/g)].map(m=>m[1]))
+  const title=js.match(/<svg class="brand-title"[^>]*>([\s\S]*?)<\/svg>/)
+  assert.ok(title,'mobile navigation must include both original language outlines')
+  checkWordmarkPaths([...title[1].matchAll(/<path d="([^"]+)"\/>/g)].map(m=>m[1]))
+  assert.doesNotMatch(js,/asset\(['"]brand-glass\.png['"]\)/,'no glass lockup in the navigation bar')
+  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand-icon.png', '/city.webp', '/leaf.webp', '/wave.webp'].sort(),
+    'mobile active business art must stay on four declared visual slots and the install icon')
   assert.match(sw, /const version='aaos-mobile-v1'/, 'sw.js must keep the placeholder version replaced by the route build digest')
   const cacheBlock = sw.match(/const cacheFiles=(\[[^\]]+\])/)
   assert.ok(cacheBlock, 'sw.js cacheFiles not found')
   const cacheFiles = JSON.parse(cacheBlock[1].replaceAll("'", '"'))
-  const expectedCache = ['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand-icon.png', '/brand-glass.png', ...DISTRIBUTED_VISUALS.map(key => VISUAL_SLOTS[key].url), '/pdf.mjs', '/pdf.worker.mjs', '/NOTICE.txt']
+  const expectedCache = ['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand-icon.png', ...INSTALL_ICONS.map(icon=>icon.url), '/brand-glass.png', ...DISTRIBUTED_VISUALS.map(key => VISUAL_SLOTS[key].url), '/pdf.mjs', '/pdf.worker.mjs', '/NOTICE.txt']
   assert.deepEqual([...cacheFiles].sort(), [...expectedCache].sort(), 'sw.js cache list must equal the fixed served app asset set')
 }
 
@@ -277,7 +284,7 @@ async function main() {
   assert.deepEqual(fixtureManifest.missing, [])
   const built = buildRoutes({designRoot: complete.dir, mobileDir: complete.mobile})
   assert.match(built.build, /^aaos-mobile-[0-9a-f]{16}$/)
-  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/NOTICE.txt', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/exchange.js', '/leaf.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sw.js', '/wave.webp'])
+  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/NOTICE.txt', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand-glass.png', '/brand-icon-192.png', '/brand-icon-512.png', '/brand-icon.png', '/city.webp', '/exchange.js', '/leaf.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sw.js', '/wave.webp'])
   note('complete fixture accepted; route table contains only brand + 4 distributed visuals + fixed mobile files', 'routes=' + built.routes.size + ' build=' + built.build)
 
   await withFixtureServer(complete, async port => {
@@ -303,6 +310,16 @@ async function main() {
     assert.equal(brand.status, 200)
     assert.equal(brand.headers['content-type'], 'image/png')
     assert.equal(sha(brand.body), EXPECTED.brandSha256, 'served brand must be the authority-pinned icon.png bytes')
+    const webmanifest=JSON.parse((await get(port,'/app.webmanifest')).body)
+    for(const icon of INSTALL_ICONS){
+      const image=await get(port,icon.url)
+      assert.equal(image.status,200)
+      assert.equal(image.headers['content-type'],'image/png')
+      assert.equal(sha(image.body),icon.sha256)
+      assert.deepEqual([image.body.readUInt32BE(16),image.body.readUInt32BE(20)],[icon.size,icon.size])
+      assert.ok(webmanifest.icons.some(i=>i.src===icon.url&&i.sizes===icon.size+'x'+icon.size))
+      assert.equal((await get(port,icon.url+'?unknown=1')).status,404)
+    }
 
     for (const visual of complete.visuals) {
       const response = await get(port, visual.url)
@@ -350,6 +367,7 @@ async function main() {
   for (const key of DISTRIBUTED_VISUALS) assert.equal(embedded[key+'.webp'],'data:image/webp;base64,'+FIXTURE_WEBP[key])
   for (const key of REQUIRED_VISUALS.filter(k=>!DISTRIBUTED_VISUALS.includes(k))) assert.ok(!Object.hasOwn(embedded,key+'.webp'),'portable must not embed historical '+key)
   assert.ok(portableHtml.includes('data:image/png;base64,' + readFileSync(join(root, EXPECTED.brand)).toString('base64')), 'portable must inline the verified brand')
+  for(const icon of INSTALL_ICONS)assert.ok(!Object.hasOwn(embedded,icon.file),'portable must not embed unused launcher size')
   assert.ok(portableHtml.includes('data:image/png;base64,' + readFileSync(join(root, EXPECTED.brandRender.path)).toString('base64')))
   note('portable --portable smoke on fixture inlines verified brand + visuals (fixture bytes only; not real offline acceptance)')
 

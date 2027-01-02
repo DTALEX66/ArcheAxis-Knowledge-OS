@@ -190,6 +190,76 @@ export function countFutureMatches(query: string) {
     (exact ? row.id.toLowerCase()===term : taskMatches(row,words))).length,0);
 }
 
+// These are filters over published scope, never a runtime qualification.
+const positionBands = [
+  {key:"all",title:"全部位置"},
+  {key:"page",title:"历史页面验证"},
+  {key:"limited",title:"已登记或部分支持"},
+  {key:"pending",title:"未接入或未执行"},
+  {key:"future",title:"未来预留"},
+] as const;
+type PositionBand=typeof positionBands[number]["key"];
+function positionBand(row:TaskRow):PositionBand|"unknown" {
+  switch(row.business?.status) {
+    case "历史页面验证，仅限原范围":return "page";
+    case "能力族有登记，具体操作待核":
+    case "部分支持，限登记版本与样本":return "limited";
+    case "平台参考，未接入":
+    case "方向已登记，未执行":
+    case "设计参考，未接入":
+    case "调研登记，未接入":
+    case "未实现":return "pending";
+    case "未来规划，未接入":return "future";
+    default:return "unknown";
+  }
+}
+
+function PositionOverview({rows,onDetails}:{
+  rows:TaskRow[]; onDetails:(entry:CapabilityCatalogEntry,opener:HTMLElement,taskId?:string)=>void;
+}) {
+  const [page,setPage]=useState(0);
+  const [opened,setOpened]=useState("");
+  const list=useRef<HTMLDivElement>(null);
+  const size=8;
+  const last=Math.ceil(rows.length/size);
+  useLayoutEffect(()=>{
+    if(!list.current?.contains(document.activeElement))return;
+    const first=list.current.querySelector<HTMLButtonElement>("[aria-expanded]");
+    first?.focus({preventScroll:true});
+    first?.scrollIntoView?.({block:"nearest"});
+  },[page]);
+  function turn(delta:number){setOpened("");setPage(value=>value+delta);}
+  return <div ref={list} className="capability-positions">
+    <div className="capability-position-labels" aria-hidden="true"><span>能力与位置</span><span>所属区域</span><span>来源</span><span>登记状态</span><span>详情</span></div>
+    {rows.slice(page*size,(page+1)*size).map(row=>{
+      const expanded=opened===row.id,planned=row.source==="未来扩展",future=futureSlotFor(row.id);
+      return <div key={row.id} className="capability-position" data-position={row.id}
+        data-context-surface="capability" data-context-identity={row.id}>
+        <div className="capability-position-line">
+          <span><strong>{row.label}</strong><small>{row.id}</small></span>
+          <span>{row.business?.businessOwner}<small>{currentSettingsLabel(row.business?.secondary??"")}</small></span>
+          <span>{row.source}</span>
+          <span data-position-band={positionBand(row)}>{row.business?.status??"状态未知"}</span>
+          <button type="button" aria-expanded={expanded} aria-label={(expanded?"收起位置 · ":"查看位置 · ")+row.label}
+            data-context-command={planned?undefined:"inspect"} data-context-label={expanded?"收起登记位置":"查看登记位置"}
+            onClick={()=>setOpened(expanded?"":row.id)}>{expanded?"收起":"查看"}</button>
+        </div>
+        {expanded&&<div className="capability-position-facts">
+          <BusinessContract id={row.id}/>
+          {future&&<p>{futurePlanningScope(future.id)} · 完整扩展暂不可用。</p>}
+          {!planned&&row.capability&&<button type="button" data-context-command="details" data-context-label="查看所属能力"
+            onClick={event=>{if(row.capability)onDetails(row.capability,event.currentTarget,row.id);}}>查看所属能力</button>}
+        </div>}
+      </div>;
+    })}
+    {last>1&&<div className="org-pages">
+      <button type="button" disabled={page===0} onClick={()=>turn(-1)}>上一页位置</button>
+      <span aria-live="polite">{page+1} / {last} · 共 {rows.length} 项</span>
+      <button type="button" disabled={page+1===last} onClick={()=>turn(1)}>下一页位置</button>
+    </div>}
+  </div>;
+}
+
 export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection, onOpenQualification, onOpenExchangeSection, fixedSource, onDiscoveryFilterChange }: SettingsLink & {
   fixedSource?: "未来扩展";
   onDiscoveryFilterChange?: () => void;
@@ -198,6 +268,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
 }) {
   const [selectedSource, setSource] = useState("");
   const source = fixedSource ?? selectedSource;
+  const [scope,setScope]=useState<PositionBand>("all");
   const [selection,setSelection] = useState({area:"",query:""});
   const root = useRef<HTMLElement>(null);
   const focused = useRef(false);
@@ -216,8 +287,11 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   const term = query.toLowerCase().trim();
   const exact = ids.has(term);
   const words = term.split(/\s+/).filter(Boolean);
-  const groups = capabilityTasks.map(group => ({ ...group, rows: group.rows.filter(row =>
+  const band=!term&&!fixedSource?scope:"all";
+  const original = capabilityTasks.map(group => ({ ...group, rows: group.rows.filter(row =>
     (!source || source === row.source) && (exact ? row.id.toLowerCase() === term : taskMatches(row,words))) }));
+  const groups=band==="all"?original:original.map(group=>({...group,rows:group.rows.filter(row=>positionBand(row)===band)}));
+  const positions=original.flatMap(group=>group.rows);
   const count = (zone:string) => groups.reduce((n, group) => n + (zone === group.area ? group.rows.length : 0), 0);
   const matched = areas.filter(zone => count(zone));
   // A software query can also match unrelated family/feature rows in other areas.
@@ -232,24 +306,37 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
     setSelection({area:"",query});
   }
   return <section ref={root} className="task-index" aria-label="按区域与环节查找">
-    <div className="org-toolbar">
+    {!term&&!fixedSource&&<div className="capability-position-filters" role="group" aria-label="按登记状态筛选">
+      {positionBands.map(({key,title})=>{
+        const total=key==="all"?positions.length:positions.filter(row=>positionBand(row)===key).length;
+        return <button type="button" key={key} aria-pressed={band===key} disabled={!total}
+          data-context-surface="capability" data-context-identity={"positions-"+key} data-context-command="filter" data-context-label={"筛选"+title}
+          onClick={()=>{setScope(key);setSelection({area:"",query});onDiscoveryFilterChange?.();}}>
+          <strong>{total}</strong><span>{title}</span>
+        </button>;
+      })}
+    </div>}
+    <div className="org-toolbar" data-context-surface="capability" data-context-identity="position-source">
       <strong>{fixedSource ? "按业务区域查看计划位置" : "按区域与环节查找"}</strong>
-      {fixedSource ? <small role="status">{groups.reduce((total, group) => total + group.rows.length, 0)} 条未来扩展 · 完整接入待实现</small> : <AaosSelect label="按来源筛选" showLabel={false} value={source}
+      {fixedSource ? <small role="status">{groups.reduce((total, group) => total + group.rows.length, 0)} 条未来扩展 · 完整接入待实现</small> : <AaosSelect contextCommand="filter" label="按来源筛选" showLabel={false} value={source}
         options={[{value:"",label:"全部来源"},...sources.map(name=>({value:name,label:name}))]}
-        onValueChange={next=>{if(next!==source)onDiscoveryFilterChange?.();setSource(next);setSelection({area:"",query});}}/>}
+        onValueChange={next=>{if(next!==source)onDiscoveryFilterChange?.();setSource(next);setScope("all");setSelection({area:"",query});}}/>}
     </div>
     {term && directionCount>0 && <p role="status">命中 {directionCount} 条兼容方向 · 历史记录，不等于当前运行资格。</p>}
     {term && directionCount>0 && <p className="org-area-context">下列区域计数含所有匹配来源；上方单独统计兼容方向。</p>}
     <div className="org-areas">
       {matched.map(zone => {
         const AreaGlyph=areaGlyphs[zone] ?? Layers,total=count(zone);
-        return <button key={zone} type="button" className="org-area-card" aria-pressed={zone === current}
+        return <button key={zone} type="button" className="org-area-card" data-context-surface="capability" data-context-identity={zone}
+          data-context-command="filter" data-context-label={"按"+zone+"筛选"} aria-pressed={zone === current}
           aria-label={`${zone} · ${total}`} onClick={() => setSelection({area:zone,query})}>
           <span className="org-area-glyph" aria-hidden="true"><AreaGlyph size={24} strokeWidth={1.7}/></span>
           <span className="org-area-copy"><strong>{zone}</strong><small>{total} 条目录项</small></span>
         </button>;
       })}
     </div>
+    {!current&&!term&&!fixedSource&&matched.length>0&&<PositionOverview key={source+"/"+band}
+      rows={groups.flatMap(group=>group.rows)} onDetails={onDetails}/>}
     {!matched.length && <p>{fixedSource ? "没有匹配的计划位置，可清空搜索查看全部。" : "此来源下没有匹配项，可切换来源或清空搜索。"}</p>}
     {current && <div className="org-branch">
       <div className="org-branch-root">
@@ -260,7 +347,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
           <button type="button" onClick={collapseArea}>收起环节</button>}
       </div>
       <div className="org-branches">{branches.map(group =>
-        <TaskStep key={[current,group.displayStep,source,query].join("/")} group={group} onOpenExchangeSection={onOpenExchangeSection} onOpenQualification={onOpenQualification} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
+        <TaskStep key={[current,group.displayStep,source,query,band].join("/")} group={group} onOpenExchangeSection={onOpenExchangeSection} onOpenQualification={onOpenQualification} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
           showIdentity={exact} expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}
       </div>
     </div>}
@@ -319,15 +406,15 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
       const SourceGlyph=sourceGlyphs[source] ?? Layers;
       const placement=businessPositionFor(id);
       const rowSettingsSection=rowPage?.id==="19"&&placement?.page==="P19"?placementSettings[placement.secondary]:undefined;
-      return <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-future-slot={source === "未来扩展" ? id : undefined} data-direction-state={source === "兼容方向" ? state : undefined}>
+      return <div key={id} tabIndex={-1} className="org-entry" data-context-surface="capability" data-context-identity={id} data-task-id={id} data-future-slot={source === "未来扩展" ? id : undefined} data-direction-state={source === "兼容方向" ? state : undefined}>
         <div><strong className="org-entry-title"><SourceGlyph size={18} strokeWidth={1.8} aria-hidden="true"/><span>{label}</span></strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source}{showIdentity ? ` · ${id}` : ""}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p>
           <PlacementDisclosure id={id} rowPageId={rowPage?.id} groupPageId={page?.id} groupSection={onSettingsSection ? setting : undefined}
             onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
         {source==="兼容方向" && onOpenQualification &&
-          <button type="button" onClick={()=>onOpenQualification(id)}>查看方向记录</button>}
-        {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget,id)}>查看所属能力</button>}
+          <button type="button" data-context-command="inspect" data-context-label="查看方向记录" onClick={()=>onOpenQualification(id)}>查看方向记录</button>}
+        {capability && <button type="button" data-context-command={source==="未来扩展"?undefined:"details"} data-context-label="查看所属能力" onClick={event=>onDetails(capability,event.currentTarget,id)}>查看所属能力</button>}
         {rowPage?.implemented && !["17","18"].includes(rowPage.id) && onOpenPage && rowPage.id!==page?.id &&
-          <button type="button" onClick={() => rowSettingsSection&&onSettingsSection ? onSettingsSection(rowSettingsSection) : onOpenPage(rowPage.id)}>打开{rowSettingsSection&&onSettingsSection ? currentSettingsLabel(placement?.secondary??"") : rowPage.label}</button>}
+          <button type="button" data-context-command={source==="未来扩展"?undefined:"open"} onClick={() => rowSettingsSection&&onSettingsSection ? onSettingsSection(rowSettingsSection) : onOpenPage(rowPage.id)}>打开{rowSettingsSection&&onSettingsSection ? currentSettingsLabel(placement?.secondary??"") : rowPage.label}</button>}
       </div>;
     })}
     {group.rows.length > size && <div className="org-pages">

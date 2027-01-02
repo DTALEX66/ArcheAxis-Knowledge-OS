@@ -32,7 +32,7 @@ def test_release_manifest_is_packaged_truth_and_matches_dependency_lock() -> Non
         "channel": "beta",
         "public": False,
     }
-    assert manifest["product"]["version"] == "0.1.0"
+    assert manifest["product"]["version"] == "0.1.1"
     assert manifest["source"]["commit"] == "unavailable"
     assert manifest["verification"]["embedded_test_counts"] is False
     lock_digest = hashlib.sha256((root / "uv.lock").read_bytes()).hexdigest()
@@ -65,7 +65,7 @@ def test_release_manifest_is_packaged_truth_and_matches_dependency_lock() -> Non
     assert manifest["product"]["version"] == config.get("app.version")
     assert safe_release_summary() == {
         "status": "unreleased",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "channel": "beta",
         "public": False,
         "source_commit": "unavailable",
@@ -611,7 +611,7 @@ def test_nsis_embedded_identity_validation_rejects_wrong_product_or_publication(
     validation = "summary, capabilities = " + source.split("summary, capabilities = ", 1)[1].split("record_path = ", 1)[0]
     compiled = compile(validation, "installed-identity-validation", "exec")
     expected = {
-        "version": "0.1.0", "tag": "v0.1.0", "source_commit": "a" * 40,
+        "version": "0.1.1", "tag": "v0.1.1", "source_commit": "a" * 40,
         "status": "qualified" if requirement == "candidate" else "released",
         "public": requirement == "release",
     }
@@ -624,7 +624,8 @@ def test_nsis_embedded_identity_validation_rejects_wrong_product_or_publication(
                         "os": SimpleNamespace(environ={"GITHUB_SHA": sha})})
 
     validate(expected)
-    for field, value in (("version", "0.0.0"), ("tag", "v0.0.0"), ("public", not expected["public"]),
+    for field, value in (("version", "0.1.0"), ("tag", "v0.1.0"),
+                         ("version", "0.0.0"), ("tag", "v0.0.0"), ("public", not expected["public"]),
                          ("status", "unreleased")):
         with pytest.raises(AssertionError):
             validate({**expected, field: value})

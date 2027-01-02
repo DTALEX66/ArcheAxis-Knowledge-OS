@@ -15,6 +15,7 @@ export function MachineReceiptRowButton({
 }) {
   const previewId=useId(), observationId=useId();
   return <button type="button" className="machine-task-row-button" ref={buttonRef}
+    data-context-command="inspect" data-context-label="查看任务记录"
     aria-pressed={selected} aria-label={label}
     aria-describedby={preview ? previewId+" "+observationId : observationId} onClick={onOpen}>
     {preview ? <span id={previewId} className="machine-task-question-preview">{preview}</span> : null}

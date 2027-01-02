@@ -11,11 +11,11 @@ it("keeps the default workspace visible and opens guarded first-use routes from 
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }));
   render(<App/>);
   expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
+  fireEvent.click(screen.getByRole("button", { name: "使用引导 F1" }));
   expect(screen.getByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "暂时跳过，暂停并关闭首次使用引导" }));
   expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
+  fireEvent.click(screen.getByRole("button", { name: "使用引导 F1" }));
   expect(screen.getByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", {name:"查看完整10步流程参考"}));
   fireEvent.click(screen.getByRole("button", { name: "打开导入导出" }));
@@ -31,7 +31,7 @@ it("keeps the default workspace visible and opens guarded first-use routes from 
     ["连接 AI 模型", "打开模型与连接", "19"],
     ["重开、导出与恢复", "打开数据与备份", "19"],
   ]) {
-    fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
+    fireEvent.click(screen.getByRole("button", { name: "使用引导 F1" }));
     const guide = screen.getByRole("dialog", { name: "首次使用引导" });
     fireEvent.click(within(guide).getByRole("button", {name:"查看完整10步流程参考"}));
     fireEvent.click(within(guide).getByRole("button", { name: step }));
@@ -65,7 +65,7 @@ it("opens the real personal resources page from the optional guide without marki
   localStorage.clear(); history.replaceState(null,"","/#page=01");
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:false,status:503,json:async()=>({})}));
   render(<App/>);
-  fireEvent.click(screen.getByRole("button",{name:"使用引导"}));
+  fireEvent.click(screen.getByRole("button",{name:"使用引导 F1"}));
   const guide=screen.getByRole("dialog",{name:"首次使用引导"});
   const reference=within(guide).getByText("查看完整10步流程参考");
   if(!reference.closest("details")?.open)fireEvent.click(reference);

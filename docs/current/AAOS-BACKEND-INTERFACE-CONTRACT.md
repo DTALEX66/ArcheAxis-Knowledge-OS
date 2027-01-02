@@ -155,7 +155,7 @@
 | `public_research_materialize` | POST | `/api/v1/research/public/materialize` | **`body`** | 否 | `PublicResearchSelectionDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
 | `public_research_read` | POST | `/api/v1/research/public/read` | **`body`** | 否 | `PublicResearchReceiptDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
 | `public_research_search` | POST | `/api/v1/research/public/search` | **`body`** | 是 | `PublicResearchReceiptDto`（assertCoreDto） | 135 | 8388608 | 25165824 |
-| `reading_place_read` | GET | `/api/v1/reading-place` | `{}`（空对象） | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `reading_place_read` | GET | `/api/v1/reading-place` | `{}`（空对象） 或 `source_id`、`source_revision` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
 | `reading_place_write` | PUT | `/api/v1/reading-place` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
 | `search` | GET | `/api/v1/search` | `active_only`、`q` | 否 | `SearchDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
 | `semantic_search` | POST | `/api/v1/search/semantic` | **`body`** | 否 | 专用断言 `checkSemanticReadback(response.body, payload.body)` | 135 | 8388608 | 25165824 |
@@ -189,7 +189,7 @@
 
 ### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）
 
-Tauri `generate_handler!` 共注册 23 个命令：`core_command`（承载上表 171 个 `CoreOperation`）以及 22 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
+Windows Host `main.rs` 的 Tauri `generate_handler!` 共注册 23 个命令（Mac Host 有独立注册与实现，不在此表认定）：`core_command`（承载上表 171 个 `CoreOperation`）以及 22 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
 
 `workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，`core.ts` 的类型 `CoreOperation` 不含该值。前端应使用现有包装 `frontend/src/api/workspaceRestore.ts` 的专用 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`。
 

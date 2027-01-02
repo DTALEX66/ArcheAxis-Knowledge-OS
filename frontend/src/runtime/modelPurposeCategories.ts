@@ -86,15 +86,22 @@ export function changePurposeAssignment(config:ScopedRouting,purpose:ModelPurpos
  const current=config.routing??emptyRouting();
  const rules=current.rules.filter(r=>r.purpose!==purpose||r.lane!==lane);
  const bindings=config.bindings.filter(b=>b.purpose!==purpose||b.lane!==lane);
- if(selection===":disable"||selection===":inherit"){
+ // Only a deliberate reset removes the rule. Existing unassigned lanes
+ // have no rule and retain the original first-main-model behavior.
+ if(selection===""||selection===":empty"){
+  if(purpose==="speech_input"||purpose==="speech_output"||purpose==="ocr"||purpose==="document_check"&&lane!=="deep")
+   return {routing:current,bindings:config.bindings};
+  rules.push({purpose,lane,assignment:"manual_empty"});
+ }else if(selection===":disable"||selection===":inherit"){
   if(selection===":inherit"){
    if(!mainPurposes.includes(purpose)||purpose==="document_check"&&lane!=="deep")return {routing:current,bindings:config.bindings};
    const effective=inheritedModelForPurpose(config,purpose,lane);
    if(effective&&unsupportedLegacyLocalCredential(config,effective.profile_id)&&ruleFor(config,purpose,lane)?.assignment!=="inherit")return {routing:current,bindings:config.bindings};
   }
   rules.push({purpose,lane,assignment:selection===":disable"?"disabled":"inherit"});
- }else if(selection){
-  if(unsupportedLegacyLocalCredential(config,selection))return {routing:current,bindings:config.bindings};
+ }else if(selection!==":default"){
+  if(!candidateForNewPurpose(config,selection,purpose)||purpose==="document_check"&&lane!=="deep")
+   return {routing:current,bindings:config.bindings};
   bindings.push({purpose,lane,profile_id:selection});
  }
  const routing:RoutingPreferences={...current,rules};

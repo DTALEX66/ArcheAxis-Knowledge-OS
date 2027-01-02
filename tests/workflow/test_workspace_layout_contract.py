@@ -137,3 +137,35 @@ def test_the_s01_allowlist_is_declared_classified_and_does_not_cover_scratch():
             assert layout_class == "frozen_legacy_evidence", name
         else:
             assert layout_class in {"declared", "stray"}, (name, layout_class)
+
+
+def test_project_operational_roots_are_classified_without_expanding_storage_budgets(tmp_path):
+    """The three named shared roots are declared; lookalike scratch stays drift."""
+    import subprocess
+
+    names = ("coordination", "receipts", "toolchains")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "README.md").write_text("synthetic layout fixture\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "README.md"], check=True)
+    for name in names:
+        root = tmp_path / ".project-local" / name
+        root.mkdir(parents=True)
+        (root / "fixture.txt").write_bytes(b"preserve")
+    module = load_report()
+    report = module.measure(tmp_path)
+    assert report["out_of_layout"] == []
+    assert report["dev_strays"] == []
+    by_name = {row["name"].rstrip("/"): row for row in report["dev_root"]}
+    for name in names:
+        assert by_name[name]["layout_class"] == "declared"
+        assert by_name[name]["bytes"] == len(b"preserve")
+        assert (tmp_path / ".project-local" / name / "fixture.txt").read_bytes() == b"preserve"
+    authority = (REPO / "DIRECTORY_AUTHORITY.yaml").read_text(encoding="utf-8").splitlines()
+    assert all(f"  - .project-local/{name}/" in authority for name in names)
+    assert report["measurement_status"] == "PASS"
+    assert module.DEV_BUDGET_GB["build"] == 22.0
+    assert module.DEV_BUDGET_GB["runs"] == 2.0
+    (tmp_path / ".project-local" / "toolchains-copy").mkdir()
+    unexpected = module.measure(tmp_path)
+    assert unexpected["dev_strays"] == [".project-local/toolchains-copy"]
+    assert unexpected["out_of_layout"] == [".project-local: toolchains-copy/"]

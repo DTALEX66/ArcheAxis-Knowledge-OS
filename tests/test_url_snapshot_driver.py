@@ -7,6 +7,7 @@ and what it does when the fetch never happened.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import socket
@@ -65,15 +66,19 @@ class AddressPolicyTests(unittest.TestCase):
                 webpage.public_addresses("does.not.resolve.invalid")
 
     def test_a_redirect_is_refused_before_it_is_followed(self):
-        handler = webpage._GuardedRedirects()
-        request = webpage.urllib.request.Request("https://example.com/a")
-        for target, reason in (("http://127.0.0.1/admin", "127.0.0.1"),
-                               ("ftp://example.com/x", "unsupported scheme"),
-                               ("http://169.254.169.254/latest", "169.254.169.254")):
+        original = "http://example.com/a"
+        for target in ("http://127.0.0.1/admin", "ftp://example.com/x",
+                       "http://169.254.169.254/latest"):
             with self.subTest(target=target):
-                with self.assertRaises(ValueError) as caught:
-                    handler.redirect_request(request, None, 302, "Found", {}, target)
-                self.assertIn(reason, str(caught.exception))
+                def resolved(host, **_kwargs):
+                    return ["93.184.216.34"] if host == "example.com" else [host]
+
+                response = webpage.http.SafeHTTPResponse(original, 302, {"location": target}, b"")
+                with mock.patch.object(webpage.http, "_resolve_addresses", resolved), \
+                        mock.patch.object(webpage.http, "_open_once", return_value=response) as request:
+                    with self.assertRaises(webpage.http.SafeHTTPError):
+                        webpage.checked_open(original, webpage.TIMEOUT_S)
+                    self.assertEqual(request.call_count, 1)
 
     def test_the_scheme_rule_still_holds(self):
         with tempfile.TemporaryDirectory() as box:
@@ -160,7 +165,7 @@ class DriverTests(unittest.TestCase):
                 "final_url": "https://example.com/final",
                 "http_status": 200,
                 "fetched_at": "2026-10-07T03:04:05+00:00",
-                "snapshot": {"path": str(snapshot), "sha256": "a" * 64, "bytes": 30},
+                "snapshot": {"path": str(snapshot), "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(), "bytes": snapshot.stat().st_size},
             }
             calls = []
             record = self.run_driver(fetched, calls)
@@ -202,7 +207,7 @@ class DriverTests(unittest.TestCase):
             snapshot.write_bytes(b"<html>x</html>")
             fetched = {"final_url": "https://example.com/final", "http_status": 200,
                        "fetched_at": "2026-10-07T03:04:05+00:00",
-                       "snapshot": {"path": str(snapshot), "sha256": "b" * 64, "bytes": 12}}
+                       "snapshot": {"path": str(snapshot), "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(), "bytes": snapshot.stat().st_size}}
             calls = []
             with mock.patch.object(driver, "_load", lambda name, path: webpage), \
                     mock.patch.object(webpage, "fetch", return_value=fetched):
@@ -219,7 +224,7 @@ class DriverTests(unittest.TestCase):
             snapshot.write_bytes(b"<html>x</html>")
             fetched = {"final_url": "https://example.com/final", "http_status": 200,
                        "fetched_at": "2026-10-07T03:04:05+00:00",
-                       "snapshot": {"path": str(snapshot), "sha256": "c" * 64, "bytes": 12}}
+                       "snapshot": {"path": str(snapshot), "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(), "bytes": snapshot.stat().st_size}}
 
             def core_call(method, path, body):
                 return 413, "payload too large"

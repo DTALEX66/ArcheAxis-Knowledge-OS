@@ -73,8 +73,8 @@ it.each([["01","version"],["02","hash"],["01","edit"],["02","edit"]] as const)(
     read={...read,state:{...read.state,page_id:page}};
     render(<App/>);
     if(page==="01"){
-      const plan=await screen.findByRole("region",{name:"待办与已保存文档"},{timeout:5000});
-      fireEvent.click(await within(plan).findByText(/^已保存文档 · 2 篇$/));
+      const recent=await screen.findByRole("region",{name:"最近资料列表"},{timeout:5000});
+      fireEvent.click(await within(recent).findByText(/^已保存文档 · 2 篇$/));
     }
     const open=await screen.findByRole("button",{name:page==="01"?pinned.title+" 独立文档 第 1 版":"打开文档 "+pinned.title},{timeout:5000});
     // The directory remains at its original snapshot while Core returns the

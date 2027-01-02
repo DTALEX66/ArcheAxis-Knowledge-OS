@@ -80,3 +80,47 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .ui-machine-receipts:not(:has(> .machine-receipts-heading)) > :not([hidden]) {
   grid-row: 1 / -1;
 }
+
+/* History and current permissions stay independent. The list only shows
+   metadata and bounded excerpts, never an unverified answer. */
+.machine-history-count {
+  display:flex; align-items:center; justify-content:space-between;
+  margin:16px 0 8px; padding-inline:6px; gap:12px;
+}
+.machine-history-count h3 { font-size:17px; margin:0; }
+.machine-history-count span { color:var(--ax-fg-secondary); font-size:13px; }
+@container machine-receipts (min-width:761px) {
+  .ui-machine-receipts .machine-history-workspace:not([data-history-empty],[data-history-unavailable]) {
+    grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);
+    align-items:stretch; gap:clamp(14px,1.8vw,26px);
+  }
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-retained-workspace] .space-view[data-space-page="22"] .ui-machine-receipts {
+  & .machine-task-list .action-list { gap:4px; margin-block:0; }
+  & .machine-task-list .action-list > li {
+    gap:0; padding:4px;
+    border:1px solid transparent; border-radius:13px; background:none;
+  }
+  & .machine-task-list .action-list > li:has(button[aria-pressed="true"]) {
+    background:var(--ax-accent-soft); border-color:var(--ax-border);
+  }
+  & .machine-task-list .action-list > li > button.machine-task-row-button {
+    background:none; box-shadow:none; border:1px solid transparent;
+    padding:7px 10px 2px; line-height:1.55;
+  }
+  & .machine-task-list .action-list > li > button.machine-task-row-button:is(:hover,:focus-visible) { background:var(--ax-hover); }
+  & .machine-task-list li > button[aria-pressed="true"] .machine-task-question-preview { color:var(--ax-accent); }
+  & .machine-task-row-meta { align-items:center; width:100%; }
+  & .machine-task-row-meta .machine-receipt-observation {
+    margin-inline-start:auto; padding:2px 6px; border-radius:6px; background:var(--ax-hover);
+  }
+  & .machine-task-list .action-list > li > p { margin:1px 11px 6px; font-size:12px; }
+  & .machine-task-detail > .machine-receipt-observation { display:flex; align-items:center; gap:8px; }
+  & .machine-task-detail pre[aria-label="历史机器回答"] {
+    margin-block:12px 20px; border-radius:16px;
+    background:color-mix(in srgb,var(--ax-raised) 82%,transparent);
+  }
+}
+@media(pointer:coarse) {
+  .ui-machine-receipts :is(.machine-task-list,.machine-task-detail) :is(button,input,select) {min-height:44px}
+}

@@ -1,5 +1,5 @@
 import { useResourceLanding } from "../presentation/personalAssetVisit";
-import { FolderOpen, GraduationCap, Presentation } from "lucide-react";
+import { BookOpen, ChevronRight, FolderOpen, GraduationCap, NotebookPen, Presentation } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CourseSourceOrigin, SourceJourneyTarget } from "../presentation/sourceJourney";
 import { courseLearningTarget } from "../presentation/courseLearningTarget";
@@ -43,6 +43,48 @@ function coursePage(value: unknown): { items: CourseRow[]; next: string | null }
     || typeof item.stale !== "boolean" || item.status !== "candidate" || item.human_review_required !== true)
     || new Set(items.map(item => item.manifest_id)).size !== items.length) throw new Error("invalid course identity");
   return { items: items as CourseRow[], next: result.next_cursor as string | null };
+}
+type ShelfEntry = {
+  identity:string;
+  title:string;
+  hint:string;
+  kind:"position"|"course"|"material";
+  open:(origin:HTMLButtonElement)=>void;
+};
+
+// Use only actions supplied by the existing course player and page router.
+// A catalog order is not evidence of which lesson was read most recently.
+function LearningShelf({entries,blocked,openPage}:{entries:ShelfEntry[];blocked:boolean;openPage:(page:string)=>void}){
+  const [choice,setFilter]=useState<"all"|"course"|"material">("all");
+  const hasCourses=entries.some(row=>row.kind!=="material");
+  const filter=hasCourses?choice:"all";
+  const shown=entries.filter(row=>filter==="all"||(filter==="material"?row.kind==="material":row.kind!=="material"));
+  const tabs=[["all","全部"],["course","课件"],["material","资料与目标"]] as const;
+  return <section className="learning-shelf" aria-label="我的学习" data-context-surface="learning" data-context-identity={filter}>
+    <header className="learning-shelf-heading">
+      <h3>我的学习</h3>
+      {hasCourses&&<div role="group" aria-label="筛选学习内容">
+        {tabs.map(([value,label])=><button key={value} type="button" data-context-command="filter"
+          data-context-label={value==="all"?"显示全部学习内容":`只显示${label}`} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{label}</button>)}
+      </div>}
+    </header>
+    <ul>{shown.map(row=>{
+      const Icon=row.kind==="position"?BookOpen:row.kind==="course"?Presentation:row.identity==="02"?FolderOpen:NotebookPen;
+      return <li key={row.identity} data-context-surface="learning" data-context-identity={row.identity}>
+        <button type="button" disabled={blocked} data-context-command={row.kind==="position"?"resume":"open"}
+          data-context-label={row.kind==="position"?"继续此课时":row.kind==="course"?"打开此课件":row.title}
+          onClick={event=>row.open(event.currentTarget)}>
+          <span className="learning-shelf-icon"><Icon aria-hidden size={20}/></span>
+          <span><strong>{row.title}</strong><small>{row.hint}</small></span>
+          <ChevronRight size={16} aria-hidden/>
+        </button>
+      </li>;
+    })}</ul>
+    <footer><button type="button" data-context-command="open" disabled={blocked} onClick={()=>openPage("07")}>
+      <GraduationCap size={17} aria-hidden/>浏览课程目录<ChevronRight size={16} aria-hidden/>
+    </button>
+    <button type="button" data-context-command="history" disabled={blocked} onClick={()=>openPage("10")}>学习内容与版本</button></footer>
+  </section>;
 }
 
 /** One canonical course/learning journey shared by semantic pages 06 and 07. */
@@ -336,10 +378,10 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
     ((complete && Boolean(start.catalog) && savedCount+positions.length<=3) ||
       (!!directoryCatalogFailure && !loading && !cursor && !start.checking && !savedCount && !positions.length));
   const importActions=<div className="learning-course-files">
-    <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("imports");}}>
+    <button type="button" data-context-command="open" onClick={event=>{remember(event.currentTarget);showLearningPane("imports");}}>
       <Presentation aria-hidden size={17}/>浏览已存课件
     </button>
-    <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("external");}}>
+    <button type="button" data-context-command="open" onClick={event=>{remember(event.currentTarget);showLearningPane("external");}}>
       <FolderOpen aria-hidden size={17}/>导入或打开外部课程
     </button>
   </div>;
@@ -348,6 +390,37 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
     ? singlePosition?.title.slice("课程阅读位置 · ".length) ?? courses[0]?.title
       ?? external[0]?.title.slice("外部课程候选 · ".length) ?? scenes[0]?.title.slice("OpenMAIC candidate · ".length)
     : undefined;
+  const shelfScope=JSON.stringify([working?.server?.workspace_id,working?.server?.restore_epoch,start.catalog?.key]);
+  const courseIdentity=(course:CourseRow)=>JSON.stringify([shelfScope,"course",course.manifest_id,course.stale]);
+  const documentIdentity=(row:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">)=>
+    JSON.stringify([shelfScope,row.document_id,row.version,row.content_sha256]);
+  const savedReading=start.catalog?.reading;
+  const resumeIdentity=singlePosition?documentIdentity(singlePosition):savedReading?.document?documentIdentity(savedReading.document)
+    :savedReading?.target?JSON.stringify([shelfScope,savedReading.target.source_id,savedReading.target.source_revision,savedReading.target.sha256])
+    :shelfScope;
+  const entries:ShelfEntry[]=[];
+  const showShelf=libraryTabs&&pageId==="06"&&onOpenPage&&loaded&&!catalogFailure&&!loading&&!start.error&&!start.next.checking
+    &&(!start.next.saved||start.next.verifiedPosition);
+  if(showShelf&&onOpenPage){
+    if(positions.length>1)for(const row of positions.slice(0,3)){
+      entries.push({identity:documentIdentity(row),kind:"position",title:row.title.slice("课程阅读位置 · ".length)||"已保存的课时",
+        hint:"课时位置 · 打开时核对原课",open:origin=>{remember(origin);void start.open(row,true);}});
+    }
+    for(const row of courses.slice(0,3-entries.length)){
+      entries.push({identity:courseIdentity(row),title:row.title||"已保存课程",kind:"course",
+        hint:row.stale?"来源已变化 · 历史只读":"已保存课程 · 打开时核对固定版本",open:origin=>{remember(origin);chooseCourse(row);}});
+    }
+    for(const row of [...scenes,...external].slice(0,3-entries.length)){
+      const scene=scenes.includes(row);
+      entries.push({identity:documentIdentity(row),kind:"course",title:row.title.slice(scene?"OpenMAIC candidate · ".length:"外部课程候选 · ".length)||"已保存课件",
+        hint:`${scene?"候选课件":"外部课件"} · 第 ${row.version} 版 · 打开时核对`,
+        open:origin=>{remember(origin);if(scene)start.openScene(row);else void start.open(row,false);}});
+    }
+    entries.push(
+      {identity:"02",kind:"material",title:"学习资料",hint:"从资料库打开文档或笔记",open:()=>onOpenPage("02")},
+      {identity:"08",kind:"material",title:"编辑学习目标",hint:"记录要解决的问题和已有资料",open:()=>onOpenPage("08")},
+    );
+  }
   const topic = courses.find(course => course.manifest_id === courseId)?.title || knowledgeTitle || (pageId === "07" ? "课程与课时" : "");
   return <section className="stitch-learning-family fusion-learning" aria-label={pageId === "07" ? "课程与视觉教学内容" : "学习路径内容"} data-learning-pane={learningPane} data-scene-page={scenePage||undefined} data-imported-classroom={importedClassroom||undefined}
     onKeyDown={event=>{
@@ -395,16 +468,16 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
     {failure && !directoryCatalogFailure && (!libraryTabs||!start.visible&&pageId==="07"&&(!courseId||learningPane==="sources")) ? <div className="stitch-learning-notice"><p role="alert">{failure.message}</p>{reason ? <p className="state-reason">{reason}</p> : null}<RawReceiptButton label={failure.label} payload={failure.cause}/></div> : null}
     <div className="stitch-learning-stage-content" ref={stageContent} hidden={start.visible}>
       <section tabIndex={-1} hidden={learningPane !== "courses"} className="stitch-learning-stage" aria-label="课程内容槽">
-        <section className="stitch-learning-glass learning-directory" data-compact-directory={compactDirectory?"true":undefined} aria-label="已保存课程" hidden={libraryTabs&&!directory}>
+        <section className="stitch-learning-glass learning-directory" data-context-surface="learning" data-context-identity={shelfScope} data-compact-directory={compactDirectory?"true":undefined} aria-label="已保存课程" hidden={libraryTabs&&!directory}>
           <header className="stitch-learning-card-heading"><h2 ref={directoryHeading} tabIndex={-1}>已保存课程</h2>
             <button type="button" className={!libraryTabs || (complete && !positions.length && !savedCount) ? "learning-primary" : undefined}
               onClick={event=>{remember(event.currentTarget);if(libraryTabs)requestBuild(n=>n+1);showLearningPane("imports");}}>
               {libraryTabs?"用资料生成 AI 课程":"用资料制作课件"}</button>
-            {!libraryTabs&&<button disabled={loading} onClick={() => void load()}>刷新课程</button>}
+            {!libraryTabs&&<button data-context-command="refresh" disabled={loading} onClick={() => void load()}>刷新课程</button>}
           </header>
           {directoryCatalogFailure&&<div className="aaos-read-recovery learning-directory-recovery" data-read-failed="true" role="group" aria-label="读取与恢复课程列表">
             <p role="alert">{directoryCatalogFailure.message}</p>
-            <AaosButton variant="primary" className="learning-primary" disabled={loading} onClick={()=>{directoryHeading.current?.focus();void load();start.reload();}}>重试读取课程</AaosButton>
+            <AaosButton data-context-command="retry" variant="primary" className="learning-primary" disabled={loading} onClick={()=>{directoryHeading.current?.focus();void load();start.reload();}}>重试读取课程</AaosButton>
             <RawReceiptButton label={directoryCatalogFailure.label} payload={directoryCatalogFailure.cause}/>
             {reason?<p className="state-reason">{reason}</p>:null}
           </div>}
@@ -412,12 +485,13 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
           {emptyDirectory ? <EmptyState icon={GraduationCap} action={libraryTabs?importActions:undefined}
             title="尚无已保存课程。"
             description="可使用已有课件、打开外部课程，或挑选资料生成课程。阅读原文或笔记可直接去资料库。" /> : null}
-          {resumeTitle && <header className="learning-path-lead">
+          {resumeTitle && <header className="learning-path-lead" data-context-surface="learning"
+            data-context-identity={singlePosition?documentIdentity(singlePosition):courses[0]?courseIdentity(courses[0]):documentIdentity(external[0]??scenes[0])}>
             <div><p className="learning-path-eyebrow">{singlePosition?"上次学到":"已保存课程"}</p>
               <h2>{resumeTitle}</h2>
               <p>{singlePosition?"将核对原课程和保存的讲解位置。":"打开时核对固定版本及可用课时。"}</p>
             </div>
-            <button type="button" className="learning-primary" disabled={start.opening||cannotLeave}
+            <button type="button" data-context-command={singlePosition?"resume":"open"} className="learning-primary" disabled={start.opening||cannotLeave}
               onClick={event=>{
                 remember(event.currentTarget);
                 if(singlePosition)void start.open(singlePosition,true);
@@ -426,32 +500,33 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
                 else if(scenes[0])start.openScene(scenes[0]);
               }}>{singlePosition?"继续听课":courses[0]?"打开课程":"打开课件"}</button>
           </header>}
-          {start.error&&<p role="alert">{start.error} <button type="button" onClick={start.reload}>重新核对</button></p>}
-          <ul className="stitch-learning-course-list">{courses.map(course => <li key={course.manifest_id} data-selected={course.manifest_id === courseId}>
-            <button type="button" aria-pressed={course.manifest_id === courseId} onClick={event=>{remember(event.currentTarget);chooseCourse(course);}}>{course.title}</button>
+          {start.error&&<p role="alert">{start.error} <button type="button" data-context-command="retry" onClick={start.reload}>重新核对</button></p>}
+          <ul className="stitch-learning-course-list">{courses.map(course => <li key={course.manifest_id} data-context-surface="learning" data-context-identity={courseIdentity(course)} data-selected={course.manifest_id === courseId}>
+            <button type="button" data-context-command="open" data-context-label="打开此课程" aria-pressed={course.manifest_id === courseId} onClick={event=>{remember(event.currentTarget);chooseCourse(course);}}>{course.title}</button>
             <small>{course.stale ? "来源已变化 · 历史只读" : "打开时核对固定版本"}</small>
           </li>)}
-          {scenes.map(row=><li key={row.document_id}>
-            <button type="button" disabled={start.opening||cannotLeave} onClick={event=>{remember(event.currentTarget);start.openScene(row);}}>{row.title.slice("OpenMAIC candidate · ".length)}</button>
+          {scenes.map(row=><li key={row.document_id} data-context-surface="learning" data-context-identity={documentIdentity(row)}>
+            <button type="button" data-context-command="open" data-context-label="打开候选课件" disabled={start.opening||cannotLeave} onClick={event=>{remember(event.currentTarget);start.openScene(row);}}>{row.title.slice("OpenMAIC candidate · ".length)}</button>
             <small>候选课件 · 第 {row.version} 版 · 打开时核对</small>
           </li>)}
-          {external.map(row=><li key={row.document_id}>
-            <button type="button" disabled={start.opening||answersDirty} onClick={event=>{remember(event.currentTarget);void start.open(row,false);}}>{row.title.slice("外部课程候选 · ".length)}</button>
+          {external.map(row=><li key={row.document_id} data-context-surface="learning" data-context-identity={documentIdentity(row)}>
+            <button type="button" data-context-command="open" data-context-label="打开外部课件" disabled={start.opening||answersDirty} onClick={event=>{remember(event.currentTarget);void start.open(row,false);}}>{row.title.slice("外部课程候选 · ".length)}</button>
             <small>外部课件 · 打开时核对</small>
           </li>)}</ul>
           {positions.length>0&&<details className="learning-positions" open={positions.length>1}><summary>已保存的课时位置</summary>
-            {positions.map(row=><button type="button" key={row.document_id} disabled={start.opening||answersDirty}
+            {positions.map(row=><button type="button" key={row.document_id} data-context-surface="learning" data-context-identity={documentIdentity(row)}
+              data-context-command="resume" data-context-label="继续此课时" disabled={start.opening||answersDirty}
               onClick={event=>{remember(event.currentTarget);void start.open(row,true);}}>{row.title.slice("课程阅读位置 · ".length)}</button>)}
           </details>}
-          {cursor && <button disabled={loading} onClick={() => void load(cursor)}>读取更多课程</button>}
-          {start.catalog?.more && <button type="button" disabled={start.opening} onClick={start.more}>查找更多课件与位置</button>}
+          {cursor && <button data-context-command="view" disabled={loading} onClick={() => void load(cursor)}>读取更多课程</button>}
+          {start.catalog?.more && <button type="button" data-context-command="view" disabled={start.opening} onClick={start.more}>查找更多课件与位置</button>}
           {libraryTabs && <details className="stitch-learning-course-options">
-            <summary>课程工具</summary>
+            <summary data-context-command="view">课程工具</summary>
             <div className="stitch-learning-navigation" aria-label="课程工具选项">
-              <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("sources");}}>课程来源</button>
+              <button type="button" data-context-command="source" onClick={event=>{remember(event.currentTarget);showLearningPane("sources");}}>课程来源</button>
               {!emptyDirectory&&importActions}
-              <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("context");}}>学习说明</button>
-              {!directoryCatalogFailure&&<button type="button" disabled={loading} onClick={()=>{void load();start.reload();}}>刷新课程</button>}
+              <button type="button" data-context-command="details" onClick={event=>{remember(event.currentTarget);showLearningPane("context");}}>学习说明</button>
+              {!directoryCatalogFailure&&<button type="button" data-context-command="refresh" disabled={loading} onClick={()=>{void load();start.reload();}}>刷新课程</button>}
             </div>
           </details>}
         </section>
@@ -472,6 +547,8 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
             ...(libraryTabs ? catalogFailure ? {startLabel:"重新核对", heading:"课程列表暂时无法读取", onStart:()=>void load()}
               : {...start.next, checking: start.next.checking || loading}
               : {startLabel:courses.length?"选择已有课程":"从已有知识开始",onStart:()=>showLearningPane(courses.length?"courses":"sources")}),
+            resumeIdentity,
+            study:showShelf&&onOpenPage?<LearningShelf key={shelfScope} entries={entries} blocked={cannotLeave||start.opening} openPage={onOpenPage}/>:undefined,
             onPractice:(key,draft)=>{
               if(draft && onResumePractice)return onResumePractice(draft);
               onLearningItem?.(key);onOpenPage("11");
@@ -481,24 +558,24 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
           resourceReview={resourceRequest?.kind==="review"?resourceRequest:undefined}
           initialItemKey={resourceRequest?.kind==="review"&&handledResource.current!==resourceRequest?resourceRequest.itemKey:itemKey} onItemSelected={key=>{setItemKey(key);onLearningItem?.(key);}} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>选择本次学习项目</h3><p>先从课时建立练习题。</p><button type="button" onClick={() => showLearningPane("courses")}>查看已保存课程</button></section>}
       </section>
-      <section tabIndex={-1} hidden={learningPane !== "sources"} className="stitch-learning-stage stitch-learning-glass learning-source-picker" aria-label="课程来源选择">
+      <section tabIndex={-1} hidden={learningPane !== "sources"} className="stitch-learning-stage stitch-learning-glass learning-source-picker" aria-label="课程来源选择" data-context-surface="learning" data-context-identity={shelfScope}>
         <div className="learning-source-header">
           <div><h3>选择课程来源</h3><p>查找已接纳的知识。生成课程需要有来源位置的有效版本。</p></div>
-          {onOpenPage&&<button type="button" onClick={()=>onOpenPage("02")}>从资料库继续学习</button>}
+          {onOpenPage&&<button type="button" data-context-command="open" onClick={()=>onOpenPage("02")}>从资料库继续学习</button>}
         </div>
         <form className="stitch-learning-source-search" onSubmit={event => { event.preventDefault(); void search(); }}>
           <label>查找课程来源知识<input value={query} onChange={event => {
             sourceEpoch.current++; setSearching(false); setSourceFailure(null); setSourceChoice(undefined);
             setSearched(false); setResults([]); setQuery(event.target.value);
           }} /></label>
-          <button className="learning-primary" disabled={searching}>搜索知识</button>
+          <button data-context-command="search" className="learning-primary" disabled={searching}>搜索知识</button>
         </form>
         {searched && !results.length ? <p role="status">未找到知识，请更换关键词。</p> : null}
         <ul className="learning-source-results" aria-label="课程来源搜索结果" aria-busy={searching}>
           {results.map(row => {
             const choice = sourceChoice?.id === row.knowledge_id ? sourceChoice : undefined;
-            return <li key={row.knowledge_id}>
-              <button type="button" aria-expanded={!!choice} onClick={() => {
+            return <li key={row.knowledge_id} data-context-surface="learning" data-context-identity={JSON.stringify([shelfScope,row.knowledge_id])}>
+              <button type="button" data-context-command="inspect" data-context-label={choice?"收起课程来源":"核对课程来源"} aria-expanded={!!choice} onClick={() => {
                 if (choice) { sourceEpoch.current++; setSourceChoice(undefined); }
                 else void chooseKnowledge(row);
               }}>{row.head}</button>

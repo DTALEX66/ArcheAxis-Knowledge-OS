@@ -58,8 +58,8 @@ function AssetQueueRow({row,selected,disabled,parseAsset,onOpen}:{
     return ()=>{active=false;};
   },[row.document_id,row.version,row.content_sha256,row.title,parseAsset]);
   const stage=result?.asset?assetStage(result.asset):null;
-  return <li>
-    <div className="tide-queue-record"><button type="button" className="tide-queue-title" aria-current={selected?"true":undefined}
+  return <li data-context-surface="asset-candidate" data-context-identity={JSON.stringify([row.document_id,row.version,row.content_sha256])}>
+    <div className="tide-queue-record"><button type="button" className="tide-queue-title" data-context-command="open" data-context-label={"查看资产 V"+row.version} aria-current={selected?"true":undefined}
       disabled={disabled} onClick={onOpen}>{row.title} · v{row.version}</button>
       <span className="tide-ai-chip">{stage?.state??(result?"状态未核对":"正在读取状态…")}</span></div>
     <small>{stage?.next??"打开记录查看固定版本"}</small>
@@ -370,18 +370,21 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   {review&&rubric?<fieldset disabled={readonly||current.dirty||!!attempt.current}><legend>人工评审当前候选版本</legend><p>{rubric.title} · v{review.rubric.version}</p><label>评审人<input value={review.reviewer} onChange={e=>setReview({...review,outcome:"unmeasured",reviewer:e.target.value})}/></label><label>评审依据<textarea value={review.basis} onChange={e=>setReview({...review,outcome:"unmeasured",basis:e.target.value})}/></label>{rubric.criteria.map((c,i)=><div key={c.criterion_id}><p>{c.label}：{c.expectation}</p><label>判定 {c.label}<select value={review.judgments[i].outcome} onChange={e=>setReview({...review,outcome:"unmeasured",judgments:review.judgments.map((j,n)=>n===i?{...j,outcome:e.target.value as typeof j.outcome}:j)})}><option value="unmeasured">未测量</option><option value="passed">通过</option><option value="failed">未通过</option></select></label><label>依据 {c.label}<textarea value={review.judgments[i].basis} onChange={e=>setReview({...review,outcome:"unmeasured",judgments:review.judgments.map((j,n)=>n===i?{...j,basis:e.target.value}:j)})}/></label></div>)}<button disabled={!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>!j.basis.trim())} onClick={()=>void save("review")}>保存人工评审（保留候选）</button><button disabled={!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>j.outcome!=="passed"||!j.basis.trim())} onClick={()=>setReview({...review,outcome:"passed"})}>确认全部人工评审通过</button><button onClick={()=>{setReview(null);setRubric(null);}}>取消未提交评审</button></fieldset>:null}
   <div className="tide-asset-form-grid">
   <label>资产类型<select disabled={readonly} value={v.kind} onChange={e=>edit({kind:e.target.value as AiAsset["kind"],members:[]})}><option value="memory">记忆</option><option value="knowledge_package">知识包</option><option value="rule">规则</option><option value="skill">技能</option><option value="experience">经验</option></select></label>
-  <div className="tide-asset-expiry">
-  <label>资产到期时间（本地时间）<input type="datetime-local" step="1" disabled={readonly} value={expiry??localExpiryValue(v.expires_at)??""} onChange={e=>{expiryRef.current=e.target.value;setExpiry(e.target.value);publish();}}/></label>
-  <p>当前到期：{expiryDescription(v.expires_at)}{expiry!==null?" · 请应用或取消修改":""}</p>
-  {localExpiryValue(v.expires_at)===null?<><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={readonly} onClick={()=>{expiryRef.current="";setExpiry("");publish();}}>修改为不限时</button></>:null}
-  {expiry!==null?<><button disabled={readonly} onClick={()=>{try{const n=parseLocalExpiry(expiry, v.expires_at);edit({expires_at:n});expiryRef.current=null;setExpiry(null);publish();}catch(e){setError(e instanceof Error?e.message:"到期时间无效，原时间保留。");}}}>应用到期时间</button><button onClick={()=>{expiryRef.current=null;setExpiry(null);publish();}}>取消到期时间修改</button></>:null}
-  </div>
   </div>
   <div className="tide-asset-form-grid tide-asset-text-fields">
   {typeof v.content==="string"&&raw===null?<label>资产内容<textarea disabled={readonly} value={v.content} onChange={e=>edit({content:e.target.value})}/></label>:null}
   {typeof v.content!=="string"?<p>已保留结构化内容，可按需展开高级编辑查看原文或修改。</p>:null}
   <label>资产用途<textarea disabled={readonly} value={v.purpose} onChange={e=>edit({purpose:e.target.value})}/></label>
   </div>
+  <details open={expiry!==null||localExpiryValue(v.expires_at)===null}>
+  <summary>资产到期时间：{expiryDescription(v.expires_at)}{v.expires_at!=null&&v.expires_at<=Math.floor(Date.now()/1000)?" · 已到期":""}{expiry!==null?" · 修改待应用":""}</summary>
+  <div className="tide-asset-expiry">
+  <label>资产到期时间（本地时间）<input type="datetime-local" step="1" disabled={readonly} value={expiry??localExpiryValue(v.expires_at)??""} onChange={e=>{expiryRef.current=e.target.value;setExpiry(e.target.value);publish();}}/></label>
+  <p>当前到期：{expiryDescription(v.expires_at)}{expiry!==null?" · 请应用或取消修改":""}</p>
+  {localExpiryValue(v.expires_at)===null?<><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={readonly} onClick={()=>{expiryRef.current="";setExpiry("");publish();}}>修改为不限时</button></>:null}
+  {expiry!==null?<><button disabled={readonly} onClick={()=>{try{const n=parseLocalExpiry(expiry, v.expires_at);edit({expires_at:n});expiryRef.current=null;setExpiry(null);publish();}catch(e){setError(e instanceof Error?e.message:"到期时间无效，原时间保留。");}}}>应用到期时间</button><button onClick={()=>{expiryRef.current=null;setExpiry(null);publish();}}>取消到期时间修改</button></>:null}
+  </div>
+  </details>
   <div className="tide-ai-actions tide-asset-save">
      <button className="tide-primary" disabled={readonly||!!attempt.current} onClick={()=>void save()}>保存资产候选</button>
   </div>
@@ -390,20 +393,20 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   {raw!==null?<><label>结构化内容草稿<textarea disabled={readonly} value={raw} onChange={e=>transient(e.target.value)}/></label><button disabled={readonly} onClick={()=>{try{edit({content:JSON.parse(raw)});transient(null);}catch{setError("结构化内容不完整，原资产未改变。");}}}>应用结构化内容</button><button onClick={()=>transient(null)}>取消结构化编辑</button></>:null}
   <div className="tide-asset-form-grid tide-asset-reference-fields">
   {(["provenance","scope"] as const).map(key=><fieldset key={key}><legend>{key==="provenance"?"实际来源":"适用范围"}</legend><button disabled={readonly} onClick={()=>selectPicker(key)}>添加{key==="provenance"?"来源":"范围"}</button>{v[key].map((r,i)=><div key={i}><button onClick={()=>onOpenReference?.(r)}>查看固定引用 {i+1}</button>{r.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={r.knowledge_id} onOpenReference={onOpenReference}/>:null}<button disabled={readonly} onClick={()=>edit({[key]:v[key].filter((_,j)=>j!==i)})}>移除{{provenance:"来源",scope:"范围",members:"成员",conflicts:"冲突"}[key]} {i+1}</button></div>)}</fieldset>)}
-  {(["members","conflicts"] as const).map(key=><fieldset key={key}><legend>{key==="members"?"知识包成员版本":"冲突版本"}</legend><button disabled={readonly||(key==="members"&&v.kind!=="knowledge_package")} title={key==="members"&&v.kind!=="knowledge_package"?"仅知识包类型可以添加成员版本":readonly?"当前资产只读或没有写入权限":undefined} onClick={()=>selectPicker(key)}>添加{key==="members"?"成员":"冲突"}版本</button>{v[key].map((s,i)=><div key={i}><button onClick={()=>onOpenReference?.({kind:"document",document_id:s.document_id,version:s.version,block_id:null})}>查看{key==="members"?"成员":"冲突"} {i+1} · v{s.version}</button><button disabled={readonly} onClick={()=>edit({[key]:v[key].filter((_,j)=>j!==i)})}>移除{{provenance:"来源",scope:"范围",members:"成员",conflicts:"冲突"}[key]} {i+1}</button></div>)}</fieldset>)}
+  {(["members","conflicts"] as const).filter(key=>key!=="members"||v.kind==="knowledge_package"||v.members.length>0).map(key=><fieldset key={key}><legend>{key==="members"?"知识包成员版本":"冲突版本"}</legend>{key==="members"&&v.kind!=="knowledge_package"?<p className="tide-ai-muted">当前类型不能添加成员版本；已有固定关联仍可查看，按原有写入权限处理。</p>:<button disabled={readonly} title={readonly?"当前资产只读或没有写入权限":undefined} onClick={()=>selectPicker(key)}>添加{key==="members"?"成员":"冲突"}版本</button>}{v[key].map((s,i)=><div key={i}><button onClick={()=>onOpenReference?.({kind:"document",document_id:s.document_id,version:s.version,block_id:null})}>查看{key==="members"?"成员":"冲突"} {i+1} · v{s.version}</button><button disabled={readonly} onClick={()=>edit({[key]:v[key].filter((_,j)=>j!==i)})}>移除{{provenance:"来源",scope:"范围",members:"成员",conflicts:"冲突"}[key]} {i+1}</button></div>)}</fieldset>)}
   </div>
   <button disabled={readonly} onClick={()=>selectPicker("revises")}>选择修订原版本</button>{v.revises?<><button onClick={()=>onOpenReference?.({kind:"document",document_id:v.revises!.document_id,version:v.revises!.version,block_id:null})}>查看被修订版本 {v.revises.version}</button><button disabled={readonly} onClick={()=>edit({revises:null})}>取消修订关联</button></>:null}
   {current.base?<p>正在查看《{current.base.title}》第 {current.base.version} 版。{v.state==="withdrawn"?"已撤回，保留历史版本。":current.dirty?"修改尚未生效，请先保存当前版本。":v.state==="adopted"?"已采用。撤回后停止后续使用，旧版本和已产生的历史记录仍保留。":adoptionReview?.outcome==="passed"?"评审已通过，采用后仍需另行授权使用。":"请先完成人工评审，通过后才能采用。"}</p>:<p>先保存候选，再评审和采用。保存候选不会授权 AI 使用。</p>}
   {v.source_payload!==null?<RawReceiptButton label="保全来源载荷" payload={v.source_payload}/>:null}</div></>:null}
   </section>
-  <section className="tide-ai-panel tide-ai-queue" aria-label="已保存资产与评审队列">
+  <section className="tide-ai-panel tide-ai-queue" data-context-surface="asset-queue" aria-label="已保存资产与评审队列">
     <h2>资产与评审队列</h2>
     <p className="tide-ai-muted">先核对知识、固定版本和用途，逐项评审；采用不等于授权，撤回保留历史。</p>
     <div className="tide-ai-actions tide-queue-toolbar">
       <AaosButton ref={newCandidateButton} type="button" variant={listFailure?"secondary":"primary"} className={listFailure?undefined:"tide-primary"} disabled={busy} onClick={newCandidate}>新建资产候选</AaosButton>
       <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复资产列表">
         {listFailure?<p role="alert">资产列表读取失败，请刷新。{rows.length?"保留上次读取的列表，当前未重新核对。":""}</p>:null}
-        <AaosButton variant={listFailure?"primary":"secondary"} disabled={busy||listing} onClick={()=>void list()}>刷新资产</AaosButton>
+        <AaosButton variant={listFailure?"primary":"secondary"} data-context-command="refresh" disabled={busy||listing} onClick={()=>void list()}>刷新资产</AaosButton>
         {listFailure?<RawReceiptButton label="资产列表读取失败" payload={listFailure.reason}/>:null}
       </div>
     </div>
@@ -418,7 +421,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   </div></GlassSurface>
   <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-inspector">
   <div data-business-scroll-owner="ai-asset-pane" className="tide-ai-peer-scroll" role="region" aria-label="固定版本与授权滚动区域" tabIndex={0}>
-  <section className="tide-ai-panel tide-ai-selection" aria-label="固定版本与下一步">
+  <section className="tide-ai-panel tide-ai-selection" data-context-surface="current-asset" data-context-identity={selection?JSON.stringify(snapshot(selection)):undefined} data-context-readonly={readonly} aria-label="固定版本与下一步">
     <h2>固定版本与下一步</h2>
     <FutureHostBoundary page="P13" anchor="ai.assetInspector" active={futureHostActive&&!busy&&!current.dirty&&!attempt.current&&!unsupported}
       scope={futureHost.scope} object={fixedDocumentObject("ai-asset",selection)} objectScope={futureHost.scopeOf(selection)}/>
@@ -443,21 +446,21 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
          <p>{selection?(v.review?.outcome==="failed"?"查看评审依据，修订后另行评审。":v.review?.outcome==="passed"?"可明确采用此评审版本；采用仍不会授权 AI 使用。":v.review?.outcome==="unmeasured"?"查看已保存的评审依据，补完未测量项后再决定是否采用。":"核对来源并根据实际准则评审；保存候选不授权 AI 使用。"):"先填写内容并保存候选；保存不会授权。"}</p>}
        <div className="tide-ai-actions tide-asset-object-tools" aria-label="资产工具与历史">
         {v.review?<RawReceiptButton label="已保存资产评审" payload={v.review}/>:null}
-        {selection?<button type="button" aria-controls={editorId} aria-expanded={editorOpen} onClick={()=>editorOpen?closeEditor():setEditorOpen(true)}>{editorOpen?"收起编辑与历史":editLabel}</button>:null}
+        {selection?<button type="button" data-context-command="history" aria-controls={editorId} aria-expanded={editorOpen} onClick={()=>editorOpen?closeEditor():setEditorOpen(true)}>{editorOpen?"收起编辑与历史":editLabel}</button>:null}
         {selection&&v.state==="candidate"&&adoptionReview?.outcome!=="passed"?<AaosButton variant="primary" className="tide-primary" disabled={reviewDisabled} onClick={()=>{setEditorOpen(true);selectPicker("rubric");}}>选择实际评审准则</AaosButton>:null}
         {selection&&(v.state==="candidate"||editorOpen)?<AaosButton variant={adoptionReview?.outcome==="passed"&&v.state==="candidate"?"primary":"secondary"} className={adoptionReview?.outcome==="passed"&&v.state==="candidate"?"tide-primary":undefined} disabled={readonly||!!attempt.current||current.dirty||v.state!=="candidate"||adoptionReview?.outcome!=="passed"} onClick={()=>void save("adopted")}>明确采用此评审版本</AaosButton>:null}
-        {selection&&v.state!=="withdrawn"?<AaosButton variant="secondary" disabled={readonly||!!attempt.current||current.dirty} onClick={()=>void save("withdrawn")}>撤回资产</AaosButton>:null}
+        {selection&&v.state!=="withdrawn"?<AaosButton variant="secondary" data-context-command="remove" data-context-label="撤回资产" data-context-confirm="撤回当前资产，保留版本历史。需继续使用时请重新核对授权。" data-context-reason="请先核对写入权限和未保存修改" disabled={readonly||!!attempt.current||current.dirty} onClick={()=>void save("withdrawn")}>撤回资产</AaosButton>:null}
        </div>
       </>}
   </section>
-  {selection?<section className="tide-ai-panel tide-fixed-reading" aria-label="资产历史版本">
+  {selection?<section className="tide-ai-panel tide-fixed-reading" data-context-surface="asset-history" data-context-identity={JSON.stringify([selection.document_id,selection.version,historyVersion])} aria-label="资产历史版本">
     <h3 ref={historyHeading} tabIndex={-1}>资产历史版本</h3>
     <p className="tide-ai-muted">读取固定版只查看其保存的记录，不覆盖当前资产或草稿。</p>
     <fieldset disabled={busy||raw!==null||expiry!==null||!!picker}>
       <legend>选择已保存版本</legend>
       <ReaderVersionTimeline key={JSON.stringify(snapshot(selection))} current={selection.version} viewed={inspected?.document.version} onRead={version=>void readHistory(version)}/>
       <label>历史版本<input type="number" min={1} max={selection.version} value={historyVersion} onChange={e=>{historyEpoch.current++;setHistoryVersion(e.target.value);}}/></label>
-      <AaosButton type="button" variant="secondary" onClick={()=>void readHistory()}>读取资产历史</AaosButton>
+      <AaosButton type="button" variant="secondary" data-context-command="history" onClick={()=>void readHistory()}>读取资产历史</AaosButton>
     </fieldset>
     {historyStatus?.phase==="loading"?<p role="status">正在读取第 {historyStatus.key.version} 版…</p>:null}
     {historyStatus?.phase==="failed"?<div role="alert"><p>历史版本读取失败：{failureMessage(historyStatus.reason)}。{inspected?"保留上次已读取的固定版本。":"未显示未核对的历史记录。"}</p><RawReceiptButton label="历史读取失败详情" payload={historyStatus.reason}/></div>:null}

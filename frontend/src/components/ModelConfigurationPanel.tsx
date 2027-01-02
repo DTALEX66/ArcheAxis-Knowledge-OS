@@ -57,6 +57,15 @@ async function saveConfiguration(configuration:ModelConfiguration, previous:Mode
 export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=false}:{materialBudgetLane?:ModelLane;futureHostActive?:boolean}={}){
  const futureHost=useFutureHostReadBasis();
  const budgetScopeId=useId();
+ const advancedPanel=useRef<HTMLDetailsElement>(null);
+ const revealPurpose=(key:string)=>{
+   const panel=advancedPanel.current;
+   if(!panel)return;
+   panel.open=true;
+   const heading=panel.ownerDocument.getElementById(budgetScopeId+"-purpose-"+key);
+   heading?.focus({preventScroll:true});
+   heading?.scrollIntoView?.({block:"start",inline:"nearest"});
+ };
  const replace=useAaosConfirm(),draftOwner=useDraftOwner("model-configuration");
  const [secret,setSecret]=useState("");
  const [profileQuery,setProfileQuery]=useState("");
@@ -319,7 +328,13 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
      <p>其他地址仅限已保存的本机 HTTP 回环服务。读取模型配置后可手动添加地址、协议和模型名称。</p>
     </details>
    </section>
-   {snapshot&&<details className="model-advanced" open><summary>高级配置（协议、端点、凭据、用途绑定）</summary>
+   {snapshot&&<nav className="model-purpose-links" aria-label="定位模型用途">
+    <button type="button" onClick={()=>revealPurpose("main")}>主模型 <span>快速与深度</span></button>
+    {modelCategories.map((category,index)=>category.purposes.length
+     ?<button key={category.name} type="button" onClick={()=>revealPurpose(String(index))}>{category.name} <span>{category.purposes.length} 项用途</span></button>
+     :<span key={category.name}>{category.name} · 预留</span>)}
+   </nav>}
+   {snapshot&&<details className="model-advanced" ref={advancedPanel} open><summary>高级配置（协议、端点、凭据、用途绑定）</summary>
    <fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend>
     <div className="model-settings-workbench">
      <section className="model-settings-directory" aria-label="模型配置目录">
@@ -401,13 +416,13 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
      <p>回答、复测、材料问答、陪伴和科研分析默认使用快速通道。向自建或云端服务发送内容需逐次确认。检测回执只说明本次连接检测结果，实际业务另验。</p>
      {snapshot.revision===0&&<p>首次保存后，未绑定的用途不会再使用原来的本机启动配置。请一并核对检索、视觉和音频设置。</p>}
      <p>图像描述使用视觉快速通道，视频帧描述使用深度通道。仅支持声明视觉能力的本机 OpenAI 兼容或 Ollama 服务。未绑定时仍可处理视频音频与解码。</p>
-     <div className="model-main-assignment"><h4>主模型</h4><p>按快速、深度分别设置一个或多个主模型。按顺序在保存时为兼容用途分配模型，保留手动绑定和禁用项。运行失败不会自动换模型。</p>
+     <div className="model-main-assignment"><h4 id={budgetScopeId+"-purpose-main"} tabIndex={-1}>主模型</h4><p>快速和深度通道分别设置主模型。选择“随主模型”时按顺序分配兼容模型。恢复未设置后，下次新增或调整首选主模型时可自动分配。手动绑定、明确留空和禁用的用途会保留。运行失败不会自动换模型。</p>
       {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForNewPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
        {mains.length?<ol className="model-main-list">{mains.map((m,index)=><li key={m.profile_id}><span>{m.profile_id}</span><AaosButton variant="ghost" disabled={index===0||unsupportedLegacyLocalCredential(routing,m.profile_id)} aria-label={label+"设为首选 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"first");setPreferences(next.routing);setBindings(next.bindings);}}>首选</AaosButton><AaosButton variant="ghost" aria-label={label+"移除主模型 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"remove");setPreferences(next.routing);setBindings(next.bindings);}}>移除</AaosButton></li>)}</ol>:<span>未设置主模型</span>}
        <AaosButton disabled={!canAdd||mains.some(m=>m.profile_id===profileId)||((preferences?.main_models.length??0)>=64)} onClick={()=>{editing();const next=changeMainModel(routing,profileId,lane,"add");setPreferences(next.routing);setBindings(next.bindings);}}>加入当前模型至{label}主模型</AaosButton></div>;})}
      </div>
      <table className="model-purpose-matrix"><thead><tr><th scope="col">领域 / 用途</th><th scope="col">快速</th><th scope="col">深度</th></tr></thead>
-      {modelCategories.map(category=><tbody key={category.name}><tr className="model-category-heading"><th colSpan={3} scope="rowgroup">{category.name}</th></tr>
+      {modelCategories.map((category,index)=><tbody key={category.name}><tr className="model-category-heading"><th tabIndex={-1} id={budgetScopeId+"-purpose-"+index} colSpan={3} scope="rowgroup">{category.name}</th></tr>
        {category.name==="音频"?<tr><td colSpan={3}><div className="model-pairs model-speech-selection">
         <label>本机语音识别<select aria-label="本机语音识别" className="aaos-input" value={speech?.asr??""} onChange={e=>changeSpeech({asr:e.target.value||"disabled",tts:speech?.tts??"disabled"},"speech_input")}>
          <option value="" disabled>未配置</option><option value="installed">使用已安装的本机转写组件</option><option value="faster-whisper-base">Whisper Base</option><option value="faster-whisper-large-v3-turbo">Whisper Large V3 Turbo</option><option value="disabled">禁用</option>
@@ -428,20 +443,23 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
        const rule=ruleFor(routing,purpose,lane);
        const inherited=inheritedModelForPurpose(routing,purpose,lane);
        const blockedInherit=!!inherited&&unsupportedLegacyLocalCredential(routing,inherited.profile_id)&&rule?.assignment!=="inherit";
-       const selection=rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
+       const selection=rule?.assignment==="manual_empty"?":empty":rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
        const observation=probeObservations[probeKey(snapshot,boundId)];
        const purposeProbe=purpose==="vision"?"视觉推理未核":purpose==="embedding"?"向量计算未核":purpose==="rerank"?"重排未核":
         observation?.inference==="passed"?"固定文本检测通过":observation?.inference==="unknown"?"文本检测未确认":"文本未检测";
        const directoryProbe=observation?.inventory==="passed"?"目录已读":observation?.inventory==="unknown"?"目录检测未确认":"目录未检测";
        const storageNote=configurationOnly(purpose,lane);
        const status=purpose==="ocr"?(rule?.assignment==="disabled"?(dirty?"禁用预留绑定待保存":"已禁用预留绑定")+"，独立识别不受影响":"模型绑定预留，独立组件另验"):
+        rule?.assignment==="manual_empty"?(dirty?"留空草稿 · 待保存":"已留空 · 不会自动分配，可随时选择模型"):
         rule?.assignment==="disabled"?(dirty?"禁用草稿 · 待保存":"已禁用"):
         !boundId?(rule?.assignment==="inherit"?"无兼容主模型":options.length?"未配置":"无兼容配置"):
         dirty?"配置草稿 · 待保存":unsupportedLegacyLocalCredential(routing,boundId)?"已保存 · 此路线未适配（旧本机凭证引用不支持执行）":!candidateForNewPurpose(routing,boundId,purpose)?"已保存 · 此路线未适配":
         storageNote?"已配置":`已配置 · ${directoryProbe} · ${purposeProbe} · 本用途业务未核`;
        const statusId=`${budgetScopeId}-${purpose}-${lane}-status`;
-       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} aria-describedby={statusId} disabled={lockedIndex} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
-        <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit" disabled={blockedInherit}>随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
+       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} aria-describedby={statusId} disabled={lockedIndex} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value||":default");setPreferences(next.routing);setBindings(next.bindings);}}>
+        <option value="">{selection?"恢复未设置":"未设置"}</option>
+        {purpose!=="ocr"&&<option value=":empty">明确留空</option>}
+        {mainPurposes.includes(purpose)&&<option value=":inherit" disabled={blockedInherit}>随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
        </select></label><small id={statusId} className="model-purpose-status">{status}{storageNote&&" · "+storageNote}{lockedIndex?" · 变更需迁移索引":purpose==="embedding"&&boundId?" · 保存后变更需迁移索引":""}</small></td>;})}</tr>)}
       </tbody>)}
      </table>

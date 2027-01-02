@@ -40,8 +40,10 @@ export function pinnedSuccess(value:Record<string,unknown>,job:string,source:str
 }
 
 export function verifiedSplitProgress(loss:Record<string,unknown>):SplitProgress|null {
- const p=splitProgressOf(loss);if(!p||!["complete","partial"].includes(p.status)||p.expected<1||p.present<1||p.present>p.expected)return null;
- if(new Set(p.missing).size!==p.missing.length||p.missing.some(n=>n<0||n>=p.expected)||p.resumed.some(n=>n<0||n>=p.expected)||p.present+p.missing.length!==p.expected)return null;
+ const p=splitProgressOf(loss);if(!p||!["complete","partial"].includes(p.status)||p.expected<1||p.present<0||p.present>p.expected)return null;
+ const missing=new Set(p.missing);
+ if(missing.size!==p.missing.length||p.missing.some(n=>n<0||n>=p.expected)||p.present+missing.size!==p.expected)return null;
+ if(new Set(p.resumed).size!==p.resumed.length||p.resumed.some(n=>n<0||n>=p.expected||missing.has(n)))return null;
  if(p.status==="complete"&&(p.present!==p.expected||p.missing.length!==0))return null;
  if(p.status==="partial"&&p.missing.length===0)return null;
  return p;

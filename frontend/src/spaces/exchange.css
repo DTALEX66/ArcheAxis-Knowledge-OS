@@ -225,6 +225,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   &:not(:has(button + button)) {grid-template-columns:minmax(0,1fr) auto;}
 }
 .exchange-import-heading {display:flex;align-items:center;gap:8px;}
+.exchange-single-import .exchange-format-scope {display:grid;gap:3px;min-inline-size:0;line-height:1.4;overflow-wrap:anywhere;}
+.exchange-single-import .exchange-format-scope > strong {color:var(--ax-fg);font-weight:650;}
+.exchange-single-import .exchange-format-scope > small {color:var(--ax-fg-secondary);}
+.exchange-intake-panel .exchange-external-web {min-inline-size:0;border-block-start:1px solid var(--ax-border);}
+.exchange-intake-panel .exchange-external-web > summary {box-sizing:border-box;cursor:pointer;min-block-size:36px;padding-block:7px;color:var(--ax-fg);}
+.exchange-intake-panel .exchange-external-web > summary:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:2px;}
 .space-view[data-space-page="16"] #exchange-original .exchange-object-list {
   scroll-padding-block:5px;
   & > li > button > :is(span,small) {max-inline-size:100%;overflow-wrap:anywhere}

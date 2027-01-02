@@ -17,6 +17,15 @@ beforeEach(async () => { vi.stubGlobal("crypto", webcrypto); hash = Buffer.from(
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe("single original import — SIMULATED canonical custody", () => {
+  it("shows declared format families without limiting the ordinary file picker or triggering import", () => {
+    render(<SingleOriginalImport/>);
+    expect(screen.getByText(/多格式本地原件/)).toBeVisible();
+    expect(screen.getByText(/83 个后缀 \/ 10 个转换方向为声明覆盖/)).toHaveTextContent("不保证全部格式能解析");
+    expect(screen.getByText(/音视频、字幕、压缩包/)).toBeVisible();
+    expect(screen.getByLabelText("导入原件",{exact:true})).not.toHaveAttribute("accept");
+    expect(screen.getByText("导入已清洗网页整理稿",{selector:"summary"})).toBeVisible();
+    expect(coreCommand).not.toHaveBeenCalled();
+  });
   it("reports only a verified acknowledgement to help and passes no material identifiers",async()=>{
     const report=vi.fn();
     const unsubscribe=observeGuideReceipts(report);

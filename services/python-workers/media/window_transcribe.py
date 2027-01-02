@@ -93,8 +93,14 @@ def offset_cues(cues: list[dict], offset_ms: int) -> list[dict]:
     return shifted
 
 
+def _receipt_complete(record: dict) -> bool:
+    """Engine receipts must describe complete processing before a window can be resumed."""
+    receipt = record.get("receipt")
+    return not isinstance(receipt, dict) or receipt.get("processing_status") == "complete"
+
+
 def run_windows(plan: dict, per_window, staging: Path | None = None,
-               budget_ms: int | None = None, clock=time.monotonic) -> dict:
+               budget_ms: int | None = None, clock=time.monotonic, *, cache_matches=None) -> dict:
     """Run a window plan, resuming windows that already succeeded.
 
     The Core caps a job at 300 s, so a long recording is expected to take several invocations.
@@ -136,7 +142,11 @@ def run_windows(plan: dict, per_window, staging: Path | None = None,
                 stored = json.loads(cached.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 stored = None
-            if isinstance(stored, dict) and stored.get("status") == "succeeded":
+            # Earlier versions could mislabel an interrupted iterator as succeeded.
+            # Ignore that stale entry without deleting any user data; retry the window.
+            if (isinstance(stored, dict) and stored.get("status") == "succeeded"
+                    and _receipt_complete(stored)
+                    and (cache_matches is None or cache_matches(stored))):
                 record = stored
                 resumed.append(index)
         if record is None:
@@ -157,8 +167,11 @@ def run_windows(plan: dict, per_window, staging: Path | None = None,
                 # Keep everything the window produced, not just the three fields the merge needs: a
                 # resumed window has to look exactly like a freshly produced one, and the caller's
                 # envelope is built from the first successful window's receipt.
+                status = str(produced.get("status") or "failed")
+                if status == "succeeded" and not _receipt_complete(produced):
+                    status = "partial"
                 record = {**produced,
-                          "status": str(produced.get("status") or "failed"),
+                          "status": status,
                           "cues": list(produced.get("cues") or []),
                           "text": str(produced.get("text") or "")}
             except Exception as exc:  # one window must not discard the recording
@@ -183,10 +196,11 @@ def run_windows(plan: dict, per_window, staging: Path | None = None,
 def merge_windows(windows: list[dict], expected_total: int) -> dict:
     """One transcript from the windows that actually ran, with the gaps stated.
 
-    Each input is `{"index", "start_ms", "end_ms", "status", "cues", "text"}`. `status` is whatever
-    the window produced; anything that is not `"succeeded"` is counted as missing and never
-    contributes text. `expected_total` is how many windows the plan called for, so a short result
-    cannot be presented as the whole recording.
+    Each input is `{"index", "start_ms", "end_ms", "status", "cues", "text"}`. Any state other
+    than `"succeeded"` is incomplete. A partial window contributes only its actually yielded
+    text and located cues, but remains missing/incomplete and cannot be cached as done.
+    `expected_total` is how many windows the plan called for, so a short result cannot be
+    presented as the whole recording.
     """
     if expected_total <= 0:
         raise ValueError("expected_total must be positive")
@@ -200,8 +214,12 @@ def merge_windows(windows: list[dict], expected_total: int) -> dict:
         if index in seen:
             raise ValueError(f"window {index} reported twice")
         seen.add(index)
-        if window.get("status") != "succeeded":
+        status = window.get("status")
+        if status == "succeeded" and not _receipt_complete(window):
+            status = "partial"
+        if status != "succeeded":
             missing.append(index)
+        if status not in {"succeeded", "partial"}:
             continue
         cues.extend(offset_cues(list(window.get("cues") or []), int(window["start_ms"])))
         text = str(window.get("text") or "").strip()
@@ -211,11 +229,13 @@ def merge_windows(windows: list[dict], expected_total: int) -> dict:
     return {
         "status": status,
         "windows_expected": expected_total,
-        "windows_present": len(seen),
+        # Only completed windows count as present. A partial window may yield
+        # text but is still listed as missing and must not be counted twice.
+        "windows_present": len(seen) - len(missing),
         "windows_missing": missing,
         "cues": cues,
         "text": "\n".join(parts),
         "note": ("all planned windows produced text" if status == "complete"
-                 else "partial: windows " + ", ".join(str(i) for i in missing) + " produced no text" if missing
+                 else "partial: windows " + ", ".join(str(i) for i in missing) + " are incomplete; any yielded text is retained" if missing
                  else "partial: fewer windows reported than planned"),
     }

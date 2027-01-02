@@ -11,6 +11,9 @@ export async function resolveProductModel(purpose: ModelPurpose, lane: ModelLane
   if (configuration.routing?.rules.some(rule=>rule.purpose===purpose&&rule.lane===lane&&rule.assignment==="disabled")) {
     throw new ModelBindingRequiredError("当前用途已禁用。可在设置 → 模型与连接中更改，不会自动切换模型。");
   }
+  if (configuration.routing?.rules.some(rule=>rule.purpose===purpose&&rule.lane===lane&&rule.assignment==="manual_empty")) {
+    throw new ModelBindingRequiredError("当前用途已留空。请在设置 → 模型与连接中选择模型，不会自动切换模型。");
+  }
   if (configuration.revision === 0) {
     if (purpose === "research") throw new ModelBindingRequiredError("科研模型未配置，请在设置 → 模型与连接中绑定科研模型或兼容主模型。");
     if (lane === "deep") throw new ModelBindingRequiredError();

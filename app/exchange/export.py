@@ -95,6 +95,12 @@ def _safe_relative_path(value: str) -> Path:
     return path
 
 
+def _json_item_relative(item_id: str) -> Path:
+    """Append the export's JSON extension without discarding a dotted item ID."""
+    relative = _safe_relative_path(item_id)
+    return relative.with_name(relative.name + ".json")
+
+
 def _safe_target(root: Path, relative: str | Path) -> Path:
     candidate = (root / _safe_relative_path(str(relative))).resolve(strict=False)
     try:
@@ -334,9 +340,9 @@ def import_knowledge_exchange(
                 raise ExportError(f"learning item has invalid export path: {item.relative_path!r}")
             relative = Path(*parts[1:])
         elif item.kind == "ai_asset":
-            relative = _safe_relative_path(item.item_id).with_suffix(".json")
+            relative = _json_item_relative(item.item_id)
         else:
-            relative = Path("evidence") / _safe_relative_path(item.item_id).with_suffix(".json")
+            relative = Path("evidence") / _json_item_relative(item.item_id)
         destination = _safe_target(root_mappings[item.kind], relative)
         if destination in destinations:
             raise ExportError(f"exchange import has colliding destination: {destination.name}")

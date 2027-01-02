@@ -269,3 +269,28 @@ def test_exact_research_visual_reference_and_license_originals(path, pinned):
     )
     if needs_preservation:
         assert scanner.scan_text_bytes("docs/copy/unregistered-original.bin", content)
+
+
+def test_mobile_reviewed_notice_is_preserved_at_exact_path_and_bytes():
+    """The shipped notice digest and original legal text must stay byte-exact."""
+    path = "mobile/NOTICE.txt"
+    content = (Path(__file__).resolve().parents[1] / path).read_bytes()
+    pinned = "a0c89e3ca485a98381817bc05bb4124bb28669ef700e547b0cb0e5314bf88bfe"
+    assert hashlib.sha256(content).hexdigest() == pinned
+    assert scanner._PRESERVED_EXACT_ORIGINALS[path] == pinned
+    assert [
+        n for n, line in enumerate(content.splitlines(), 1)
+        if line.rstrip(b" \t") != line
+    ] == [479, 480, 491, 587, 588, 589, 590, 591, 594, 597, 598, 599, 600, 601, 602]
+    assert scanner.scan_text_bytes(path, content) == []
+    normalized = b"\n".join(line.rstrip(b" \t") for line in content.splitlines()) + b"\n"
+    for changed in (normalized, content + b"new trailing \n", content + b"x"):
+        assert [issue.code for issue in scanner.scan_text_bytes(path, changed)] == [
+            "preserved-fixture-mismatch"
+        ]
+    assert "trailing-whitespace" in {
+        issue.code for issue in scanner.scan_text_bytes("mobile/unregistered-notice.txt", content)
+    }
+    assert "trailing-whitespace" in {
+        issue.code for issue in scanner.scan_text_bytes("mobile/unregistered-notice.txt", b"new \n")
+    }

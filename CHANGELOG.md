@@ -4,7 +4,7 @@ All notable changes to ArcheAxis Knowledge OS will be documented in this file.
 
 ## [Unreleased]
 
-- 版本对齐候选：机器版本 `0.1.0`，产品展示 `V0.1 BETA`；不是公开发布，也不改写下方历史版本。
+- 内部测试候选版本由 `0.1.0` 递增至 `0.1.1`，产品显示为 `V0.1.1 BETA`。尚未公开发布，既有安装和历史回执保留原版本。
 
 ### To Be Added
 - Real LLM integration (OpenAI/Anthropic)

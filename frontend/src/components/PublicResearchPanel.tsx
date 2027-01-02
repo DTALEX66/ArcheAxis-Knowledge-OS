@@ -3,6 +3,7 @@ import { RawReceiptButton } from "./DiagnosticConsole";
 import { wikipediaLead } from "../presentation/wikipediaLead";
 import type { PublicResearchChannelDto, PublicResearchReceiptDto, PublicResearchSourceDto } from "../api/generated/core-contract";
 import { comparisonStances, type ComparisonChoice } from "../presentation/publicEvidenceComparison";
+import "./PublicResearchPanel.css";
 
 // Presentation inputs remain separate from the canonical IPC DTOs.
 export type PublicResearchFamily = "encyclopedia" | "community" | "research";
@@ -103,25 +104,30 @@ export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onRe
   const received=current && allComplete && receipt?.state==="complete" && (!requestId || receipt.request_id===requestId);
   const records=<>
     {requestId?<><p>回读只读取这次请求的已存回执，不会重新联网或自动重试。</p>{receipt?.request_id !== requestId ? <RawReceiptButton label="公开检索请求编号" payload={{request_id:requestId}} category="data"/> : null}</>:null}
-    {onRead&&requestId?<button type="button" disabled={busy||acting} onClick={()=>onRead()}>回读本次公开请求</button>:null}
-    {onList?<button type="button" disabled={busy||acting} onClick={onList}>恢复最近公开请求记录</button>:null}
-    {journal.length?<ul aria-label="最近公开请求">{journal.map(item=><li key={item.request_id}>{item.query} · {requestLabels[item.state]}<button type="button" disabled={busy||acting} onClick={()=>onRead?.(item)}>回读请求 {item.query}</button></li>)}</ul>:null}
+    {onRead&&requestId?<button type="button" data-context-command="history" disabled={busy||acting} onClick={()=>onRead()}>回读本次公开请求</button>:null}
+    {onList?<button type="button" data-context-command="history" disabled={busy||acting} onClick={onList}>恢复最近公开请求记录</button>:null}
+    {journal.length?<ul aria-label="最近公开请求">{journal.map(item=><li key={item.request_id} data-context-surface="public-request" data-context-identity={item.request_id}>{item.query} · {requestLabels[item.state]}<button type="button" data-context-command={onRead?"history":undefined} data-context-label="回读已保存的请求" disabled={busy||acting} onClick={()=>onRead?.(item)}>回读请求 {item.query}</button></li>)}</ul>:null}
     {receipt?<>{!received&&<p>请求状态：{requestLabels[receipt.state]} · 知识采用：未执行。</p>}<RawReceiptButton label="公开检索正式回执与原始来源" payload={receipt} category="data"/>{receipt.channels?.map(channel=>channel.raw_source&&onOpenRaw?<button type="button" key={`${channel.family}:${channel.provider}`} onClick={()=>onOpenRaw(channel.raw_source!)}>读取{publicResearchFamilies[channel.family]}{receipt.channels!.filter(row=>row.family===channel.family).length>1?` · ${providerNames[channel.provider]??channel.provider}`:""}原始 API 原件</button>:null)}</>:null}
   </>;
-  return <section className="public-research-panel" aria-label="公开资料检索">
+  return <section className="public-research-panel" data-context-surface="local-research-history" data-context-identity={requestId} aria-label="公开资料检索">
     <header className="public-research-heading"><h3>公开资料检索</h3>
       {(!result||allFailed)&&<span className="research-state">{busy?"检索中":allOffline?"全部来源离线":allFailed?"检索失败":snapshot.status==="idle"?"尚未检索公开资料":snapshot.status==="unavailable"?"暂不可用":"结果需核对"}</span>}
     </header>
     {onSearch&&<div className="public-search-scope">
-      <p>点击授权后仅本次检索有效，授权时限 2 分钟。</p>
-      <p>只向所选来源发送关键词，不发送正文或附件，请勿填写隐私内容。</p>
-      <p>{[
-        families.includes("encyclopedia")&&"英文 Wikipedia（连接失败时可用 DBpedia）",
-        families.includes("community")&&"Stack Exchange",
-        families.includes("research")&&"OpenAlex（连接失败时可用 Crossref）",
-      ].filter(Boolean).join("、")}</p>
+      <p className="public-research-mode"><strong>限定公开来源</strong><span>本机资料搜索是独立入口 · 固定快照与作者对照待核对</span></p>
+      <p className="public-research-provider-scope">{[
+        families.includes("encyclopedia")&&"英文 Wikipedia（符合回退条件时 DBpedia）",
+        families.includes("community")&&`Stack Exchange · ${communitySites[communitySite]}`,
+        families.includes("research")&&"OpenAlex（符合回退条件时 Crossref，仅元数据）",
+      ].filter(Boolean).join("、")||"尚未选择来源"}</p>
+      <div className="public-research-consent">
+        <p>点击授权后仅本次检索有效，授权时限 2 分钟。</p>
+        <p>只向所选来源发送关键词，不发送正文或附件，请勿填写隐私内容。</p>
+      </div>
       <details aria-label="检索范围和结果"><summary>查看说明</summary>
         <p>每个来源最多返回 3 条。百科保留导言原始标记，社区取问题正文，科研返回文献信息和可用摘要。检索结果与你的判断分开保存。</p>
+        <p>打开来源、保留固定快照与原始 API、加入对照草稿是不同操作；已检索不代表已核验或已入库。</p>
+        <p>范围预留（未接入）：通用全网搜索、整站采集、其他论坛或文库。这里不会抓取任意网页，也不会绕过访问限制。</p>
       </details>
     </div>}
     {onSearch&&<label>本次用途<input value={purpose} disabled={busy||acting} maxLength={128} onChange={e=>setPurpose(e.target.value)}/></label>}
@@ -142,7 +148,7 @@ export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onRe
         :!allComplete&&!allFailed?<p className="research-action-reason">部分来源尚未完成，已返回的结果仍保留，请核对来源状态和限流提示。</p>:null}
       <label>结果内容范围<select aria-label="结果内容范围" value={content} onChange={event=>setContent(event.target.value)}><option value="all">全部返回内容</option>{Object.entries(contentLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       {!allFailed&&<p>{groups.size?`收到 ${result.hits.length} 条记录，按相同地址分组为 ${groups.size} 项；原记录均保留。`:(allComplete?"本次所选来源均完成，未返回匹配结果。":"本次未返回记录；未完成来源是否存在结果仍未知。")}{groups.size>0&&visible.length===0?" 当前内容筛选没有匹配项。":""}</p>}
-      <ul className="public-research-results">{visible.map(([url,hits],i)=><li key={url} data-selected={focus?.snapshot===snapshot&&focus.url===url}><article><div className="research-evidence-heading"><button type="button" aria-pressed={focus?.snapshot===snapshot&&focus.url===url} onClick={()=>setFocus({snapshot,url})}>聚焦结果 {i+1}</button><span>{hits.length} 条原始返回记录</span></div><h4>{hits[0].title}</h4><p>{hits.map(hit=>`${publicResearchFamilies[hit.family]} / ${hit.provider}`).join("；")}</p><p>{url}</p>{sourceUrl(url)?<a href={url} target="_blank" rel="noopener noreferrer">打开来源页面</a>:null}<label><input type="checkbox" checked={Object.hasOwn(chosen,url)} disabled={!current||acting} onChange={event=>choose(url,event.target.checked)}/>对照结果 {i+1}</label><details open={focus?.snapshot===snapshot&&focus.url===url}><summary>查看结果 {i+1} 详情 · 相同地址 {hits.length} 条记录</summary>{hits.map(hit=><div key={hit.id}><p>{hit.title} · {hit.provider} · {contentLabels[hit.content]}</p><p>取得时间：{hit.retrievedAt}</p><p>许可：{hit.license??"未知"} · 免费条件：{hit.freeAccess==="free"?"本次返回声明免费；后续条件仍需核对":"未知"}</p><p>原文定位：{hit.locator??"未提供；不能声称已定位"}</p><blockquote className="public-research-excerpt" tabIndex={0} aria-label={`${hit.title} · ${hit.provider} 摘录`}>{hit.excerpt||"未取得正文或摘录"}</blockquote>{onMaterialize?<button type="button" disabled={readOnly||busy||acting||!current} onClick={()=>onMaterialize(hit)}>将{hit.title}固定快照与原始 API 加入材料</button>:null}</div>)}<RawReceiptButton label={`公开检索结果 ${i+1} 的完整记录`} payload={hits} category="data"/></details></article></li>)}</ul>
+      <ul className="public-research-results">{visible.map(([url,hits],i)=><li key={url} data-context-surface="research-result" data-context-identity={JSON.stringify([requestId,...hits.map(hit=>hit.id)])} data-selected={focus?.snapshot===snapshot&&focus.url===url}><article><div className="research-evidence-heading"><button type="button" data-context-command="details" aria-pressed={focus?.snapshot===snapshot&&focus.url===url} onClick={()=>setFocus({snapshot,url})}>聚焦结果 {i+1}</button><span>{hits.length} 条原始返回记录</span></div><h4 data-context-copy="复制结果标题">{hits[0].title}</h4><p>{hits.map(hit=>`${publicResearchFamilies[hit.family]} / ${hit.provider}`).join("；")}</p><p><span data-context-copy={sourceUrl(url)?"复制来源地址":undefined}>{url}</span></p>{sourceUrl(url)?<a href={url} target="_blank" rel="noopener noreferrer">打开来源页面</a>:null}<label><input type="checkbox" data-context-command="compare" data-context-label={Object.hasOwn(chosen,url)?"移出本次对照":"加入本次对照"} data-context-reason="请先核对当前检索状态" checked={Object.hasOwn(chosen,url)} disabled={!current||acting} onChange={event=>choose(url,event.target.checked)}/>对照结果 {i+1}</label><details open={focus?.snapshot===snapshot&&focus.url===url}><summary>查看结果 {i+1} 详情 · 相同地址 {hits.length} 条记录</summary>{hits.map(hit=><div key={hit.id}><p>{hit.title} · {hit.provider} · {contentLabels[hit.content]}</p><p>取得时间：{hit.retrievedAt}</p><p>许可：{hit.license??"未知"} · 免费条件：{hit.freeAccess==="free"?"本次返回声明免费；后续条件仍需核对":"未知"}</p><p>原文定位：{hit.locator??"未提供；不能声称已定位"}</p><blockquote className="public-research-excerpt" tabIndex={0} aria-label={`${hit.title} · ${hit.provider} 摘录`}>{hit.excerpt||"未取得正文或摘录"}</blockquote>{onMaterialize?<button type="button" disabled={readOnly||busy||acting||!current} onClick={()=>onMaterialize(hit)}>将{hit.title}固定快照与原始 API 加入材料</button>:null}</div>)}<RawReceiptButton label={`公开检索结果 ${i+1} 的完整记录`} payload={hits} category="data"/></details></article></li>)}</ul>
       {selected.length?<section aria-label="公开来源对照"><h4>作者对照 · {selected.length}/6</h4><p className="research-action-reason">多条记录可能同源，标注仅代表你的判断。</p>
         {onCompare&&<details className="comparison-note" aria-label="引文保存方式"><summary>查看说明</summary>
           <p>引文定位在完整快照内，来源说明一并保留。每段最多 16 KiB，过长时引用返回的摘录。原站与原始响应需另行核对。</p>

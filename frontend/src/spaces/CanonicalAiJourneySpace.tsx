@@ -216,14 +216,14 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, res
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
     <header className="journey-workspace-header">
       <div className="journey-title-row"><h2>回答质量与反馈</h2>{returnAction}</div>
-      <div className="journey-progress-caption"><span>当前回答任务进度</span><ol className="journey-progress" aria-label="当前任务进度">
+      <div className="journey-progress-caption"><span>当前处理阶段 · 不代表评测通过</span><ol className="journey-progress" aria-label="当前任务进度">
         <li aria-current={!latestTask&&!retestKnowledgeId?"step":undefined}>准备回答</li>
-        <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅</li>
-        <li aria-current={retestKnowledgeId?"step":undefined}>独立复测</li>
+        <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅与纠正依据</li>
+        <li aria-current={retestKnowledgeId?"step":undefined}>独立复测与结果证据</li>
       </ol></div>
     </header>
     <div className="journey-workspace-content" aria-label="回答与评阅任务内容" role="region" tabIndex={0}>
-    <section className="journey-step" aria-label="实际上下文授权" data-list-unavailable={!!listFailure&&!rows.length&&!original&&!corrected||undefined}>
+    <section className="journey-step" aria-label="实际上下文授权" data-context-surface="journey" data-context-identity={JSON.stringify([latestTask,retestKnowledgeId,selectionSlot])} data-list-unavailable={!!listFailure&&!rows.length&&!original&&!corrected||undefined}>
       <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:emptyList?"选择要用于回答的知识":"选择已保存授权"}</h3>
       <p>{emptyList&&!original?"先在「授权上下文」选择知识，确认用途和使用范围。只保存草稿不会授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择记录后核对当前授权，也可以从历史中继续评阅。"}</p>
       {retestKnowledgeId?<div className="ai-grant-actions">
@@ -233,12 +233,12 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, res
       <div className="ai-grant-toolbar">
       <div className="ai-grant-actions" role="group" aria-label="授权与任务操作">
     {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>管理本次知识授权</AaosButton>:null}
-    {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
-    {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
+    {retestKnowledgeId&&onOpenContext?<button data-context-command="revisit" data-context-label="查看独立复测授权选项" onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
+    {latestTask&&onOpenReceipts?<button data-context-command="details" onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
       </div>
       <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复授权列表">
       {listFailure?<p role="alert">授权列表读取失败，请刷新。</p>:null}
-      <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
+      <AaosButton data-context-command="refresh" variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
       {listFailure?<RawReceiptButton label="授权列表读取失败" payload={listFailure.reason}/>:null}
       </div>
       </div>
@@ -250,21 +250,21 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, res
         const changed=sameRecord&&(selected.document.version!==row.version||selected.document.content_sha256!==row.content_sha256);
         const revoked=sameRecord&&!changed&&(hold?.revoked||selected.grant.state==="revoked");
         const action=changed?"核对当前版本":revoked?"查看撤回记录":rowAction;
-        return <li key={row.document_id}>
+        return <li key={row.document_id} data-context-surface="journey-grant" data-context-identity={JSON.stringify([selectionSlot,row.document_id,row.version,row.content_sha256])}>
         <span>{rowLabels[index]} · 第 {row.version} 版{changed?" · 与已选版本不同":revoked?" · 已撤回":""}</span>
-        <button aria-label={`${action} ${rowLabels[index]}`} disabled={reading||listing} onClick={()=>void select(selectionSlot,row)}>{action}</button>
+        <button data-context-command="open" data-context-label={action} aria-label={`${action} ${rowLabels[index]}`} disabled={reading||listing} onClick={()=>void select(selectionSlot,row)}>{action}</button>
       </li>})}</ul>:null}
       {cursor?<button disabled={listing} onClick={()=>void list(cursor)}>读取更多上下文</button>:null}
     </section>
     {error!=null?<><p role="alert">{error instanceof ContextSnapshotMismatch?error.message:failureMessage(error)}</p><RawReceiptButton label="授权读取失败" payload={error}/></>:message?<p role="status">{message}</p>:null}
-    {original||corrected?<div className="ai-journey-grants">{([original,corrected] as const).map((selection,index)=>selection?<section key={index} aria-label={index===0?"原知识授权快照":"纠正候选授权快照"}>
+    {original||corrected?<div className="ai-journey-grants">{([original,corrected] as const).map((selection,index)=>selection?<section key={index} data-context-surface="authorization-snapshot" data-context-identity={JSON.stringify([selection.document.document_id,selection.document.version,selection.document.content_sha256])} aria-label={index===0?"原知识授权快照":"纠正候选授权快照"}>
       <h3>{index===0?"原知识授权":"纠正候选授权"}</h3>
         <p>{selection.document.title} · 第 {selection.document.version} 版 · <strong aria-live="polite">{(index===0?answerHold:retestHold)?.label??selectionLabel(selection,!!(index===0?answerPermission:retestPermission),now)}</strong></p><p>用途：{selection.grant.purpose}</p>
         <details className="journey-evidence"><summary>核对正文与授权依据</summary><p>授权依据：{selection.grant.authorization_basis||"未填写"}</p>
         {selection.knowledge?<><p>知识修订 <span title={String(selection.knowledge.version)}>{compactIdentity(String(selection.knowledge.version))}</span></p><pre aria-label={index===0?"原知识当前正文":"纠正知识当前正文"}>{String(selection.knowledge.body)}</pre></>:null}</details>
         <p>有效期：{expiryDescription(selection.grant.expires_at)} · {(index===0?answerPermission:retestPermission)?"本机允许":"记录范围："}{selection.grant.operations.map(operation => operation === "answer" ? "回答" : "复测").join(" / ")}</p>
         {(index===0?answerHold:retestHold)?.error!=null?<RawReceiptButton label={index===0?"回答授权核对失败":"复测授权核对失败"} payload={(index===0?answerHold:retestHold)?.error}/>:null}
-        <button disabled={reading} onClick={()=>void select(index===0?"original":"corrected",selection.snapshot,true)}>检查授权是否仍有效</button>
+        <button data-context-command="verify" disabled={reading} onClick={()=>void select(index===0?"original":"corrected",selection.snapshot,true)}>检查授权是否仍有效</button>
         <RawReceiptButton label={index===0?"原知识授权详细信息":"纠正候选授权详细信息"} payload={selection}/>
     </section>:null)}</div>:null}
     {!corrected&&retestKnowledgeId?<p>请选择对应的复测授权。</p>:null}

@@ -45,6 +45,7 @@ import type { ObjectTrailLevel } from "../components/NavTrail";
 import "./research.css";
 import "./fusion-research.css";
 import "./tide-research.css";
+import "./research-workspace.css";
 
 import type { ObjectReference, ResearchDocument, ResearchCitation, ResearchConclusion } from "../api/generated/research-contract";
 export { parseResearch } from "../presentation/researchRecord";
@@ -728,16 +729,17 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     if(!captured)return null;
     const observation=citationRead?.key===JSON.stringify([ref,captured])&&citationRead.epoch===epoch.current&&citationRead.generation===historyGeneration.current?citationRead:null;
     const pdfPage=observation?.pdfPage,odsCell=observation?.odsCell;
-    return <aside className="research-citation" aria-label="已保存版本的引文快照"><blockquote style={{whiteSpace:"pre-wrap"}}>{captured.quote}</blockquote>{!observation?<p>引文保留所选原件版本与位置；当前定位有效性需重新核验。</p>:null}
+    return <aside className="research-citation" data-context-surface="research"
+      data-context-identity={JSON.stringify([ref,materialId,captured.anchor_id,captured.anchor_position_sha256])} aria-label="已保存版本的引文快照"><blockquote style={{whiteSpace:"pre-wrap"}}>{captured.quote}</blockquote>{!observation?<p>引文保留所选原件版本与位置；当前定位有效性需重新核验。</p>:null}
       {observation?<p>{observation.state==="reading"?"正在核验当前引文定位…":`最近一次定位核验：${observation.state==="read"&&observation.result?citationStatusText[observation.result.status]:"定位尚未确认，历史快照仍保留。"}`}</p>:null}
       <div className="research-reference-actions"><RawReceiptButton iconOnly label="研究引文原始记录" payload={{reference:ref,citation:captured}} category="data"/>
-        <button type="button" disabled={ref.kind!=="source"||observation?.state==="reading"} onClick={()=>void replayCitation(captured,ref)}>重新核验引文定位</button>
-        {ref.kind==="source"&&pdfPage!==undefined?<button type="button" onClick={event=>void readSource(ref,undefined,pdfPage,undefined,undefined,event.currentTarget)}>打开 PDF 第 {pdfPage} 页</button>:null}
-        {ref.kind==="source"&&odsCell?<button type="button" onClick={event=>void readSource(ref,materialId,undefined,odsCell,undefined,event.currentTarget)}>打开原件单元格 {sheetAddress(odsCell.path)}</button>:null}
+        <button type="button" data-context-command="verify" disabled={ref.kind!=="source"||observation?.state==="reading"} onClick={()=>void replayCitation(captured,ref)}>重新核验引文定位</button>
+        {ref.kind==="source"&&pdfPage!==undefined?<button type="button" data-context-command="source" onClick={event=>void readSource(ref,undefined,pdfPage,undefined,undefined,event.currentTarget)}>打开 PDF 第 {pdfPage} 页</button>:null}
+        {ref.kind==="source"&&odsCell?<button type="button" data-context-command="source" onClick={event=>void readSource(ref,materialId,undefined,odsCell,undefined,event.currentTarget)}>打开原件单元格 {sheetAddress(odsCell.path)}</button>:null}
         {observation&&observation.state!=="reading"?<RawReceiptButton iconOnly label="引文定位核验记录" payload={{reference:ref,citation:captured,result:observation.result??null,observed_at:observation.observed_at,outcome:observation.state}} category="data"/>:null}
       </div></aside>;
   }
-  function showRefs(refs:ResearchReference[],remove?:(index:number)=>void){return <ul className="research-reference-list">{refs.map((ref,i)=><li key={`${JSON.stringify(ref)}-${i}`}><span className="research-reference-name">{refName(ref)}</span><RawReceiptButton iconOnly label={`研究引用 ${i+1} 的原始身份`} payload={ref} category="data"/>{ref.kind!=="knowledge"||onOpenReference?<button type="button" onClick={event=>navigateRef(ref,event.currentTarget)}>{ref.kind==="source"?"读取校验原件":ref.kind==="knowledge"?"打开不变知识版本":"打开固定版本"}</button>:<span>作者引用；不表示知识已接受或AI资格</span>}{ref.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={ref.knowledge_id} onOpenReference={onOpenReference}/>:null}{remove?<button type="button" onClick={()=>remove(i)} aria-label={`删除引用 ${i+1}`}>删除引用</button>:null}</li>)}</ul>;}
+  function showRefs(refs:ResearchReference[],remove?:(index:number)=>void){return <ul className="research-reference-list">{refs.map((ref,i)=><li data-context-surface="research" data-context-identity={JSON.stringify(ref)} key={`${JSON.stringify(ref)}-${i}`}><span className="research-reference-name">{refName(ref)}</span><RawReceiptButton iconOnly label={`研究引用 ${i+1} 的原始身份`} payload={ref} category="data"/>{ref.kind!=="knowledge"||onOpenReference?<button type="button" data-context-command={ref.kind==="source"?"source":"read"} onClick={event=>navigateRef(ref,event.currentTarget)}>{ref.kind==="source"?"读取校验原件":ref.kind==="knowledge"?"打开不变知识版本":"打开固定版本"}</button>:<span>作者引用；不表示知识已接受或AI资格</span>}{ref.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={ref.knowledge_id} onOpenReference={onOpenReference}/>:null}{remove?<button type="button" onClick={()=>remove(i)} aria-label={`删除引用 ${i+1}`}>删除引用</button>:null}</li>)}</ul>;}
   const readonly=!!history||!!unsupported||!documentLease.canWrite;const shown=history??unsupported;const shownValue=shown?decode(shown):null;
   const currentMaterialsById=new Map(b.value.materials.map(m=>[m.id,m]));
   const historyMaterialsById=new Map((shownValue?.materials??[]).map(m=>[m.id,m]));
@@ -1110,16 +1112,17 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library" data-empty-topics={topicsEmpty||undefined} data-compact-directory={compactTopics?"true":undefined}>
       <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究库" title="专题研究" actions={parentReturn} headingRef={researchHeading} headingProps={{tabIndex:-1}} />
-      {first||(hasDraft&&!canStartHere) ? <div className="tide-study-hero">
+      {first||(hasDraft&&!canStartHere) ? <div className="tide-study-hero" data-context-surface="research"
+        data-context-identity={JSON.stringify(hasDraft?[active.current,b.base?.version,b.serial]:[first?.document_id,first?.version])}>
         <div>
           <ContentMeta>{hasDraft?"本次草稿":"已保存的研究"}</ContentMeta>
           <h3>{hasDraft?b.title:first?.title||"新建研究专题"}</h3>
           {hasDraft&&<p>草稿保留在当前视图，可继续编辑。</p>}
           <div className="tide-study-actions">
-            <Button variant="primary" onClick={()=>enterStudy(hasDraft?active.current:first?.document_id)}>
+            <Button variant="primary" data-context-command="resume" data-context-label={hasDraft?"继续研究草稿":"继续研究"} onClick={()=>enterStudy(hasDraft?active.current:first?.document_id)}>
               <Telescope size={17}/>{hasDraft?"继续研究草稿":first?.research_summary?.question_preview|| (first?"继续研究":"新建研究问题")}
             </Button>
-            <Button variant="secondary" onClick={()=>enterStudy()}><Plus size={16}/>新建研究问题</Button>
+            <Button variant="secondary" data-context-command="create" onClick={()=>enterStudy()}><Plus size={16}/>新建研究问题</Button>
           </div>
         </div>
       </div> : <EmptyState compact icon={Compass} title="从一个研究问题开始" description={topicsEmpty ? "当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。" : "从一个具体问题开始，添加资料与证据。"}
@@ -1135,9 +1138,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
               }}/>
           </label>}
           {canStartHere&&error&&<p role="alert">{message}</p>}
-          <div className="tide-study-actions">
-            <Button variant="primary" disabled={busy} onClick={()=>enterStudy(canStartHere&&hasDraft?active.current:undefined)}><Plus size={16}/>新建研究问题</Button>
-            <Button variant="secondary" disabled={busy} onClick={openResearchDocuments}><History size={16} aria-hidden/>打开研究文档与版本</Button>
+          <div className="tide-study-actions" data-context-surface="research" data-context-identity={JSON.stringify([active.current,b.serial])}>
+            <Button variant="primary" data-context-command="create" disabled={busy} onClick={()=>enterStudy(canStartHere&&hasDraft?active.current:undefined)}><Plus size={16}/>新建研究问题</Button>
+            <Button variant="secondary" data-context-command="history" disabled={busy} onClick={openResearchDocuments}><History size={16} aria-hidden/>打开研究文档与版本</Button>
           </div>
         </>}/>}
 
@@ -1250,14 +1253,15 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
             else void readSource(ref,undefined,undefined,undefined,undefined,opener);
           }} history={(v,sha)=>void readHistory(v,sha)}>
           {comparing?<>{questionChanged && <p className="orbit-revision-preview">修订稿 · {b.value.question || "清空研究问题"}</p>}
-          <div role="group" aria-label="研究记录操作" className="orbit-decision">
+          <div role="group" aria-label="研究记录操作" className="orbit-decision" data-context-surface="research"
+            data-context-identity={JSON.stringify([b.base.document_id,b.base.version,b.base.content_sha256,b.serial])}>
             <small>{questionChanged ? "保存当前研究草稿，原件不变。" : "核对标记仅本次有效。"}</small>
-            {saved && (questionChanged || b.undoQuestion!==undefined) && <button type="button"
+            {saved && (questionChanged || b.undoQuestion!==undefined) && <button type="button" data-context-command="undo"
               onClick={undoQuestionEdit} disabled={readonly || busy || !!b.attempt || !!pending.current}>
               {questionChanged?"撤销问题修改":"撤销本次修订"}</button>}
-            <button type="button" onClick={recordDoubt} disabled={readonly || busy || !!b.attempt}
+            <button type="button" data-context-command="record" onClick={recordDoubt} disabled={readonly || busy || !!b.attempt}
               title="在研究笔记中添加未决草稿"><NotebookPen size={15} aria-hidden/>保留疑点</button>
-            <button type="button" disabled={readonly || busy || !!b.attempt}
+            <button type="button" data-context-command={questionChanged?undefined:"edit"} disabled={readonly || busy || !!b.attempt}
               onClick={()=>questionChanged ? void save() : focusResearchTarget(researchRegion.current?.querySelector('textarea[aria-label="研究问题"]'))}>
               {questionChanged ? <><Check size={15} aria-hidden/>确认修订</> : <><SquarePen size={15} aria-hidden/>修订记录</>}
             </button>
@@ -1278,12 +1282,13 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       {onReadSource&&b.value.materials.some(m=>m.reference.kind==="source")&&(b.dirty||!!b.attempt||!b.base)?<p>保存后可在阅读页整理知识候选，仍需人工接纳。</p>:null}
       {!b.value.materials.length&&<p className="research-entry-guidance">固定文档版本、摘录原件或引用知识。只有线索时，也可以先记录待整理说明。</p>}
       <Button variant="secondary" disabled={readonly||busy||!!b.attempt} onClick={()=>void beginPick({kind:"material"})}><Plus size={16} aria-hidden/>添加材料或待整理说明</Button>
-      <ul className="research-evidence-cards">{b.value.materials.map((m,i)=><li key={m.id} tabIndex={-1} data-research-material={m.id} data-selected={selectedMaterialId===m.id}><div className="research-evidence-heading"><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={event=>{changeSelection(m.id);relatedOutlet?.onPreview?.(event.currentTarget);}}>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":" · 选择对照"}</button><span>{m.citation?"已有固定引文快照":"尚无摘录定位"}</span>
-              {selectedMaterialId===m.id && m.reference.kind==="source"?<button type="button" disabled={readonly||busy||!!b.attempt} onClick={event=>{if(m.reference.kind==="source")void readSource(m.reference,m.id,undefined,undefined,undefined,event.currentTarget);}}>摘录材料 {i+1}原文</button>:null}
+      <ul className="research-evidence-cards">{b.value.materials.map((m,i)=><li key={m.id} tabIndex={-1} data-research-material={m.id} data-context-surface="research"
+        data-context-identity={JSON.stringify([active.current,b.base?.version,m.id,m.reference,m.citation?.anchor_id,m.citation?.anchor_position_sha256])} data-selected={selectedMaterialId===m.id}><div className="research-evidence-heading"><button type="button" data-context-command="compare" data-context-label={selectedMaterialId===m.id?"定位当前材料":"选择材料对照"} aria-pressed={selectedMaterialId===m.id} onClick={event=>{changeSelection(m.id);relatedOutlet?.onPreview?.(event.currentTarget);}}>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":" · 选择对照"}</button><span>{m.citation?"已有固定引文快照":"尚无摘录定位"}</span>
+              {selectedMaterialId===m.id && m.reference.kind==="source"?<button type="button" data-context-command="read" disabled={readonly||busy||!!b.attempt} onClick={event=>{if(m.reference.kind==="source")void readSource(m.reference,m.id,undefined,undefined,undefined,event.currentTarget);}}>摘录材料 {i+1}原文</button>:null}
             </div>
             {(selectedMaterialId!==m.id||!m.citation&&(displayMaterialNote(m)!==m.note||isLongEvidenceExcerpt(m.note)))&&
               <EvidenceExcerpt number={i+1} text={m.citation?.quote||displayMaterialNote(m)} quoted={!!m.citation?.quote}/>}
-            <div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea disabled={readonly} aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}<button type="button" disabled={readonly} onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div>{(selectedMaterialId!==m.id||onReadSource&&m.reference.kind==="source")&&<div className="research-evidence-source">{selectedMaterialId!==m.id&&<><span>{refName(m.reference)}</span><button type="button" onClick={event=>navigateRef(m.reference,event.currentTarget)}>查看出处原文</button></>}{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div>}</li>)}</ul></section>
+            <div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea disabled={readonly} aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}<button type="button" disabled={readonly} onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div>{(selectedMaterialId!==m.id||onReadSource&&m.reference.kind==="source")&&<div className="research-evidence-source">{selectedMaterialId!==m.id&&<><span>{refName(m.reference)}</span><button type="button" data-context-command="source" onClick={event=>navigateRef(m.reference,event.currentTarget)}>查看出处原文</button></>}{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div>}</li>)}</ul></section>
     </fieldset>
     <fieldset className="research-authoring" disabled={readonly} hidden={!!shown||(researchPane!=="conclusions"&&!entryWorkspaces.some(item=>item.pane===researchPane))}>
       {entryWorkspaces.map(({pane,area,title,keys,hint,slot})=>
@@ -1350,10 +1355,11 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         </CompanionSessionProvider>
       </>:null}
     </section>:null}
-    <details ref={documentTools} className="research-document-tools"
-      onKeyDown={closeResearchDisclosure}><summary>研究文档与版本</summary>    <div className="research-document-switcher"><h3>研究文档</h3><div className="research-reference-actions"><button type="button" disabled={busy} onClick={()=>requestOpen("__new")}>新建研究草稿</button><button type="button" disabled={loading} onClick={()=>void list(false)}>刷新文档列表</button></div>
-    <ul aria-label="研究文档列表">{rows.map(row=><li key={row.document_id}><button type="button" onClick={()=>requestOpen(row.document_id)}>{documentDisplayTitle(row.title)} · 版本 {row.version}</button></li>)}</ul>{cursor?<button type="button" disabled={loading} onClick={()=>void list(true)}>更多文档</button>:null}</div>
-    <div className="research-version-controls">{b.base?<><button type="button" disabled={busy} onClick={()=>void reconcile()}>核对最新保存版本</button><label>历史版本<input aria-label="研究历史版本" value={historyVersion} onChange={e=>setHistoryVersion(e.target.value)}/></label><button type="button" onClick={()=>void readHistory()}>读取研究历史</button></>:null}</div>
+    <details ref={documentTools} className="research-document-tools" data-context-surface="research" data-context-identity={JSON.stringify([active.current,b.base?.version,b.serial])}
+      onKeyDown={closeResearchDisclosure}><summary>研究文档与版本</summary>    <div className="research-document-switcher"><h3>研究文档</h3><div className="research-reference-actions"><button type="button" data-context-command="create" disabled={busy} onClick={()=>requestOpen("__new")}>新建研究草稿</button><button type="button" data-context-command="refresh" disabled={loading} onClick={()=>void list(false)}>刷新文档列表</button></div>
+    <ul aria-label="研究文档列表">{rows.map(row=><li key={row.document_id} data-context-surface="research" data-context-identity={JSON.stringify([row.document_id,row.version])}><button data-context-command="open" data-context-label="打开研究文档" type="button" onClick={()=>requestOpen(row.document_id)}>{documentDisplayTitle(row.title)} · 版本 {row.version}</button></li>)}</ul>{cursor?<button type="button" disabled={loading} onClick={()=>void list(true)}>更多文档</button>:null}</div>
+    <div className="research-version-controls" data-context-surface="research"
+      data-context-identity={JSON.stringify([b.base?.document_id,b.base?.version,b.base?.content_sha256,Number(historyVersion)])}>{b.base?<><button type="button" disabled={busy} data-context-command="verify" onClick={()=>void reconcile()}>核对最新保存版本</button><label>历史版本<input aria-label="研究历史版本" value={historyVersion} onChange={e=>setHistoryVersion(e.target.value)}/></label><button type="button" data-context-command="history" onClick={()=>void readHistory()}>读取研究历史</button></>:null}</div>
 
 </details>
     {relatedOutlet && !relatedOutlet.host && !relatedOutlet.onPreview ? sourcePreview : null}

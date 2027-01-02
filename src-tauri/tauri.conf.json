@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ArcheAxis Knowledge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.archeaxis.workspace",
   "build": {
     "beforeDevCommand": "npm --prefix ../frontend run dev",
@@ -27,8 +27,8 @@
   "bundle": {
     "active": true,
     "useLocalToolsDir": true,
-    "shortDescription": "星环知识系统 / ArcheAxis Knowledge · V0.1 BETA（内部测试版）",
-    "copyright": "V0.1 BETA（内部测试版） · Copyright (c) 2026 ArcheAxis Knowledge OS Contributors",
+    "shortDescription": "星环知识系统 / ArcheAxis Knowledge · V0.1.1 BETA（内部测试版）",
+    "copyright": "V0.1.1 BETA（内部测试版） · Copyright (c) 2026 ArcheAxis Knowledge OS Contributors",
     "windows": {
       "allowDowngrades": false,
       "webviewInstallMode": {

@@ -21,6 +21,8 @@ function render(...args: Parameters<typeof renderUi>) {
   if (edit) fireEvent.click(edit);
   const disclosure = document.querySelector<HTMLDetailsElement>('details[aria-label="外部实践计划与文字记录"]');
   if (disclosure && !disclosure.open) fireEvent.click(disclosure.querySelector("summary")!);
+  const preparationDirectory = document.querySelector<HTMLDetailsElement>(".stitch-teaching-preparations");
+  if (preparationDirectory && !preparationDirectory.open) fireEvent.click(preparationDirectory.querySelector("summary")!);
   return mounted;
 }
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
@@ -721,4 +723,22 @@ it("opens the manual exchange section from the learning drawer instead of starti
   expect(exchange).toHaveBeenCalledOnce();
   expect(navigate).not.toHaveBeenCalled();
   expect(creates).toHaveLength(0);
+});
+it.each(["08","09","10","11","12"])("P%s keeps the preparation directory opt-in while real history remains immediately accessible",async(pageId)=>{
+ const user=userEvent.setup();renderUi(<CanonicalTeachingSpace pageId={pageId}/>);
+ const history=screen.getByText("内容历史与记录").closest("details")!;
+ const summary=screen.getByText("本地准备文档"), preparationsDisclosure=summary.closest("details")!;
+ expect(history).toHaveAttribute("open");
+ expect(summary).toBeVisible();expect(preparationsDisclosure).not.toHaveAttribute("open");
+ expect(within(preparationsDisclosure).getByText("仅可编辑普通段落，其他格式和已绑定来源的文档保留原件。")).not.toBeVisible();
+ expect(bridge.call.mock.calls.some(([op])=>op==="documents_list")).toBe(false);
+ await user.click(summary);expect(preparationsDisclosure).toHaveAttribute("open");
+ const refresh=within(preparationsDisclosure).getByRole("button",{name:"读取准备文档列表"});
+ await user.click(refresh);
+ expect(await within(preparationsDisclosure).findByText("本地文档列表为空。")).toBeVisible();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(1);
+ await user.click(summary);expect(preparationsDisclosure).not.toHaveAttribute("open");
+ await user.click(summary);expect(within(preparationsDisclosure).getByText("本地文档列表为空。")).toBeVisible();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(1);
+ expect(creates).toHaveLength(0);
 });

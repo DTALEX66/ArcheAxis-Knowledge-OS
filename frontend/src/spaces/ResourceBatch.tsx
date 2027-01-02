@@ -103,7 +103,7 @@ export function useResourceBatch({ active, page, rows, waiting, error, organizeM
     });
     if (controller.current === batch) controller.current = undefined;
   };
-  const button = <Button ref={toggle} className="resource-batch-toggle" aria-pressed={picking}
+  const button = <Button ref={toggle} data-context-command="view" data-context-reason="当前没有可整理的资源" className="resource-batch-toggle" aria-pressed={picking}
     disabled={!picking && !rows.some(row => row.permissions.organize)}
     onClick={() => picking ? reset() : setPicking(true)}><CheckSquare size={16} aria-hidden/>{picking ? "退出多选" : "多选"}</Button>;
   const strip = picking && !invalidate && <div className="resource-batch-strip" role="group" aria-label="批量整理">
@@ -111,7 +111,7 @@ export function useResourceBatch({ active, page, rows, waiting, error, organizeM
     <Button variant="ghost" disabled={waiting || eligible.length === shown.length}
       onClick={() => setKeys(previous => new Set([...previous, ...byPin.keys()]))}>选中已显示的 {eligible.length} 项</Button>
     <Button variant="ghost" disabled={!keys.size} onClick={() => setKeys(new Set())}>清空选择</Button>
-    <Button variant="primary" ref={trigger} disabled={!shown.length || waiting}
+    <Button variant="primary" ref={trigger} data-context-command="batch" data-context-label={"核对所选资源 · "+shown.length} data-context-reason={waiting ? "请等待资源更新" : "请先选择可整理的资源"} disabled={!shown.length || waiting}
       onClick={() => { setOperation("favorite_add"); setReview(shown); }}>整理所选 · {shown.length}</Button>
     <AaosDialog title="核对所选资源" description="按下方顺序整理固定版本，遇到问题即停止。"
       material="floating" contentClassName="resource-batch-dialog" open={!!review}
@@ -160,5 +160,5 @@ export function useResourceBatch({ active, page, rows, waiting, error, organizeM
       </>}
     </AaosDialog>
   </div>;
-  return { picking, keys, mark, button, strip, exit: () => { reset(); toggle.current?.focus(); } };
+  return { picking, keys, shown, mark, button, strip, exit: () => { reset(); toggle.current?.focus(); } };
 }

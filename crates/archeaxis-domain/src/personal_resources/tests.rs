@@ -431,3 +431,206 @@ fn material_cursor_rechecks_ai_scope_and_old_grant_never_inherits_it() {
     assert_eq!(fresh["items"][0]["pin"], page["items"][0]["pin"]);
     assert_eq!(fresh["items"][0]["ai_status"], "revoked");
 }
+
+// Differential fixture uses real persisted business writers, not synthetic projection rows.
+// reference mode bypasses ONLY the new predicate and executes the old unfiltered checks.
+fn exact_grant_projection_equivalence_fixture() {
+    use crate::{ai_asset, context_grant, knowledge, machine_evaluation, provider_material_grant};
+
+    fn same_output(reference: Result<Value,Error>, candidate: Result<Value,Error>) {
+        match (reference,candidate) {
+            (Ok(a),Ok(b))=>assert_eq!(a,b,"differential public value"),
+            (Err(a),Err(b))=>assert_eq!(format!("{a:?}"),format!("{b:?}"),"differential refusal"),
+            (a,b)=>panic!("differential result kind {a:?} vs {b:?}"),
+        }
+    }
+    fn fixed(d:&Value)->Value {
+        json!({"kind":"document","id":d["document_id"],"revision":format!("{}:{}",d["version"],d["content_sha256"].as_str().unwrap())})
+    }
+    fn kp(k:&str)->Value { json!({"kind":"knowledge","id":k,"revision":k}) }
+    fn context(k:Option<&str>,state:&str,operations:&[&str],expiry:Option<u64>)->Value {
+        json!({"type":"doc","content":[],"attrs":{"archeaxis_context_grant":{
+            "schema":"archeaxis.context-grant/v1","purpose":"profile-equivalence",
+            "consumer":"local-machine","operations":operations,"knowledge_id":k,"provenance":[],
+            "authorization_basis":"synthetic explicit owner basis","expires_at":expiry,"state":state}}})
+    }
+    fn permission(d:&Value)->context_grant::Consumption {
+        context_grant::Consumption { document_id:d["document_id"].as_str().unwrap().into(),
+            version:d["version"].as_i64().unwrap(),content_sha256:d["content_sha256"].as_str().unwrap().into(),
+            purpose:"profile-equivalence".into() }
+    }
+    fn material_snapshot(d:&Value)->provider_material_grant::Snapshot {
+        provider_material_grant::Snapshot { document_id:d["document_id"].as_str().unwrap().into(),
+            version:d["version"].as_i64().unwrap(),content_sha256:d["content_sha256"].as_str().unwrap().into() }
+    }
+    fn provider(d:&Value)->Value {
+        json!({"type":"doc","content":[],"attrs":{"archeaxis_provider_material_grant":{
+            "schema":"archeaxis.provider-material-grant/v1","purpose":"practice",
+            "consumer":"deeptutor","operations":["practice"],"material":material_snapshot(d),
+            "authorization_basis":"synthetic explicit owner basis","expires_at":null,"state":"granted"}}})
+    }
+    fn asset_grant(d:&Value,consumer:&str,operation:&str)->Value {
+        json!({"type":"doc","content":[],"attrs":{"archeaxis_asset_context_grant":{
+            "schema":"archeaxis.asset-context-grant/v1","asset":ai_asset::snapshot(d).unwrap(),
+            "purpose":"owned purpose","consumer":consumer,"operations":[operation],
+            "authorization_basis":"synthetic explicit owner basis","expires_at":null,"state":"granted"}}})
+    }
+    fn adopted_asset(c:&mut Connection)->Value {
+        // Same canonical asset/rubric writer shape as domain/tests/ai_assets.rs.
+        let candidate=document::create_optional(c,None,None,"owned synthetic asset",
+            json!({"type":"doc","content":[],"attrs":{"archeaxis_ai_asset":{
+                "schema":"archeaxis.ai-asset/v1","kind":"memory","content":{"inert_text":"synthetic only"},
+                "purpose":"owned purpose","scope":[],"provenance":[],"expires_at":null,"state":"candidate",
+                "members":[],"conflicts":[],"revises":null,"review":null,
+                "source_payload":{"dialect":"unknown","original":"preserved"}}}})).unwrap();
+        let rubric=machine_evaluation::create_rubric(c,"human",&machine_evaluation::Rubric {
+            schema:machine_evaluation::RUBRIC_SCHEMA.into(),request_id:"exact-grant-synthetic-rubric".into(),
+            title:"owned rubric".into(),purpose:"asset usefulness".into(),
+            criteria:vec![machine_evaluation::Criterion { criterion_id:"c1".into(),label:"fit".into(),
+                expectation:"human observed fit".into() }],sources:vec![],
+        }).unwrap();
+        let mut e=candidate["editor_json"].clone();
+        e["attrs"]["archeaxis_ai_asset"]["state"]=json!("adopted");
+        e["attrs"]["archeaxis_ai_asset"]["review"]=json!({"asset":ai_asset::snapshot(&candidate).unwrap(),
+            "rubric":ai_asset::snapshot(&rubric).unwrap(),"reviewer":"owner annotation","basis":"synthetic observed criterion",
+            "judgments":[{"criterion_id":"c1","outcome":"passed","basis":"observed fit"}],"outcome":"passed"});
+        document::save(c,candidate["document_id"].as_str().unwrap(),1,e).unwrap()
+    }
+    fn read_pin(c:&mut Connection,p:&Value)->Value {
+        let q:Preview=request(c,json!({"pin":p}));preview(c,q).unwrap()
+    }
+    fn compare(c:&mut Connection,extra:&[Value],stage:&str) {
+        let body=json!({"limit":100,"sort":"title_asc","group_by_source":true});
+        let ref_list=with_unfiltered_grants(||list(c,body.clone()));
+        let candidate_list=list(c,body);
+        same_output(ref_list,candidate_list);
+        let mut pins=extra.to_vec();
+        // The same actual source-only snapshot is compared for each visible pin.
+        let all=list(c,json!({"limit":100})).unwrap();
+        pins.extend(all["items"].as_array().unwrap().iter().map(|item|item["pin"].clone()));
+        let mut unique=BTreeSet::new();
+        pins.retain(|p|unique.insert(serde_json::to_string(p).unwrap()));
+        for p in &pins {
+            let typed:Pin=serde_json::from_value(p.clone()).unwrap();
+            let a=with_unfiltered_grants(||objects::load(&*c,Some(&typed)));
+            let b=objects::load(&*c,Some(&typed));
+            match (a,b) {
+                (Ok(a),Ok(b))=>{
+                    assert_eq!(serde_json::to_value(&a).unwrap(),serde_json::to_value(&b).unwrap(),"exact projection {stage} {p}");
+                    assert_eq!(a.iter().map(|r|&r.search_text).collect::<Vec<_>>(),
+                               b.iter().map(|r|&r.search_text).collect::<Vec<_>>(),"exact non-exported search text");
+                }
+                (Err(a),Err(b))=>assert_eq!(format!("{a:?}"),format!("{b:?}")),
+                (a,b)=>panic!("exact projection mismatch {stage} {p}: {a:?} vs {b:?}"),
+            }
+            let q:Preview=request(c,json!({"pin":p}));
+            let old=with_unfiltered_grants(||preview(c,q));
+            let q:Preview=request(c,json!({"pin":p}));
+            let new=preview(c,q);
+            same_output(old,new);
+        }
+        println!("{}",json!({"event":"grant_equivalence_stage","stage":stage,
+            "unique_exact_pins":pins.len(),"actual_projection_preview_and_public_list_equal":true}));
+    }
+
+    let (_dir,mut c)=database();
+    let make_k=|c:&mut Connection,name:&str|knowledge::create_knowledge(c,"PERSONAL_DEFINITION",name,
+        "accepted",None,None,"human").unwrap();
+    let a=make_k(&mut c,"active A");let b=make_k(&mut c,"other B");
+    let expired=make_k(&mut c,"expired");let cleared=make_k(&mut c,"cleared");
+    let candidate=make_k(&mut c,"candidate");
+    let g1=document::create_optional(&mut c,None,None,"answer A",context(Some(&a),"granted",&["answer"],None)).unwrap();
+    let g2=document::create_optional(&mut c,None,None,"retest B",context(Some(&b),"granted",&["retest"],None)).unwrap();
+    let g3=document::create_optional(&mut c,None,None,"expired",context(Some(&expired),"granted",&["answer"],Some(1))).unwrap();
+    let g4=document::create_optional(&mut c,None,None,"cleared",context(Some(&cleared),"granted",&["answer"],None)).unwrap();
+    let g5=document::create_optional(&mut c,None,None,"candidate",context(Some(&candidate),"candidate",&["answer"],None)).unwrap();
+    // Two real source identities and version-bound provider material snapshots.
+    let source::ImportOutcome::Imported{ source_id:s1,sha256:h1 }=source::import_source(&mut c,b"synthetic A","same.txt",None).unwrap() else {panic!("source A")};
+    let source::ImportOutcome::Imported{ source_id:s2,sha256:h2 }=source::import_source(&mut c,b"synthetic B","same.txt",None).unwrap() else {panic!("source B")};
+    let note1=document::create(&mut c,&s1,&h1,"same note",doc("material V1")).unwrap();
+    let note2=document::create(&mut c,&s2,&h2,"same note",doc("other material")).unwrap();
+    let pg1=document::create_optional(&mut c,None,None,"provider A",provider(&note1)).unwrap();
+    let pg2=document::create_optional(&mut c,None,None,"provider B",provider(&note2)).unwrap();
+    let asset=adopted_asset(&mut c);
+    let local=document::create_optional(&mut c,None,None,"local asset",asset_grant(&asset,"local-machine","answer")).unwrap();
+    let manual=document::create_optional(&mut c,None,None,"manual asset",asset_grant(&asset,"manual-context-packet","read_packet")).unwrap();
+    let legacy=document::create_optional(&mut c,None,None,"legacy private transition",doc("public original")).unwrap();
+    let mut hidden=doc("do not expose changed owner-internal record");
+    hidden["attrs"]=json!({"archeaxis_deeptutor_teaching_feedback_candidate":{}});
+    let legacy_new=document::save(&mut c,legacy["document_id"].as_str().unwrap(),1,hidden).unwrap();
+    let bad= json!({"kind":"document","id":note1["document_id"],"revision":format!("1:{}","0".repeat(64))});
+    assert!(document::create_optional(&mut c,None,None,"invalid grant",
+        context(Some(&a),"granted",&[],None)).is_err());
+    let mut pins=vec![fixed(&g1),fixed(&g2),fixed(&g3),fixed(&g4),fixed(&g5),fixed(&pg1),fixed(&pg2),
+        fixed(&note1),fixed(&note2),fixed(&asset),fixed(&local),fixed(&manual),fixed(&legacy),fixed(&legacy_new),
+        kp(&a),kp(&b),kp(&expired),kp(&cleared),kp(&candidate),bad.clone(),
+        json!({"kind":"source","id":s1,"revision":h1}),json!({"kind":"source","id":s2,"revision":h2})];
+    assert_eq!(read_pin(&mut c,&kp(&a))["item"]["ai_status"],"active");
+    assert_eq!(read_pin(&mut c,&kp(&b))["item"]["ai_scope"],"local_retest");
+    assert_eq!(read_pin(&mut c,&kp(&expired))["item"]["ai_status"],"expired");
+    assert_eq!(read_pin(&mut c,&kp(&candidate))["item"]["ai_status"],"not_granted");
+    assert_eq!(read_pin(&mut c,&fixed(&note1))["item"]["ai_scope"],"deeptutor_practice");
+    assert_eq!(read_pin(&mut c,&fixed(&asset))["item"]["ai_scope"],"local_asset");
+    assert_eq!(read_pin(&mut c,&fixed(&manual))["item"]["ai_status"],"not_granted");
+    let q:Preview=request(&c,json!({"pin":bad}));assert!(matches!(preview(&mut c,q),Err(Error::Missing)));
+    let q:Preview=request(&c,json!({"pin":fixed(&legacy)}));assert!(matches!(preview(&mut c,q),Err(Error::Missing)));
+    compare(&mut c,&pins,"active_candidate_expired_distinct_targets_and_invalid_pins");
+
+    let before=list(&mut c,json!({"limit":1,"sort":"title_asc"})).unwrap();
+    let cursor=before["next_cursor"].clone();
+    let now:u64=c.query_row("SELECT unixepoch('now')",[],|r|r.get::<_,i64>(0)).unwrap().try_into().unwrap();
+    assert_eq!(context_grant::consume(&c,&permission(&g1),context_grant::Operation::Answer,&a,now).unwrap()["current_permission_valid"],true);
+    let rev1=document::save(&mut c,g1["document_id"].as_str().unwrap(),1,context(Some(&a),"revoked",&["answer"],None)).unwrap();
+    let rev4=document::save(&mut c,g4["document_id"].as_str().unwrap(),1,context(None,"revoked",&[],None)).unwrap();
+    let note_new=document::save(&mut c,note1["document_id"].as_str().unwrap(),1,doc("material V2")).unwrap();
+    let mut p_rev=pg2["editor_json"].clone();p_rev["attrs"]["archeaxis_provider_material_grant"]["state"]=json!("revoked");
+    let pg_rev=document::save(&mut c,pg2["document_id"].as_str().unwrap(),1,p_rev).unwrap();
+    let mut ar=local["editor_json"].clone();ar["attrs"]["archeaxis_asset_context_grant"]["state"]=json!("revoked");
+    let asset_rev=document::save(&mut c,local["document_id"].as_str().unwrap(),1,ar).unwrap();
+    pins.extend([fixed(&rev1),fixed(&rev4),fixed(&note_new),fixed(&pg_rev),fixed(&asset_rev)]);
+    assert!(context_grant::consume(&c,&permission(&g1),context_grant::Operation::Answer,&a,now).is_err());
+    assert!(context_grant::consume(&c,&permission(&rev1),context_grant::Operation::Answer,&a,now).is_err());
+    assert_eq!(read_pin(&mut c,&kp(&a))["item"]["ai_status"],"revoked");
+    assert_eq!(read_pin(&mut c,&kp(&a))["item"]["ai_scope"],"local_answer");
+    let old_grant=read_pin(&mut c,&fixed(&g1));assert_eq!(old_grant["item"]["ai_status"],"revoked");
+    assert!(old_grant["item"]["ai_scope"].is_null());
+    let cleared_grant=read_pin(&mut c,&fixed(&rev4));assert_eq!(cleared_grant["item"]["ai_status"],"revoked");
+    assert!(cleared_grant["item"]["ai_scope"].is_null());
+    assert_eq!(read_pin(&mut c,&kp(&cleared))["item"]["ai_status"],"not_granted");
+    assert_eq!(read_pin(&mut c,&fixed(&note1))["item"]["ai_status"],"unknown");
+    assert_eq!(read_pin(&mut c,&fixed(&note_new))["item"]["ai_status"],"not_granted");
+    assert_eq!(read_pin(&mut c,&fixed(&note2))["item"]["ai_status"],"revoked");
+    assert_eq!(read_pin(&mut c,&fixed(&asset))["item"]["ai_status"],"revoked");
+    let next=json!({"limit":1,"sort":"title_asc","cursor":cursor});
+    assert!(matches!(with_unfiltered_grants(||list(&mut c,next.clone())),Err(Error::Conflict)));
+    assert!(matches!(list(&mut c,next),Err(Error::Conflict)));
+    compare(&mut c,&pins,"current_revoked_cleared_and_historical_grant_or_material");
+
+    // A corrupted unrelated row is never turned into a usable grant. Keep the
+    // original all-row hash and document verification; compare both read paths.
+    let broken=document::create_optional(&mut c,None,None,"synthetic corruption probe",
+        context(Some(&b),"candidate",&["answer"],None)).unwrap();
+    let raw=json!({"type":"doc","attrs":{"archeaxis_context_grant":{"state":"granted"}},"content":[]}).to_string();
+    c.execute("UPDATE document_versions SET editor_json=?1 WHERE document_id=?2 AND version=1",
+        rusqlite::params![raw,broken["document_id"].as_str().unwrap()]).unwrap();
+    pins.push(fixed(&broken));
+    compare(&mut c,&pins,"invalid_unrelated_raw_grant_hash");
+    assert_eq!(context_grant::consume(&c,&permission(&g2),context_grant::Operation::Retest,&b,now).unwrap()["current_permission_valid"],true);
+    let saved=list(&mut c,json!({"limit":1})).unwrap();
+    let old_body=json!({"limit":1,"cursor":saved["next_cursor"]});
+    let old_ref:Query=request(&c,old_body.clone());let old_candidate:Query=request(&c,old_body);
+    let tx=c.transaction().unwrap();authorization_fence::install_after_restore(&tx).unwrap();tx.commit().unwrap();
+    assert!(matches!(with_unfiltered_grants(||query(&mut c,old_ref)),Err(Error::Conflict)));
+    assert!(matches!(query(&mut c,old_candidate),Err(Error::Conflict)));
+    assert!(context_grant::consume(&c,&permission(&g2),context_grant::Operation::Retest,&b,now).is_err());
+    assert_eq!(read_pin(&mut c,&kp(&b))["item"]["ai_status"],"revoked");
+    compare(&mut c,&pins,"restore_fence_and_stale_cursor");
+    println!("{}",json!({"event":"grant_equivalence_complete","actual_consume_refusal_preserved":true,
+        "actual_stale_cursor_refused":true,"actual_restore_fence_preserved":true,
+        "all_projection_preview_and_list_outputs_equal":true}));
+}
+
+#[test]
+fn exact_grant_projection_matches_unfiltered_reference() {
+    exact_grant_projection_equivalence_fixture();
+}

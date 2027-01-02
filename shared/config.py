@@ -26,7 +26,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULTS: dict[str, Any] = {
     "app": {
         "name": "archeaxis-workspace",
-        "version": "0.5.0",
+        "version": "0.1.1",
         "environment": "development",
         "port": 8000,
         "host": "0.0.0.0",

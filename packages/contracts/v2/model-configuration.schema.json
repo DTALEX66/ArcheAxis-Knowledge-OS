@@ -598,7 +598,8 @@
         "assignment": {
           "enum": [
             "inherit",
-            "disabled"
+            "disabled",
+            "manual_empty"
           ]
         }
       },

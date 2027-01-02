@@ -2021,11 +2021,11 @@
           "source_refs": [
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             },
             {
               "path": "pyproject.toml",
-              "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+              "sha256": "c18c902b7e80e12d201b7693f68d2de41fb59f01004e58ca2b1c044ea816d665"
             }
           ]
         },
@@ -2047,7 +2047,7 @@
             },
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             }
           ]
         },
@@ -2804,7 +2804,7 @@
             },
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             }
           ]
         },
@@ -5371,16 +5371,16 @@
     {
       "stable_key": "pymupdf",
       "disposition": "CURRENT_PAGE_SELECTED",
-      "reason": "Existing local PDF route and locked package do not confer redistribution/commercial or packaged desktop qualification. PyMuPDF4LLM is a different REVIEW-BLOCK row.",
+      "reason": "Historical PDF donor reference only. The current project removed PyMuPDF from production dependencies; the lock retains it only in browser/ci-adapters test groups. The production declaration now uses pypdfium2, pdfplumber and pdfminer-six. No installation, runtime, redistribution or commercial qualification.",
       "activation": {
         "state": "CURRENT_PAGE_REFERENCE_ONLY",
         "conditions": [
-          "Exact capability handshake/readback required before presenting live availability",
+          "Historical donor reference only: no current production route or live activation authority",
           "No install/upgrade/release or remote activation authorization",
           "Retain original conflicts; resolving a name mismatch does not prove installed qualification",
           "AGPL/commercial combination obligations unresolved for release; no personal/non-profit exemption inferred"
         ],
-        "scope": "UF10/O01 current page"
+        "scope": "Historical UF10/O01 reference; current browser/ci-adapters test groups only"
       },
       "evidence": {
         "version": {
@@ -5391,16 +5391,22 @@
             "source": {
               "registry": "https://pypi.org/simple"
             },
-            "pyproject_range_is_not_version": true
+            "pyproject_range_is_not_version": true,
+            "dependency_scope": "TEST_GROUPS_ONLY",
+            "dependency_groups": [
+              "browser",
+              "ci-adapters"
+            ],
+            "production_dependency": false
           },
           "source_refs": [
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             },
             {
               "path": "pyproject.toml",
-              "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+              "sha256": "c18c902b7e80e12d201b7693f68d2de41fb59f01004e58ca2b1c044ea816d665"
             }
           ]
         },
@@ -5422,27 +5428,41 @@
             },
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             }
           ]
         },
         "permissions": {
-          "state": "DECLARED_INHERITED",
+          "state": "DECLARED_NOT_REQUALIFIED",
           "value": {
-            "absorption_mode": "DIRECT_DEPENDENCY",
-            "route": "pdf.extract",
+            "absorption_mode": "REFERENCE_ONLY",
+            "route": null,
             "enableable_inherited": false,
             "network": "NOT_GRANTED",
             "installation": "NOT_GRANTED",
             "machine_weights": "SEPARATE_TERMS_REQUIRED",
             "local_saved_input_only": true,
             "knowledge_writer": "Core only",
-            "no_new_network_fetch": true
+            "no_new_network_fetch": true,
+            "production_dependency": false,
+            "dependency_scope": "TEST_GROUPS_ONLY",
+            "dependency_groups": [
+              "browser",
+              "ci-adapters"
+            ]
           },
           "source_refs": [
             {
               "path": "docs/history/oss-absorption-evidence/20261018/before-production-scope-repair.json",
               "sha256": "013ed5b614ee69e78ec89835570efe11035047cdb83a75d53bde43937c3b53e1"
+            },
+            {
+              "path": "pyproject.toml",
+              "sha256": "c18c902b7e80e12d201b7693f68d2de41fb59f01004e58ca2b1c044ea816d665"
+            },
+            {
+              "path": "uv.lock",
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             }
           ]
         },
@@ -5489,6 +5509,40 @@
             "sha256": "91e3da2c2c3771a5fffb1eba8e82fde973308821e0b1d9fd55b0068992642169"
           }
         ]
+      },
+      "historical_production_declaration": {
+        "boundary": "Original recorded production declaration, not current runtime/production authority.",
+        "reason": "Existing local PDF route and locked package do not confer redistribution/commercial or packaged desktop qualification. PyMuPDF4LLM is a different REVIEW-BLOCK row.",
+        "activation": {
+          "state": "CURRENT_PAGE_REFERENCE_ONLY",
+          "conditions": [
+            "Exact capability handshake/readback required before presenting live availability",
+            "No install/upgrade/release or remote activation authorization",
+            "Retain original conflicts; resolving a name mismatch does not prove installed qualification",
+            "AGPL/commercial combination obligations unresolved for release; no personal/non-profit exemption inferred"
+          ],
+          "scope": "UF10/O01 current page"
+        },
+        "permissions": {
+          "state": "DECLARED_INHERITED",
+          "value": {
+            "absorption_mode": "DIRECT_DEPENDENCY",
+            "route": "pdf.extract",
+            "enableable_inherited": false,
+            "network": "NOT_GRANTED",
+            "installation": "NOT_GRANTED",
+            "machine_weights": "SEPARATE_TERMS_REQUIRED",
+            "local_saved_input_only": true,
+            "knowledge_writer": "Core only",
+            "no_new_network_fetch": true
+          },
+          "source_refs": [
+            {
+              "path": "docs/history/oss-absorption-evidence/20261018/before-production-scope-repair.json",
+              "sha256": "013ed5b614ee69e78ec89835570efe11035047cdb83a75d53bde43937c3b53e1"
+            }
+          ]
+        }
       }
     },
     {
@@ -7133,11 +7187,11 @@
           "source_refs": [
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             },
             {
               "path": "pyproject.toml",
-              "sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e"
+              "sha256": "c18c902b7e80e12d201b7693f68d2de41fb59f01004e58ca2b1c044ea816d665"
             }
           ]
         },
@@ -7159,7 +7213,7 @@
             },
             {
               "path": "uv.lock",
-              "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+              "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
             }
           ]
         },
@@ -7790,7 +7844,7 @@
     },
     {
       "path": "uv.lock",
-      "sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b"
+      "sha256": "3153a21cdbc0d7c5e5a96d3f0e184b135ab15ba52aea509f1cccd70e7ca4312f"
     },
     {
       "path": "docs/history/oss-absorption-evidence/20261018/original-references/frontend/package-lock.json",
@@ -7802,7 +7856,7 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6"
+      "sha256": "bb3a33f13f0b721f06f43d7da481a21c7a72dd7f3d11083bf532150d2208a66a"
     },
     {
       "path": "docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md",
@@ -8293,5 +8347,72 @@
     ],
     "basis": "Compared parsed lockfiles against 8fbd908b. All third-party package records are identical. Only the local project now declares the already-locked protobuf dependency in runtime and CI groups. The four referenced donor versions and upstream distributions are unchanged.",
     "scope": "Source binding only. Runtime, permissions and qualification states are unchanged."
+  },
+  "source_binding_refresh_20270102": {
+    "sources": [
+      {
+        "path": "uv.lock",
+        "previous_sha256": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+        "current_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47",
+        "previous_commit": "4c9ce58ac8cf95d23062cfa28de95fad202ff151"
+      },
+      {
+        "path": "pyproject.toml",
+        "previous_sha256": "089c7b7e840ad6eb90fcdb8d7e7165243d4687a93b87ab560fe5eec5f0c3b03e",
+        "current_sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94",
+        "previous_commit": "4c9ce58ac8cf95d23062cfa28de95fad202ff151"
+      },
+      {
+        "path": "src-tauri/Cargo.lock",
+        "previous_sha256": "d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6",
+        "current_sha256": "b3034e60649231738b5031957fb29535165281729ec3abd87f65be6c6c123f46",
+        "previous_commit": "bb8a7bd594a9b10a37ecba333ea63baa81f91458"
+      }
+    ],
+    "basis": "Parsed exact historical and current source files: all 205 third-party uv.lock package records and all 438 third-party src-tauri/Cargo.lock records are identical, including artifacts. The local Python project changes version and production PDF declaration; PyMuPDF is removed from production and retained only in browser/ci-adapters test groups. The local Cargo package changes version only. The Python project description metadata also differs. Actual source pin update only, no runtime or license qualification.",
+    "pymupdf_boundary": "The original donor, its original conflicts and historical declaration remain. Current declaration is test-group-only and reference-only, not production or active PDF extraction.",
+    "qualification": "NOT_GRANTED_BY_SOURCE_BINDING_REFRESH"
+  },
+  "pillow131_security_source_binding_refresh_20270102": {
+    "official_release": "https://github.com/python-pillow/Pillow/releases/tag/13.1.0",
+    "official_release_metadata": "https://pypi.org/pypi/pillow/13.1.0/json",
+    "official_advisory": "https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9",
+    "change": "Only Pillow lock record 13.0.0 to 13.1.0 and the two existing application/CI declaration floors; 83 wheels and one sdist matched the official non-yanked PyPI release metadata.",
+    "lock_records_before": 206,
+    "lock_records_after": 206,
+    "unchanged_referenced_package_records": {
+      "fsrs": "6.3.2",
+      "jsonschema": "4.26.0",
+      "pymupdf": "1.28.2",
+      "trafilatura": "2.1.0"
+    },
+    "sources": [
+      {
+        "path": "uv.lock",
+        "previous_sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47",
+        "current_sha256": "7de2b66e212ef2879e2c44279eb79c29fc9452f783a7d39989b8e162a43af3a4"
+      },
+      {
+        "path": "pyproject.toml",
+        "previous_sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94",
+        "current_sha256": "3367f82575e14bb825c75b00d8808c98cacec3c5cf1741ed5a557da56baaf6d6"
+      }
+    ],
+    "rebound_current_source_references": [
+      "/entries/18/evidence/version/source_refs/0",
+      "/entries/18/evidence/version/source_refs/1",
+      "/entries/18/evidence/license/source_refs/1",
+      "/entries/25/evidence/version/source_refs/1",
+      "/entries/48/evidence/version/source_refs/0",
+      "/entries/48/evidence/version/source_refs/1",
+      "/entries/48/evidence/license/source_refs/1",
+      "/entries/48/evidence/permissions/source_refs/1",
+      "/entries/48/evidence/permissions/source_refs/2",
+      "/entries/62/evidence/version/source_refs/0",
+      "/entries/62/evidence/version/source_refs/1",
+      "/entries/62/evidence/license/source_refs/1",
+      "/sources/3"
+    ],
+    "boundary": "Source binding only. Existing license declarations and references, version values, permissions, runtime, activation, qualification and selection states are unchanged. PyMuPDF remains test-groups-only historical reference with no production route or installed qualification. No new installation, native platform/lifecycle verification or distribution rights."
   }
 }

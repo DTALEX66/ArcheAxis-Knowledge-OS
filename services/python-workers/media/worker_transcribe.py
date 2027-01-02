@@ -37,6 +37,7 @@ ENGINE = "python-worker-transcribe"
 ENGINE_VERSION = "0.1.0"
 WORKER_IDENTITY = "python-worker-transcribe-ndjson"
 CAPABILITY = "media.transcribe"
+PARTIAL_WARNING = "ASR_PROCESSING_PARTIAL"
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_MODEL_DIR = PROJECT_ROOT.parent / "Model library" / "whisper" / "faster-whisper-large-v3-turbo"
@@ -399,6 +400,13 @@ def extract(path: str, model_path: str | None, language: str, device: str,
 
     model = WhisperModel(str(model_dir), device=device, compute_type="int8",
                          local_files_only=True)
+    return _extract_loaded(model, path, model_dir, model_source, language, device,
+                           word_timestamps)
+
+
+def _extract_loaded(model, path: str, model_dir: Path, model_source: str,
+                    language: str, device: str, word_timestamps: bool = False) -> dict:
+    """Use an already loaded model and the same canonical transcript receipt."""
     raw_cues, text_parts, info, processing_error = _segment_cues(
         model, path, language, word_timestamps)
     processing_status = "partial" if processing_error else "complete"
@@ -464,6 +472,7 @@ def extract(path: str, model_path: str | None, language: str, device: str,
                 "word_timings_requested": word_timestamps,
                 "word_timings_produced": any(cue.get("words") for cue in raw_cues),
             },
+            **({"losses": [PARTIAL_WARNING]} if processing_error else {}),
             "loss_note": ("ASR processing interrupted; yielded original text/raw cues retained; unprocessed remainder unknown; " if processing_error else "") + loss_note + (f"; {len(alignment_issues)} raw cues have invalid/out-of-duration positions; original text/raw_cues retained without clamping" if alignment_issues else ""),
         },
     }
@@ -539,8 +548,11 @@ def extract_windowed(path: str, model_path: str | None, language: str, device: s
 
     def per_window(window):
         if not loaded:
-            loaded.append(WhisperModel(str(_model_dir(model_path)), device=device, compute_type="int8",
-                         local_files_only=True))
+            model_dir, model_source = _resolve_model(model_path)
+            model = WhisperModel(str(model_dir), device=device, compute_type="int8",
+                                 local_files_only=True)
+            loaded.append((model, model_dir, model_source))
+        model, model_dir, model_source = loaded[0]
         target = workspace / f"window-{int(window['index']):04d}.wav"
         if engine["kind"] == "ffmpeg":
             import subprocess
@@ -558,20 +570,50 @@ def extract_windowed(path: str, model_path: str | None, language: str, device: s
                 raise RuntimeError(f"decoder produced no audio for window {window['index']}")
         # The canonical whole-file receipt is produced for the window's own wav, so a window cannot
         # invent its own vocabulary: same engine, same loss receipt, same alignment rules.
-        receipt = extract(str(target), model_path, language, device,
-                          word_timestamps=word_timestamps)
+        receipt = _extract_loaded(model, str(target), model_dir, model_source, language, device,
+                                  word_timestamps=word_timestamps)
         # Cues stay local to the window: merge_windows owns the offset onto the recording timeline,
-        # and applying it here as well shifted every later window twice.
-        return {"status": "succeeded", "cues": receipt["cues"], "text": receipt["text"],
+        # and applying it here as well shifted every later window twice. Partial iteration is
+        # recoverable text, not a completed window or eligible resume cache entry.
+        status = "succeeded" if receipt["processing_status"] == "complete" else "partial"
+        return {"status": status, "cues": receipt["cues"], "text": receipt["text"],
                 "receipt": receipt, "window_decode": window_decode}
 
+    def cache_matches(record):
+        # Generic window callers can omit receipts. ASR needs the original
+        # complete receipt and matching output options for this request.
+        receipt = record.get("receipt")
+        if not isinstance(receipt, dict) or receipt.get("processing_error") is not None:
+            return False
+        loss = receipt.get("loss_receipt")
+        params = loss.get("params") if isinstance(loss, dict) else None
+        return (isinstance(params, dict) and isinstance(loss.get("loss_note"), str)
+                and receipt.get("engine") == ENGINE and receipt.get("engine_version") == ENGINE_VERSION
+                and isinstance(record.get("text"), str) and receipt.get("text") == record["text"]
+                and isinstance(record.get("cues"), list) and receipt.get("cues") == record["cues"]
+                and params.get("word_timings_requested") is word_timestamps
+                and params.get("language") == language and params.get("device") == device)
+
     staging = _bound_asr_staging(staging, model_path)
-    merged = windows.run_windows(plan, per_window, staging, budget_ms)
+    merged = windows.run_windows(plan, per_window, staging, budget_ms, cache_matches=cache_matches)
     produced = next((item for item in merged["windows_detail"] if item.get("receipt")), None) if \
         merged.get("windows_detail") else None
     if produced is None:
         raise RuntimeError("no window produced a receipt; nothing to report")
     envelope = dict(produced["receipt"])
+    # The first window may be complete while a later iterator was interrupted. Preserve an
+    # actual partial window error, and make the aggregate loss note describe incomplete coverage.
+    partial = next((item["receipt"] for item in merged["windows_detail"]
+                    if isinstance(item.get("receipt"), dict)
+                    and item["receipt"].get("processing_status") == "partial"), None)
+    if partial is not None:
+        envelope["processing_error"] = partial.get("processing_error")
+    if merged["status"] != "complete":
+        loss = dict(envelope["loss_receipt"])
+        loss["loss_note"] = loss["loss_note"] + "; " + merged["note"]
+        if PARTIAL_WARNING not in loss.get("losses", []):
+            loss["losses"] = [*loss.get("losses", []), PARTIAL_WARNING]
+        envelope["loss_receipt"] = loss
     windows_planned = list(plan.get("windows") or [])
     envelope.update(
         text=merged["text"],

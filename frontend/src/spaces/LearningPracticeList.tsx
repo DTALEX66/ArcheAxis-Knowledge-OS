@@ -55,33 +55,38 @@ export function LearningPracticeList({ current, open, courses, library, tools, r
 
   const compactDirectory=(phase==="ready" && currentReceipt?.count===rows.length && rows.length<=3 && !queue.checking && !queue.more) ||
     phase==="failed" || phase==="waiting";
-  return <section className="practice-start" data-compact-directory={compactDirectory?"true":undefined} aria-label="选择练习">
+  return <section className="practice-start" data-context-surface="learning" data-context-identity={JSON.stringify([scope,revision,current,review])} data-compact-directory={compactDirectory?"true":undefined} aria-label="选择练习">
     <h3 tabIndex={-1} ref={title}>{review?"复盘学习项目":"练习列表"}</h3>
     {review&&<p className="practice-list-hint">选择学习项目，查看已保存的作答或核对尚未确认的结果。</p>}
     {phase==="waiting"&&<p role="status">当前工作区待核对，学习记录已保留。请先恢复工作区。</p>}
     {phase === "loading" || queue.checking ? <p role="status">正在核对练习…</p> : null}
     {phase === "failed" && <StatusBanner tone="danger" title="练习列表暂时无法读取，原记录已保留。"
-      action={<Button variant="primary" onClick={() => refresh(n => n + 1)}>重新核对</Button>} />}
+      action={<Button data-context-command="retry" variant="primary" onClick={() => refresh(n => n + 1)}>重新核对</Button>} />}
     {phase === "ready" && (rows.length ? <div className="learning-path-queue">
       <ul>{queue.visible.map(item => {
         const key = item.item_key, access = queue.access?.get(key);
         const usable = access === "current", history = access === "history";
         const pending = Object.values(working?.state.pending_reviews ?? {}).some(row => row.item_key === key);
         const drafting = Object.values(working?.state.learning_drafts ?? {}).some(row => row.item_key === key && row.answer.trim());
-        return <li key={key}><button type="button" data-learning-item-key={key} ref={current === key ? selection : undefined}
-          onClick={() => open(key, review || history || pending ? "12" : "11")}>
+        const next=review||history||pending?"12":"11";
+        return <li key={key} data-context-surface="learning"
+          data-context-identity={JSON.stringify([scope,revision,key,access,next,drafting,pending])}>
+          <button type="button" data-learning-item-key={key} ref={current === key ? selection : undefined}
+            data-context-command={history?"history":!usable?"retry":next==="12"?"review":drafting?"resume":"open"}
+            data-context-label={history?"查看历史答卷":!usable?"重新核对学习记录":next==="12"?"核对练习与反馈":drafting?"继续作答":"打开练习"}
+          onClick={() => open(key,next)}>
           <span>{usable || history ? learningTitle(item.display_title, "复习题") : "学习记录暂不可用"}</span>{" "}
           <small>{history ? "历史答卷 · 只读" : !usable ? "重新核对" : pending ? "提交待核对" :
             review ? drafting ? "核对未提交作答" : "查看反馈与修订" : drafting ? "继续作答" : "开始练习"}</small>
         </button></li>;
       })}</ul>
-      {queue.more && <button type="button" disabled={queue.checking} onClick={queue.showMore}>{review?"查看更多复盘项目":"查看更多练习"}</button>}
+      {queue.more && <button type="button" data-context-command="view" disabled={queue.checking} onClick={queue.showMore}>{review?"查看更多复盘项目":"查看更多练习"}</button>}
     </div> : <EmptyState icon={ListChecks}
       title={review?"暂无学习项目可复盘":"还没有练习"}
       description={review?"完成一次实际作答后，可在这里查看反馈与修订。":"可从学习库「知识」选择有效知识直接练习，也可按需打开课程。"}
-      action={<>{knowledge?<Button variant="primary" onClick={event=>knowledge(event.currentTarget)}>从知识中选择</Button>
-        :library&&<Button variant="primary" onClick={library}>打开学习库</Button>}
-        <Button variant={knowledge||library?"secondary":"primary"} onClick={courses}>查看课程</Button></>} />)}
+      action={<>{knowledge?<Button data-context-command="open" variant="primary" onClick={event=>knowledge(event.currentTarget)}>从知识中选择</Button>
+        :library&&<Button data-context-command="open" variant="primary" onClick={library}>打开学习库</Button>}
+        <Button data-context-command="open" variant={knowledge||library?"secondary":"primary"} onClick={courses}>查看课程</Button></>} />)}
     {allowed&&<details className="practice-tools"><summary>{review?"手工反馈与修订":"更多练习方式"}</summary>{tools}</details>}
   </section>;
 }

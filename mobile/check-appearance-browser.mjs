@@ -1,5 +1,6 @@
 // Actual browser-only appearance regression. No Core, no real device or sync claim.
 import {chromium} from 'playwright-core'
+import {checkNavigationBrand} from './check-navigation-brand.mjs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join,resolve} from 'node:path'
@@ -65,9 +66,11 @@ async function shot(name,w=390,candidate=true){
  await p.waitForFunction(()=>!document.querySelector('#toast')?.textContent)
  await p.waitForTimeout(120)
  const g=await p.evaluate(()=>{const e=document.documentElement,nav=document.querySelector('nav'),peer=document.querySelector('main>.panel'),css=peer&&getComputedStyle(peer),r=e=>e.getBoundingClientRect();return {width:innerWidth,scrollWidth:e.scrollWidth,theme:e.dataset.theme,style:e.dataset.aaosSurfaceStyle,source:e.dataset.mobileBackdrop,frame:peer?{background:css.backgroundImage,backgroundColor:css.backgroundColor,boxShadow:css.boxShadow,blur:css.backdropFilter,edge:getComputedStyle(peer,'::after').backgroundImage,edgeWidth:parseFloat(getComputedStyle(peer,'::after').paddingTop),edgeContent:getComputedStyle(peer,'::after').content,edgePointerEvents:getComputedStyle(peer,'::after').pointerEvents}:null,nav:[r(nav).width,r(nav).height],title:document.querySelector('h1')?.textContent,cardNames:[...document.querySelectorAll('.card strong')].map(n=>n.textContent),resume:document.querySelector('.home-resume-text')?.textContent,brand:r(document.querySelector('.aaos-brand-mark')).width,overflow:[...document.querySelectorAll('header button,nav button')].filter(x=>r(x).width>0&&r(x).height>0&&getComputedStyle(x).visibility!=='hidden').filter(x=>r(x).width<43.5||r(x).height<43.5).length}})
- assert.equal(g.width,w);assert.equal(g.scrollWidth,w);assert.ok(g.brand>=142);assert.equal(g.overflow,0)
+ assert.equal(g.width,w);assert.equal(g.scrollWidth,w);assert.equal(g.overflow,0)
+ if(candidate)await checkNavigationBrand(p)
+ else assert.ok(g.brand>=142,'original baseline must retain its full PNG lockup')
  // Keep the existing wallpaper contrast guard, but measure its real text owner.
- // The stock/portable flat welcome must not paint a full-row rectangular bar.
+ // The stock/portable welcome must not paint a full-row rectangular bar.
  if(candidate){
   const welcome=await p.evaluate(()=>{
    const intro=document.querySelector('.home-orbit-intro');if(!intro)return null
@@ -96,10 +99,10 @@ async function shot(name,w=390,candidate=true){
  report.shots.push({name,...g,sha256:digest(readFileSync(file))});write();console.log('SHOT',name)
  return g
 }
-async function choose(style,mode,modify){
+async function choose(mode,modify){
  await act('theme')
  await p.locator('#appearance-mode').selectOption(mode)
- await p.locator('#appearance-style').selectOption(style)
+ assert.equal(await p.locator('#appearance-style').count(),0)
  if(modify)await modify()
  await p.locator('#appearance-save').scrollIntoViewIfNeeded();await p.locator('#appearance-save').click()
  await p.locator('#appearance-dialog').waitFor({state:'hidden'})
@@ -107,14 +110,14 @@ async function choose(style,mode,modify){
 }
 // Independent oracle for the owner-approved mobile neutral static default.
 // No old desktop wallpaper or user-owned dynamic PNG is loaded to construct it.
-async function stockPixels(style,mode){
+async function stockPixels(mode){
  const res=await p.evaluate(({mode})=>{
  const c=document.querySelector('#appearance-wall'),w=c.width,h=c.height,other=document.createElement('canvas');other.width=w;other.height=h;const x=other.getContext('2d')
  x.fillStyle=mode==='black'?'#101012':'#f5f5f7';x.fillRect(0,0,w,h)
  const a=c.getContext('2d').getImageData(0,0,w,h).data,b=x.getImageData(0,0,w,h).data;let differing=0,max=0
  for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d)differing++;if(d>max)max=d}
  return {w,h,differing,max}
- },{style,mode})
+ },{mode})
  assert.ok(res.max<=1&&res.differing<=res.w*res.h*3,JSON.stringify(res))
  return res
 }
@@ -142,28 +145,40 @@ try{
  })
  await p.reload();await ready();assert.equal(await p.locator('html').getAttribute('data-mobile-backdrop'),'solid')
  assert.equal((await prefs())['aaos.ui.appearance.v1'],legacyRaw)
- record('legacy desktop stock reads as neutral static without rewriting preference',await stockPixels('sideglass','white'))
+ record('legacy desktop stock reads as neutral static without rewriting preference',await stockPixels('white'))
  await p.evaluate(saved=>{saved===null?localStorage.removeItem('aaos.ui.appearance.v1'):localStorage.setItem('aaos.ui.appearance.v1',saved)},storedBeforeLegacy['aaos.ui.appearance.v1'])
+ await p.reload();await ready()
+ // Migrate a real stored legacy surface on cold read, preserving both tone
+ // records and the desktop advanced fields until the next explicit save.
+ const legacySurface=await p.evaluate(()=>{
+  const raw=JSON.stringify({version:2,style:'classic-flat',tones:{white:{hue:205,saturation:35,lightness:65,strength:11},black:{hue:210,saturation:28,lightness:42,strength:7}},advanced:{reading:'125',corners:'soft',spacing:'compact',edge:'clear'}})
+  localStorage.setItem('aaos.ui.surface.v1',raw);return raw
+ })
+ await p.reload();await ready();assert.equal(await p.locator('html').getAttribute('data-aaos-surface-style'),'sideglass')
+ assert.equal((await prefs())['aaos.ui.surface.v1'],legacySurface)
+ await act('theme');assert.equal(await p.locator('#appearance-style').count(),0);assert.equal(await p.locator('#appearance-tone-strength').inputValue(),'11')
+ await p.locator('#appearance-save').click();await p.locator('#appearance-dialog').waitFor({state:'hidden'})
+ const migrated=JSON.parse((await prefs())['aaos.ui.surface.v1']),oldSurface=JSON.parse(legacySurface)
+ assert.deepEqual(migrated,{...oldSurface,style:'sideglass'})
+ record('legacy surface normalized to glass without auto-write; explicit save preserves both tones and advanced values')
+ await p.evaluate(saved=>{saved===null?localStorage.removeItem('aaos.ui.surface.v1'):localStorage.setItem('aaos.ui.surface.v1',saved)},storedBeforeLegacy['aaos.ui.surface.v1'])
  await p.reload();await ready()
  await fixture();const noWrites=await snapshot()
  const names=await p.locator('.card strong').allTextContents()
- for(const [style,mode] of [['sideglass','white'],['sideglass','black'],['classic-flat','white'],['classic-flat','black']]){
-  if(style!=='sideglass'||mode!=='white')await choose(style,mode)
+ for(const mode of ['white','black']){
+  if(mode!=='white')await choose(mode)
   for(const w of [390,320,540]){
-    const g=await shot('AFTER-'+style+'-'+mode+'-'+w,w)
-    assert.equal(g.style,style);assert.equal(g.theme,mode==='black'?'dark':'light')
+    const g=await shot('AFTER-sideglass-'+mode+'-'+w,w)
+    assert.equal(g.style,'sideglass');assert.equal(g.theme,mode==='black'?'dark':'light')
     assert.equal(g.source,'solid')
     assert.deepEqual(g.cardNames,names);assert.match(g.resume,/第 2 页/)
-    if(style==='sideglass'){
       assert.match(g.frame.background,/linear-gradient/);assert.notEqual(g.frame.edge,'none')
       // One thin desktop-derived highlight, one residual soft interior glint,
       // and no pointer interception. Keep the true 44px, geometry and state gates.
-      assert.ok(Math.abs(g.frame.edgeWidth-.8)<=.05,JSON.stringify(g.frame))
+      assert.equal(g.frame.edgeWidth,0.95,JSON.stringify(g.frame))
       assert.notEqual(g.frame.edgeContent,'none');assert.equal(g.frame.edgePointerEvents,'none')
       assert.equal((g.frame.boxShadow.match(/\binset\b/g)||[]).length,1)
-    }
-    else {assert.equal(g.frame.background,'none');assert.equal(g.frame.boxShadow,'none');assert.equal(g.frame.blur,'none');assert.equal(g.frame.edge,'none');assert.ok(['none','normal'].includes(g.frame.edgeContent))}
-    if(w===390)record('mobile neutral static default '+style+' '+mode,await stockPixels(style,mode))
+    if(w===390)record('mobile neutral static default glass '+mode,await stockPixels(mode))
   }
   assert.deepEqual(await snapshot(),noWrites)
  }
@@ -173,36 +188,36 @@ try{
  await p.locator('#appearance-colors summary').click();await p.locator('#appearance-accent').fill('#663399')
  await p.waitForFunction(()=>document.documentElement.style.getPropertyValue('--appearance-accent')==='#663399'&&document.documentElement.dataset.aaosTheme==='white');assert.deepEqual(await prefs(),before);assert.deepEqual(await snapshot(),noWrites)
  await p.locator('#appearance-cancel').click();await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='black');await ready();assert.deepEqual(await prefs(),before);assert.deepEqual(await snapshot(),noWrites)
- record('live preview applies actual new palette without storing; Cancel restored saved black/flat with unchanged UI prefs and business record',before)
- await act('theme');await p.locator('#appearance-style').selectOption('sideglass');await p.waitForFunction(()=>document.documentElement.dataset.aaosSurfaceStyle==='sideglass');assert.deepEqual(await prefs(),before);await p.keyboard.press('Escape');await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.aaosSurfaceStyle==='classic-flat');assert.deepEqual(await snapshot(),noWrites);record('native Esc restored actual saved flat appearance without writing')
- await choose('sideglass','white',async()=>{
+ record('live preview applies actual new palette without storing; Cancel restored saved black glass with unchanged UI prefs and business record',before)
+ await act('theme');await p.locator('#appearance-mode').selectOption('white');await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='white');assert.deepEqual(await prefs(),before);await p.keyboard.press('Escape');await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='black'&&document.documentElement.dataset.aaosSurfaceStyle==='sideglass');assert.deepEqual(await snapshot(),noWrites);record('native Esc restored actual saved black glass appearance without writing')
+ await choose('white',async()=>{
   await p.locator('#appearance-colors summary').click()
   for(const [k,v] of Object.entries({canvas:'#f0f5ff',panel:'#f1f3ff',text:'#1d1d1f',muted:'#52525b',accent:'#663399',outline:'#62626a'}))await p.locator('#appearance-'+k).fill(v)
-  await p.locator('#appearance-background summary').click();await p.locator('#appearance-background-kind').selectOption('gradient');assert.equal(await p.locator('#appearance-veil').inputValue(),'35');await p.locator('#appearance-stop').fill('#bfd5ea')
+  await p.locator('#appearance-background summary').click();await p.locator('#appearance-background-kind').selectOption('gradient');assert.equal(await p.locator('#appearance-veil').inputValue(),'27');await p.locator('#appearance-stop').fill('#bfd5ea')
   await p.locator('#appearance-tones summary').click();await p.locator('#appearance-tone-strength').press('End')
  })
  const custom=await prefs(),palette=JSON.parse(custom['aaos.ui.appearance.v1']).white,surface=JSON.parse(custom['aaos.ui.surface.v1'])
- assert.equal(palette.accent,'#663399');assert.equal(palette.canvas,'#f0f5ff');assert.equal(palette.finish.kind,'gradient');assert.equal(palette.finish.stop,'#bfd5ea');assert.equal(palette.finish.veil,35);assert.equal(surface.tones.white.strength,25)
+ assert.equal(palette.accent,'#663399');assert.equal(palette.canvas,'#f0f5ff');assert.equal(palette.finish.kind,'gradient');assert.equal(palette.finish.stop,'#bfd5ea');assert.equal(palette.finish.veil,27);assert.equal(surface.tones.white.strength,25)
  assert.equal(await p.locator('html').getAttribute('data-mobile-backdrop'),'gradient')
  assert.deepEqual(await snapshot(),noWrites);await shot('custom-colors-gradient-tone-390')
  await act('theme');await p.locator('#appearance-colors summary').click();await p.locator('#appearance-text').fill('#ffffff');await p.locator('#appearance-save').click()
  await p.locator('#appearance-error').waitFor({state:'visible'});await p.waitForFunction(()=>document.documentElement.style.getPropertyValue('--appearance-text')==='#1d1d1f');assert.match(await p.locator('#appearance-error').textContent(),/对比度/);assert.deepEqual(await prefs(),custom);await p.locator('#appearance-cancel').click()
  record('PC contrast validation rejects invalid six-color change, no business write')
- await choose('sideglass','white',async()=>{
+ await choose('white',async()=>{
   await p.locator('#appearance-background summary').click()
   await p.locator('#appearance-file').setInputFiles(join(out,'synthetic-background.png'))
-  await p.getByText('已选择本机背景图 · 不上传',{exact:true}).waitFor();assert.equal(await p.locator('#appearance-veil').inputValue(),'35');await p.locator('#appearance-veil').press('Home');assert.equal(await p.locator('#appearance-veil').inputValue(),'0')
+  await p.getByText('已选择本机背景图 · 不上传',{exact:true}).waitFor();assert.equal(await p.locator('#appearance-veil').inputValue(),'27');await p.locator('#appearance-veil').press('Home');assert.equal(await p.locator('#appearance-veil').inputValue(),'0')
  })
  const withImage=await prefs(),ip=JSON.parse(withImage['aaos.ui.appearance.v1']).white.finish
  assert.equal(ip.kind,'image');assert.equal(ip.veil,0);assert.match(ip.image,/^data:image\/jpeg;base64,/);assert.ok(ip.image.length<=550000)
  assert.equal(await p.locator('html').getAttribute('data-mobile-backdrop'),'local-image')
  assert.deepEqual(await snapshot(),noWrites);await shot('local-image-tone-390')
- await choose('sideglass','white',async()=>{
+ await choose('white',async()=>{
   await p.locator('#appearance-background summary').click();await p.locator('#appearance-file').setInputFiles(join(out,'synthetic-background.png'));await p.getByText('已选择本机背景图 · 不上传',{exact:true}).waitFor();assert.equal(await p.locator('#appearance-veil').inputValue(),'0')
  })
  const replaced=JSON.parse((await prefs())['aaos.ui.appearance.v1']).white
  assert.equal(replaced.finish.veil,0)
- await choose('sideglass','white',async()=>{
+ await choose('white',async()=>{
   await p.locator('#appearance-background summary').click();await p.locator('#appearance-restore-background').click();await p.waitForFunction(()=>document.documentElement.dataset.mobileBackdrop==='solid')
   assert.equal(await p.locator('#appearance-background-kind').inputValue(),'solid')
  })
@@ -224,8 +239,8 @@ try{
  assert.deepEqual(await prefs(),preLate);await p.locator('#appearance-cancel').click();await ready();assert.deepEqual(await snapshot(),noWrites)
  record('actual native delayed image decode after explicit Cancel cannot overwrite newer gradient draft; bitmap closed')
  // A true high-contrast user image with zero veil demonstrates the current
- // PC local safety algorithm; stock four-state screenshots above remain exact.
- await choose('sideglass','white',async()=>{
+ // PC local safety algorithm; stock glass screenshots above remain exact.
+ await choose('white',async()=>{
   await p.locator('#appearance-background summary').click()
   await p.locator('#appearance-file').setInputFiles(join(out,'contrast-background.png'))
   await p.getByText('已选择本机背景图 · 不上传',{exact:true}).waitFor()
@@ -235,29 +250,30 @@ try{
  const readable=await p.evaluate(()=>({backdrop:document.documentElement.dataset.mobileBackdrop,marks:[...document.querySelectorAll('[data-aaos-material-guard],[data-aaos-backdrop-guard],[data-aaos-wall-ink]')].map(e=>({element:e.tagName,className:e.className,material:e.dataset.aaosMaterialGuard,wall:e.dataset.aaosBackdropGuard,ink:e.dataset.aaosWallInk,background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color})),localLink:document.documentElement.style.getPropertyValue('--aaos-readable-link-ink')}))
  assert.equal(readable.backdrop,'local-image');assert.ok(readable.marks.length>0);assert.ok(readable.localLink.startsWith('rgb('))
  assert.deepEqual(await snapshot(),noWrites);await shot('extreme-custom-local-veil0-protected-390');record('PC local material/wall contrast protection applied only to actual complex wallpaper',readable)
- await choose('sideglass','white',async()=>{await p.locator('#appearance-background summary').click();await p.locator('#appearance-restore-background').click()})
+ await choose('white',async()=>{await p.locator('#appearance-background summary').click();await p.locator('#appearance-restore-background').click()})
  await p.waitForFunction(()=>!document.querySelector('[data-aaos-material-guard]')&&!document.documentElement.style.getPropertyValue('--aaos-readable-link-ink'))
  // Real browser quota, not a mocked save API: a separate test-only key fills
  // this isolated origin and is removed after the expected storage failure.
  const beforeQuota=await prefs()
  const quota=await p.evaluate(()=>{let l=0,h=6000000;while(l+1<h){const m=Math.floor((l+h)/2);try{localStorage.setItem('__aaos_qa_quota','x'.repeat(m));l=m}catch{h=m}}localStorage.setItem('__aaos_qa_quota','x'.repeat(l));return l})
  assert.ok(quota>1000000)
- await act('theme');await p.locator('#appearance-style').selectOption('classic-flat');await p.waitForFunction(()=>document.documentElement.dataset.aaosSurfaceStyle==='classic-flat')
- await p.locator('#appearance-save').click();await p.locator('#appearance-error').waitFor({state:'visible'});await p.waitForFunction(()=>document.documentElement.dataset.aaosSurfaceStyle==='sideglass')
+ await act('theme');await p.locator('#appearance-mode').selectOption('black');await p.locator('#appearance-tones summary').click();await p.locator('#appearance-tone-strength').press('End');await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='black'&&document.documentElement.style.getPropertyValue('--aaos-ambient-strength')==='0.25')
+ await p.locator('#appearance-save').click();await p.locator('#appearance-error').waitFor({state:'visible'});await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='white'&&document.documentElement.dataset.aaosSurfaceStyle==='sideglass')
  assert.match(await p.locator('#appearance-error').textContent(),/无法保存外观设置/);assert.deepEqual(await prefs(),beforeQuota);assert.deepEqual(await snapshot(),noWrites)
- assert.equal(await p.locator('#appearance-style').inputValue(),'classic-flat')
- await p.evaluate(()=>localStorage.removeItem('__aaos_qa_quota'));await p.locator('#appearance-save').click();await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.aaosSurfaceStyle==='classic-flat')
+ assert.equal(await p.locator('#appearance-mode').inputValue(),'black');assert.equal(await p.locator('#appearance-tone-strength').inputValue(),'25')
+ await p.evaluate(()=>localStorage.removeItem('__aaos_qa_quota'));await p.locator('#appearance-save').click();await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='black'&&document.documentElement.dataset.aaosSurfaceStyle==='sideglass')
+ assert.equal(JSON.parse((await prefs())['aaos.ui.surface.v1']).tones.black.strength,25)
  record('real browser storage quota denies save, restores saved preview without clearing draft; retry after freeing test-only space succeeds',{bytes:quota})
- await choose('sideglass','white')
+ await choose('white')
 
- await choose('sideglass','system');await p.emulateMedia({colorScheme:'dark'});await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='black');await ready()
+ await choose('system');await p.emulateMedia({colorScheme:'dark'});await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='black');await ready()
  await p.emulateMedia({colorScheme:'light'});await p.waitForFunction(()=>document.documentElement.dataset.aaosTheme==='white');await ready()
  assert.equal((await prefs())['aaos.ui.theme.v1'],'system');assert.deepEqual(await snapshot(),noWrites)
- await choose('sideglass','white')
+ await choose('white')
  await act('collect');await p.locator('#note').fill('未保存的外观切换草稿');await p.locator('#url').fill('https://example.invalid/appearance')
  await p.locator('#files').setInputFiles(join(out,'月球引力与潮汐.srt'))
  await p.evaluate(()=>{globalThis.__draftForm=document.querySelector('#capture');globalThis.__draftFile=document.querySelector('#files').files[0]})
- await choose('classic-flat','black')
+ await choose('black')
  const draft=await p.evaluate(()=>({sameForm:document.querySelector('#capture')===globalThis.__draftForm,sameFile:document.querySelector('#files').files[0]===globalThis.__draftFile,note:document.querySelector('#note').value,url:document.querySelector('#url').value,dirty:!document.querySelector('#capture-draft-status').hidden}))
  assert.deepEqual(draft,{sameForm:true,sameFile:true,note:'未保存的外观切换草稿',url:'https://example.invalid/appearance',dirty:true});assert.deepEqual(await snapshot(),noWrites)
  record('real draft form File identity and notes survive appearance switch; same business seq',draft)
@@ -267,8 +283,8 @@ try{
  const coldPrefs=await prefs();await ctx.close();ctx=null
  await launch('candidate-profile',true);await ready()
  assert.deepEqual(await prefs(),coldPrefs);assert.deepEqual(await snapshot(),noWrites)
- assert.equal(await p.locator('html').getAttribute('data-aaos-surface-style'),'classic-flat')
- await shot('offline-cold-flat-black-390');await act('resume');await p.getByText('原件 · 第 2 / 2 页').waitFor();await shot('offline-reader-flat-black-390')
+ assert.equal(await p.locator('html').getAttribute('data-aaos-surface-style'),'sideglass')
+ await shot('offline-cold-glass-black-390');await act('resume');await p.getByText('原件 · 第 2 / 2 页').waitFor();await shot('offline-reader-glass-black-390')
  await p.getByText('来源、纠错与 AI 使用',{exact:true}).click();const tech=p.locator('summary').filter({hasText:'技术详情（固定来源）'});await tech.waitFor({state:'visible'});assert.equal(await p.getByText(/原件 SHA-256/).first().isVisible(),false);await tech.click();assert.equal(await p.getByText(/原件 SHA-256/).first().isVisible(),true);record('truthful source details progressively reveal exact technical fields, real paper retained')
  const pdf=await p.locator('main canvas').evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {width:c.width,height:c.height,ink:d.some((v,i)=>i%4===0&&v<180)}})
  assert.ok(pdf.width>0&&pdf.height>0&&pdf.ink);record('actual PDF original after cold offline and exact mark',pdf)
@@ -276,8 +292,8 @@ try{
  await close()
  const file=execFileSync(process.execPath,['mobile/server.mjs','--portable'],{cwd:root,encoding:'utf8'}).trim();report.portable={sha256:digest(readFileSync(file)),bytes:readFileSync(file).length}
  await launch('portable-profile',true,pathToFileURL(file).href);await ready()
- await choose('classic-flat','black');await shot('portable-flat-black-390')
- await choose('sideglass','white');await shot('portable-glass-white-390')
+ await choose('black');await shot('portable-glass-black-390')
+ await choose('white');await shot('portable-glass-white-390')
  await p.reload();await ready();assert.equal(await p.locator('html').getAttribute('data-aaos-surface-style'),'sideglass');assert.equal(await p.locator('html').getAttribute('data-aaos-theme'),'white')
  await close()
  assert.deepEqual(report.external,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.http,[])

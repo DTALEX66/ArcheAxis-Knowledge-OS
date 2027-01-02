@@ -120,11 +120,22 @@ export function splitProgressFromWorkerOutput(output: unknown): SplitProgress | 
   };
 }
 
+/** A delivered loss report can contain usable text from an interrupted run.
+ * Alignment only describes the timestamps of the text that was returned. */
+export function partialMediaNotice(output: unknown): string | null {
+  const media = output as { pipeline_state?: unknown; processing_status?: unknown } | undefined;
+  if (media?.pipeline_state === "partial") return "视频处理仅部分完成。请对照原件核对转写和画面识别结果。";
+  if (media?.processing_status === "partial" || splitProgressFromWorkerOutput(output)?.status === "partial") {
+    return "转写仅部分完成。请对照原录音核对缺失的内容。";
+  }
+  return null;
+}
+
 export function describeSplit(progress: SplitProgress): string {
   const { status, expected, present, missing, resumed } = progress;
   const reused = resumed.length ? `，其中本次复用了 ${resumed.length} 段` : "";
   if (status === "complete") return `分段全部完成（${present} / ${expected} 段${reused}）。`;
-  return `分段尚未全部完成（${present} / ${expected} 段${resumed.length ? `，复用了 ${resumed.length} 段` : ""}；未完成段 ${missing.length ? missing.join("、") : "未提供"}）；正文只包含已完成分段，未完成部分没有被省略记录。`;
+  return `分段尚未全部完成（${present} / ${expected} 段${reused}）。未完成的分段编号（从 0 起）为 ${missing.length ? missing.join("、") : "未提供"}。正文可能包含未完成分段的文字，请对照原件核对。`;
 }
 
 export function formatEstimate(milliseconds: number): string {

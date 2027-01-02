@@ -1,0 +1,35 @@
+/* Local proposals remain under the existing modal, including its focus and expiry rules. */
+.aaos-dialog-content.tide-handoff[role=dialog]:not(:has(.handoff-reading)) {
+  width:min(616px, calc(100vw - 32px));
+  padding:clamp(18px,2.1vw,32px);
+  border-radius:24px;
+}
+.aaos-dialog-content.tide-handoff .handoff-content {
+  padding:4px 5px 6px;
+  scrollbar-gutter:stable;
+  scroll-padding-block:8px;
+}
+.tide-handoff .handoff-scope {
+  display:flex; align-items:center; gap:9px; padding:10px 14px;
+  background:var(--ax-hover); border-radius:11px;
+}
+.handoff-scope span { margin-inline-start:auto; color:var(--ax-fg-secondary); font-size:13px; }
+.tide-handoff .handoff-content > details > summary {
+  min-height:36px; line-height:1.5; padding-block:8px;
+  cursor:pointer; box-sizing:border-box;
+}
+.tide-handoff .handoff-content .handoff-preview {
+  padding:18px 20px;
+  border-radius:16px;
+  background:color-mix(in srgb,var(--ax-raised) 80%,transparent);
+  border:1px solid var(--ax-border);
+}
+.tide-handoff .handoff-content .handoff-preview h3 { margin:0 0 12px; font-size:18px; }
+.tide-handoff .handoff-preview p { margin:5px 0; font-size:14px; }
+.tide-handoff .handoff-content .handoff-primary { margin-block:10px 4px; border-radius:10px; }
+.tide-handoff :is(.handoff-content,.handoff-footer) :is(button,summary,textarea):focus-visible {
+  outline:2px solid var(--ax-focus-ring); outline-offset:2px;
+}
+@media(pointer:coarse){
+  .aaos-dialog-content.tide-handoff :is(.handoff-file,.handoff-footer,.handoff-content) :is(button,summary) {min-height:44px}
+}

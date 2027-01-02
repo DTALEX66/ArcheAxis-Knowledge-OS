@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
 import { useAaosTheme } from "../design-system/ThemeProvider";
-import { GlassRangeControl, GlassSegmentedControl } from "../design-system/GlassControls";
+import { GlassRangeControl } from "../design-system/GlassControls";
 import { AdvancedAppearanceControls } from "./AdvancedAppearanceControls";
 import { defaultSurfaceAppearance, neutralTone, toneColor, TONE_LIMITS, type AmbientTone, type SurfaceAppearance } from "../design-system/surfaceAppearance";
 
-const styles = [
-  { id: "sideglass", label: "苹果液态玻璃", description: "以透光材质区分背景、内容和导航。" },
-  { id: "classic-flat", label: "扁平卡片", description: "使用实色卡片和细边界，关闭折射。" }
-] as const;
 const toneFields: readonly [keyof AmbientTone, string, string][] = [
   ["hue", "色调色相", "°"], ["saturation", "色调饱和度", "%"], ["lightness", "色调明度", "%"], ["strength", "色调强度", "%"]
 ];
@@ -36,12 +32,9 @@ export function SurfaceAppearanceEditor({active = true}: {active?: boolean} = {}
   }
   return <section className="surface-appearance-editor" aria-label="界面主题与色调">
     <h4>界面主题</h4>
-    <p>{draft ? "正在预览（未保存）" : "当前已保存设置"} · {styles.find(s => s.id === value.style)?.label}</p>
-    <GlassSegmentedControl ariaLabel="外观风格" className="surface-style-options"
-      options={styles.map(style => ({value:style.id,label:style.label}))}
-      value={value.style} onValueChange={style => change({...value,style})}/>
+    <p>{draft ? "正在预览（未保存）" : "当前已保存设置"} · 苹果液态玻璃</p>
     <ul className="surface-style-descriptions" aria-label="外观风格说明">
-      {styles.map(style => <li key={style.id}><strong>{style.label}：</strong>{style.description}</li>)}
+      <li>以透光材质区分背景、内容和导航；可在玻璃材质中调整透明度与动态。</li>
     </ul>
     <div className="surface-tone-controls">
       <h4>{theme === "white" ? "珍珠白" : "深邃黑"} · 背景环境色调</h4>

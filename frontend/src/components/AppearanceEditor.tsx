@@ -15,18 +15,17 @@ type PickerKey = typeof PALETTE_FIELDS[number][0] | "stop";
 type PickerTarget = { key: PickerKey; label: string; fallback: string; previous: string; previousReset: boolean; wasEditing:boolean; serial: number };
 
 export function AppearanceEditor({active = true}: {active?: boolean} = {}) {
-  const { theme, palette, backgroundRecovered, setPreview, savePalette, surfaceAppearance } = useAaosTheme();
+  const { theme, palette, backgroundRecovered, setPreview, savePalette } = useAaosTheme();
   // Remount the editor when the effective light/dark base changes, not the app.
-  return <PaletteEditor key={theme} active={active} theme={theme} saved={palette} backgroundRecovered={backgroundRecovered} classicFlat={surfaceAppearance.style==="classic-flat"} setPreview={setPreview} savePalette={savePalette} />;
+  return <PaletteEditor key={theme} active={active} theme={theme} saved={palette} backgroundRecovered={backgroundRecovered} setPreview={setPreview} savePalette={savePalette} />;
 }
 
 type Theme = keyof typeof DEFAULT_PALETTES;
-function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat, setPreview, savePalette }: {
+function PaletteEditor({ active, theme, saved, backgroundRecovered, setPreview, savePalette }: {
   active: boolean;
   theme: Theme;
   saved?: Palette;
   backgroundRecovered?: boolean;
-  classicFlat: boolean;
   setPreview: (theme: Theme, palette?: Palette) => void;
   savePalette: (theme: Theme, palette?: Palette) => boolean;
 }) {
@@ -159,7 +158,6 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
           gradientPickerExpanded={pickerOpen&&picker?.key==="stop"}
           onPickGradientStop={event=>showPicker("stop","渐变终点",baseFinish.stop,event)}/>}
         {section==="背景" && <small>复杂背景下，品牌与工作台标题自动保持清晰；正文颜色不变。</small>}
-        {classicFlat && section==="玻璃" && <p>扁平卡片下不启用折射与玻璃光学。这里的参数可保存，切回苹果液态玻璃时恢复。</p>}
         {error && <p className="appearance-warning" role="alert">{error} 暂不应用预览或保存。</p>}
         <div className="appearance-actions">
           <button className="primary" type="button" disabled={!draft||!!error} onClick={() => {

@@ -444,7 +444,11 @@ it("keeps an opened authorization and exact selected asset together, including a
  render(<CanonicalAiAssetsSpace {...props}/>);
  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v2"}));
  const trigger=await screen.findByRole("button",{name:"为当前已采用资产新建授权"});
+ const inspector=screen.getByRole("region",{name:"固定版本与下一步"});
+ expect(within(inspector).getByText("适用范围（记录）：尚未核对固定版授权")).toBeVisible();
+ expect(within(inspector).getByText("下一步：选择已保存授权或另行明确授权")).toBeVisible();
  fireEvent.click(trigger);
+ expect(within(inspector).getByText("适用范围（记录）：授权草稿尚未生效")).toBeVisible();
  const other=await screen.findByRole("button",{name:"asset_other · v3"});
  const fixed=screen.getByRole("region",{name:"固定版本与下一步"});
  const grant=screen.getByRole("region",{name:"固定版授权"});
@@ -663,4 +667,32 @@ it("does not attach a rubric replaced since opening the fixed-version selector",
  expect(screen.queryByRole("button",{name:"使用此准则版本"})).toBeNull();
  expect(screen.queryByLabelText("评审人")).toBeNull();
  expect(bridge.call.mock.calls.some(([op])=>op==="documents_list")).toBe(false);
+});
+
+it("prioritizes asset content and keeps expiry risk visible without showing unavailable membership",async()=>{
+  docs.set("asset_saved",dto("asset_saved",{...asset(),expires_at:0}));
+  render(<CanonicalAiAssetsSpace {...props}/>);await open();
+  const content=screen.getByLabelText("资产内容");
+  const expiry=screen.getByText(/^资产到期时间：.*已到期/);
+  expect(expiry).toBeVisible();
+  expect(content.compareDocumentPosition(expiry)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(expiry.closest("details")).not.toHaveAttribute("open");
+  expect(screen.getByLabelText("资产到期时间（本地时间）")).not.toBeVisible();
+  expect(screen.queryByRole("button",{name:"添加成员版本"})).not.toBeInTheDocument();
+  fireEvent.click(expiry);
+  expect(screen.getByLabelText("资产到期时间（本地时间）")).toBeVisible();
+  expect(parseLocalExpiry((screen.getByLabelText("资产到期时间（本地时间）") as HTMLInputElement).value)).toBe(0);
+  fireEvent.change(screen.getByLabelText("资产类型"),{target:{value:"knowledge_package"}});
+  expect(screen.getByRole("button",{name:"添加成员版本"})).toBeVisible();
+  expect(writes).toEqual([]);
+});
+it("keeps already saved member associations visible without offering inapplicable addition",async()=>{
+  const legacy={...asset(),members:[{document_id:"member_saved",version:1,content_sha256:"b".repeat(64)}]};
+  docs.set("asset_saved",dto("asset_saved",legacy));
+  render(<CanonicalAiAssetsSpace {...props}/>);await open();
+  expect(screen.getByRole("button",{name:"查看成员 1 · v1"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"添加成员版本"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"移除成员 1"}));
+  expect(screen.queryByRole("button",{name:"查看成员 1 · v1"})).not.toBeInTheDocument();
+  expect(writes).toEqual([]);
 });

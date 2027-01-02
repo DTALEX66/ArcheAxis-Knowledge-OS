@@ -97,6 +97,9 @@ DEV_ALLOWED = {"build", "runs", "task-runtime", "candidates", "recovery", "mig",
                # Current DIRECTORY_AUTHORITY.yaml ignored_local_roots. Historical
                # task-runtime/a*/rt* exceptions above remain preservation classes.
                "agents", "leases", "logs", "artifacts",
+               # Reviewed shared project coordination, run receipts and local toolchain state.
+               # They stay Git-ignored; classification never grants cleanup or budget relief.
+               "coordination", "receipts", "toolchains",
                # AGENTS.md: byte-preserved input material; never a relocation candidate.
                "archives",
                # named by a tracked document, so it stays; sanctioned rather than re-flagged forever

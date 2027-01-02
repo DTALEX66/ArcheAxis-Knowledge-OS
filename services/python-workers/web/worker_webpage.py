@@ -25,12 +25,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import io
 import ipaddress
 import json
 import os
 import socket
 import sys
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -67,9 +67,8 @@ def public_addresses(host: str, resolver=None) -> list[str]:
 
     A hostname that resolves partly to an internal address is refused as well: picking the
     convenient answer would be the same mistake with extra steps. A literal IP address is
-    judged directly. Note the limit honestly - the address is checked when it is resolved, so
-    an authoritative name that answers differently between the check and the connection
-    (DNS rebinding) is not defeated here; egress policy at the network layer is that boundary.
+    judged directly. This helper is a browser pre/post observation, not a pinned transport. The raw fetch
+    uses SafeHTTP. Browser navigation still needs an independent egress boundary.
     """
     if not host:
         raise ValueError("a URL without a host cannot be checked")
@@ -97,27 +96,53 @@ def public_addresses(host: str, resolver=None) -> list[str]:
     return answers
 
 
-class _GuardedRedirects(urllib.request.HTTPRedirectHandler):
-    """Re-apply the address policy to every redirect target.
-
-    urllib follows redirects by itself, so without this a public page could hand the worker an
-    internal URL and the policy would have inspected only the first one.
-    """
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        target = urlparse(newurl)
-        if target.scheme.lower() not in ("http", "https"):
-            raise ValueError(f"refused redirect to unsupported scheme: {newurl[:120]}")
-        public_addresses(target.hostname or "")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-OPENER = urllib.request.build_opener(_GuardedRedirects)
+def _http_module():
+    """Load the existing bounded transport in both source and staged worker layouts."""
+    here = Path(__file__).resolve()
+    candidates = [here.parents[2] / "shared/safe_http.py", here.parents[3] / "shared/safe_http.py"]
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None:
+        raise RuntimeError("public_http_unavailable")
+    spec = importlib.util.spec_from_file_location("webpage_safe_http", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("public_http_unavailable")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
-def checked_open(request, timeout: float):
-    """Open a prepared request through the guarded opener."""
-    return OPENER.open(request, timeout=timeout)
+http = _http_module()
+
+
+def _raw_original_policy():
+    # The existing snapshot lane preserves uninterpreted raw bodies, including
+    # non-HTML media types; downstream extraction still decides what is supported.
+    # Only this lane opts out of response MIME filtering, not the transport policy.
+    return http.SafeHTTPPolicy(timeout=TIMEOUT_S, max_bytes=MAX_BYTES,
+                               max_redirects=MAX_REDIRECTS,
+                               allow_raw_original_content_type=True)
+
+
+class _RawOriginalResponse(io.BytesIO):
+    """Compatibility stream over bytes already bounded by the pinned transport."""
+    def __init__(self, response):
+        super().__init__(response.body)
+        self.status = response.status
+        self.headers = {"Content-Type": response.headers.get("content-type", "")}
+        self._url = response.url
+
+    def geturl(self):
+        return self._url
+
+
+def checked_open(url: str, timeout: float):
+    """Read exactly one raw original through the project-pinned transport."""
+    policy = _raw_original_policy()
+    if timeout != policy.timeout:
+        raise ValueError("unexpected raw capture timeout")
+    response = http.fetch(url, policy=policy, headers={"User-Agent": USER_AGENT})
+    return _RawOriginalResponse(response)
 
 
 def probe() -> dict:
@@ -160,16 +185,14 @@ def fetch(url: str, out_dir: Path) -> dict:
     parts = urlparse(url)
     if parts.scheme.lower() not in ("http", "https"):
         raise ValueError(f"unsupported URL scheme (http/https only): {url[:80]}")
-    # the policy runs before any packet leaves: an internal host is refused by address, not by name
-    public_addresses(parts.hostname or "")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    # SafeHTTP validates every resolved address and pins the selected IP at each hop.
     final_url = url
     status = 0
     snapshot: bytes | None = None
     content_type = ""
     error_record: str | None = None
     try:
-        with checked_open(request, TIMEOUT_S) as response:
+        with checked_open(url, TIMEOUT_S) as response:
             final_url = response.geturl()
             status = response.status
             content_type = response.headers.get("Content-Type", "")
@@ -197,7 +220,7 @@ def fetch(url: str, out_dir: Path) -> dict:
     if snapshot is not None:
         snapshot_path = out_dir / "snapshot.html"
         snapshot_path.write_bytes(snapshot)
-        snapshot_sha = _sha256(snapshot_path)
+        snapshot_sha = hashlib.sha256(snapshot).hexdigest()
         snapshot_bytes = len(snapshot)
     else:
         snapshot_path = None
@@ -342,9 +365,8 @@ def scroll_to_bottom(page, scroll_limit: int) -> dict:
 def render(url: str, out_dir: Path, *, scroll_limit: int = RENDER_SCROLL_LIMIT) -> dict:
     """Fetch the served bytes, then read the page again through a local browser.
 
-    The address policy runs three times on purpose: before the fetch, before the browser
-    navigates, and on the URL the browser actually landed on. A redirect can move a page from an
-    allowed host to a forbidden one, and a browser follows redirects without asking this worker.
+    The raw fetch pins the resolved address. Browser pre/post observations are not transport
+    enforcement: browser redirects, subresources and DNS require an independent egress boundary.
     """
     served = fetch(url, out_dir)
     parts = urlparse(url)
@@ -355,14 +377,33 @@ def render(url: str, out_dir: Path, *, scroll_limit: int = RENDER_SCROLL_LIMIT) 
     session, browser = _browser()
     try:
         page = browser.new_page(user_agent=USER_AGENT)
-        page.goto(url, timeout=RENDER_NAV_TIMEOUT_MS, wait_until="load")
-        landed = urlparse(page.url)
+        navigation = page.goto(url, timeout=RENDER_NAV_TIMEOUT_MS, wait_until="load")
+        navigation_url = page.url
+        landed = urlparse(navigation_url)
         if landed.hostname != landing.hostname:
             public_addresses(landed.hostname or "")
         coverage = scroll_to_bottom(page, scroll_limit)
+        rendered_url = page.url
+        final_landing = urlparse(rendered_url)
+        if final_landing.scheme.lower() not in ("http", "https") or not final_landing.hostname:
+            raise ValueError("rendered document has no HTTP(S) source URL")
+        if final_landing.hostname != landed.hostname:
+            public_addresses(final_landing.hostname)
         title = page.title()
         text = page.inner_text("body")
         dom = page.content()
+        if page.url != rendered_url:
+            raise RuntimeError("browser URL changed while capturing the rendered document")
+        # A navigation response is not the served snapshot's HTTP response. It
+        # applies only to the observed navigation URL, not a later JS redirect.
+        observed_status = getattr(navigation, "status", None)
+        navigation_status = (
+            observed_status
+            if getattr(navigation, "url", None) == rendered_url == navigation_url
+            and type(observed_status) is int and 100 <= observed_status <= 599
+            else None
+        )
+        rendered_at = datetime.now(timezone.utc).isoformat()
         browser_version = browser.version
     finally:
         browser.close()
@@ -377,8 +418,7 @@ def render(url: str, out_dir: Path, *, scroll_limit: int = RENDER_SCROLL_LIMIT) 
     text_path = out_dir / "rendered-text.txt"
     rendered_path.write_bytes(body)
     text_path.write_text(text, encoding="utf-8")
-    rendered_sha = _sha256(rendered_path)
-    rendered_at = datetime.now(timezone.utc).isoformat()
+    rendered_sha = hashlib.sha256(body).hexdigest()
     difference = {
         "served_bytes": served["snapshot"]["bytes"],
         "rendered_bytes": len(body),
@@ -404,6 +444,8 @@ def render(url: str, out_dir: Path, *, scroll_limit: int = RENDER_SCROLL_LIMIT) 
             "path": str(rendered_path),
             "text_path": str(text_path),
             "sha256": rendered_sha,
+            "final_url": rendered_url,
+            "navigation_http_status": navigation_status,
             "bytes": len(body),
             "text_chars": len(text),
             "rendered_at": rendered_at,

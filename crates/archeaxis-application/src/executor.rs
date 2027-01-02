@@ -1427,11 +1427,7 @@ impl Executor {
                 Ok(())
             }
             Err(error) => {
-                let state = match error {
-                    Failure::Cancelled => "cancelled",
-                    Failure::Rejected(_) => "rejected",
-                    _ => "failed",
-                };
+                let state = error.terminal_state();
                 let message = error.message();
                 let stored = message.clone();
                 self.store
@@ -1450,13 +1446,27 @@ enum Failure {
     Timeout,
     Failed(String),
     Rejected(String),
+    CleanupIncomplete(Option<Box<Failure>>),
 }
 impl Failure {
+    fn terminal_state(&self) -> &'static str {
+        match self {
+            Self::Cancelled => "cancelled",
+            Self::Rejected(_) => "rejected",
+            Self::CleanupIncomplete(Some(prior)) => prior.terminal_state(),
+            _ => "failed",
+        }
+    }
+
     fn message(&self) -> String {
         match self {
             Self::Cancelled => "owner cancelled worker".into(),
             Self::Timeout => "worker execution deadline exceeded".into(),
             Self::Failed(s) | Self::Rejected(s) => s.clone(),
+            Self::CleanupIncomplete(Some(prior)) => {
+                format!("{}; worker pipe cleanup incomplete", prior.message())
+            }
+            Self::CleanupIncomplete(None) => "worker pipe cleanup incomplete".into(),
         }
     }
 }
@@ -1479,6 +1489,113 @@ impl Drop for OwnedChild {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+    }
+}
+
+/// Drain normally before joining. An inherited pipe can outlive the direct child;
+/// on Windows cancel both pending pipe I/O and synchronous thread-local reads.
+/// A forced or incomplete drain must not qualify a successful worker receipt.
+fn finish_worker_pipe_tasks<const N: usize>(
+    tasks: [thread::JoinHandle<()>; N],
+    natural_timeout: Duration,
+    #[cfg(windows)] pipes: &[std::os::windows::io::OwnedHandle],
+) -> bool {
+    let wait = |timeout: Duration| {
+        let deadline = Instant::now() + timeout;
+        while !tasks.iter().all(|task| task.is_finished()) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        tasks.iter().all(|task| task.is_finished())
+    };
+    let drained = wait(natural_timeout);
+    if !drained {
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn CancelSynchronousIo(thread: *mut std::ffi::c_void) -> i32;
+                fn CancelIoEx(file: *mut std::ffi::c_void, overlapped: *mut std::ffi::c_void) -> i32;
+            }
+            // Rust can wait for overlapped pipe reads. A thread-local synchronous
+            // cancellation alone cannot wake those. As in derived::inventory,
+            // hold duplicates of only this attempt's read handles through drain.
+            for pipe in pipes {
+                unsafe {
+                    CancelIoEx(pipe.as_raw_handle(), std::ptr::null_mut());
+                }
+            }
+            for task in &tasks {
+                if !task.is_finished() {
+                    unsafe {
+                        CancelSynchronousIo(task.as_raw_handle());
+                    }
+                }
+            }
+            let _ = wait(Duration::from_millis(200));
+        }
+    }
+    let mut joined = true;
+    for task in tasks {
+        if task.is_finished() {
+            joined &= task.join().is_ok();
+        } else {
+            joined = false;
+        }
+    }
+    drained && joined
+}
+
+#[cfg(test)]
+mod worker_pipe_cleanup_tests {
+    use super::*;
+
+    #[test]
+    fn finished_readers_join_without_forcing() {
+        let (send, receive) = mpsc::channel();
+        let finished = thread::spawn(move || { let _ = send.send(()); });
+        receive.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert!(finish_worker_pipe_tasks(
+            [finished],
+            Duration::from_secs(1),
+            #[cfg(windows)]
+            &[],
+        ));
+    }
+
+    #[test]
+    fn unfinished_reader_does_not_block_cleanup_or_qualify_success() {
+        let (release, wait) = mpsc::channel::<()>();
+        let (finished, observe) = mpsc::channel();
+        let pending = thread::spawn(move || {
+            let _ = wait.recv_timeout(Duration::from_secs(3));
+            let _ = finished.send(());
+        });
+        assert!(!finish_worker_pipe_tasks(
+            [pending],
+            Duration::ZERO,
+            #[cfg(windows)]
+            &[],
+        ));
+        release.send(()).unwrap();
+        observe.recv_timeout(Duration::from_secs(1)).unwrap();
+    }
+
+    #[test]
+    fn incomplete_cleanup_is_visible_without_changing_terminal_classification() {
+        for (prior, expected_state, expected_reason) in [
+            (Failure::Cancelled, "cancelled", "owner cancelled worker"),
+            (Failure::Timeout, "failed", "worker execution deadline exceeded"),
+            (Failure::Rejected("rejected receipt".into()), "rejected", "rejected receipt"),
+            (Failure::Failed("bad frame".into()), "failed", "bad frame"),
+        ] {
+            let failure = Failure::CleanupIncomplete(Some(Box::new(prior)));
+            assert_eq!(failure.terminal_state(), expected_state);
+            assert_eq!(failure.message(), format!("{expected_reason}; worker pipe cleanup incomplete"));
+        }
+        let failure = Failure::CleanupIncomplete(None);
+        assert_eq!(failure.terminal_state(), "failed");
+        assert_eq!(failure.message(), "worker pipe cleanup incomplete");
     }
 }
 
@@ -1615,6 +1732,14 @@ fn run_worker(
     let mut child = OwnedChild(command.spawn()?);
     let mut stdout = child.0.stdout.take().unwrap();
     let mut stderr = child.0.stderr.take().unwrap();
+    #[cfg(windows)]
+    let cancel_handles = {
+        use std::os::windows::io::AsHandle;
+        [
+            stdout.as_handle().try_clone_to_owned()?,
+            stderr.as_handle().try_clone_to_owned()?,
+        ]
+    };
     let (send, receive) = mpsc::channel();
     let reader = thread::spawn(move || {
         let mut pending = Vec::new();
@@ -1778,11 +1903,19 @@ fn run_worker(
         }
         Ok((response, payloads))
     })();
-    // Only this direct, stdlib-only text child is owned. Descendant process-tree
-    // resource control is required before enabling OCR/media workers here.
+    // The direct child is owned, but its descendants may retain inherited pipes.
+    // Keep the normal stderr tail; do not let a reader outlive the cleanup bound
+    // while the owning job waits indefinitely, or report successful output after
+    // an unverified drain. A cancellation/rejection retains its existing state.
     drop(child);
-    let _ = reader.join();
-    let _ = err_reader.join();
+    if !finish_worker_pipe_tasks(
+        [reader, err_reader],
+        Duration::from_secs(1),
+        #[cfg(windows)]
+        &cancel_handles,
+    ) {
+        return Err(Failure::CleanupIncomplete(outcome.err().map(Box::new)));
+    }
     let stderr = err_receive.try_recv().unwrap_or_default();
     match outcome {
         Ok((mut response, payloads)) => {

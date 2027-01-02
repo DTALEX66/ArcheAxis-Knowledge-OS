@@ -586,3 +586,121 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media(prefers-reduced-motion:reduce) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-knowledge-sidebar="true"] {transition-property:none}
 }
+
+
+/* V0.1.1 final rail: actual controls and the existing portal carrier, not a
+   replica route tree. The chrome owns one fixed footer and a bounded
+   directory viewport. These sizes are the approved 1280 and 1920 redlines. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+  --knowledge-primary-height:32px;
+  --knowledge-primary-gap:2px;
+  --knowledge-directory-row:28px;
+  --knowledge-directory-deep-row:26px;
+  --knowledge-logo-block:64px;
+  --knowledge-logo-art:40px;
+  --knowledge-logo-after:7px;
+  --knowledge-rail-bottom:11px;
+  & .fusion-knowledge-sidebar {
+    & .knowledge-brand-row { flex:0 0 var(--knowledge-logo-block);height:var(--knowledge-logo-block);margin:0 0 var(--knowledge-logo-after);gap:0 }
+    & .knowledge-brand-row > .fusion-brand { flex:1 1 auto;width:100%;height:100%;min-height:0;min-width:0;margin:0;overflow:visible }
+    & .knowledge-brand-row > .fusion-brand .fusion-brand-art { width:100%;height:var(--knowledge-logo-art);flex:1 1 auto;max-width:100%;overflow:visible }
+    & .knowledge-brand-row > .fusion-brand .aaos-brand-mark { width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center }
+    & .knowledge-primary-list {gap:var(--knowledge-primary-gap);flex:0 0 auto}
+    & .knowledge-primary-list > :is(button,section) {min-height:var(--knowledge-primary-height);height:auto;}
+    & .knowledge-primary-list button,
+    & .knowledge-rail-utilities > button {
+      min-height:var(--knowledge-primary-height);height:var(--knowledge-primary-height);width:100%;
+      box-sizing:border-box;flex:0 0 auto;padding-inline:11px;font-size:14px;gap:10px;
+    }
+    & .knowledge-primary-list > section > button {max-width:none;margin:0;}
+    & .knowledge-rail-scroll {overflow:hidden;}
+    & .knowledge-directory-frame {position:relative;display:flex;flex:1 1 0;min-height:0;min-width:0;}
+    & .knowledge-directory-viewport {flex:1 1 0;min-width:0;min-height:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-block:14px;}
+    & .knowledge-directory-content {min-width:0;}
+    & .fusion-sidebar-context {overflow:visible;max-height:none;min-height:0;margin:10px 0 3px;padding:6px 0 0;}
+    & .knowledge-directory-scroll-hint {position:absolute;inset-inline:0;z-index:2;pointer-events:none;text-align:center;font-size:10px;line-height:14px;color:var(--commercial-fg);background:var(--commercial-panel);border-radius:4px;}
+    & .knowledge-directory-scroll-hint[data-edge=above] {inset-block-start:0;}
+    & .knowledge-directory-scroll-hint[data-edge=below] {inset-block-end:0;}
+    & .knowledge-directory-scroll-hint[hidden] {display:none!important;}
+    & .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr) var(--knowledge-primary-height);grid-template-rows:repeat(3,var(--knowledge-primary-height));gap:var(--knowledge-primary-gap);padding-top:7px;flex:0 0 auto;}
+    & .knowledge-rail-utilities > .fusion-navigation-trigger {grid-column:1/-1;grid-row:1;}
+    & .knowledge-rail-utilities > .knowledge-rail-help {grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:flex-start;border:0;background:transparent;box-shadow:none;text-align:left;color:var(--commercial-fg);border-radius:8px;}
+    & .knowledge-rail-help kbd {margin-inline-start:auto;font-size:11px;line-height:1.2;color:var(--workspace-muted);}
+    & .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:3;}
+    & .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:2;grid-row:3;width:100%;height:var(--knowledge-primary-height);min-height:var(--knowledge-primary-height);padding:0;justify-content:center;}
+    & .knowledge-rail-help:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:-2px;}
+    & .knowledge-current-directory :is(.aaos-rail-item,[role=tab]) {min-height:var(--knowledge-directory-row);height:auto;padding-block:3px;}
+    & .knowledge-current-directory .aaos-rail-subdrawer :is(.aaos-rail-item,[role=tab]) {min-height:var(--knowledge-directory-deep-row);}
+    & .knowledge-current-directory :is(.aaos-rail-primary,.aaos-rail-subdrawer,.aaos-rail-list,.aaos-rail-group) {gap:2px;}
+  }
+  &:not([data-knowledge-rail-collapsed="true"]) .knowledge-brand-row > .fusion-brand {height:100%;min-height:0;margin:0;}
+  &:not([data-knowledge-rail-collapsed="true"]) .knowledge-brand-row > .fusion-brand .fusion-brand-art {height:var(--knowledge-logo-art);}
+  &[data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {
+    & .knowledge-brand-row {flex-direction:row;gap:0;margin:0 0 var(--knowledge-logo-after);}
+    & .knowledge-brand-row > .fusion-brand {flex:1 1 auto;min-height:0;height:100%;margin:0;}
+    & .knowledge-brand-row > .fusion-brand .fusion-brand-art {flex:1 1 auto;width:100%;height:var(--knowledge-logo-art);}
+    & .knowledge-primary-list button,& .knowledge-rail-utilities > button {justify-content:center;padding:0;gap:0;}
+    /* Keep the collaboration trigger's real text accessible when its visual
+       label is folded. It has no duplicate aria-label or substitute action. */
+    & .knowledge-primary-list button > span {display:block;position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+    & .knowledge-rail-help kbd {display:none;}
+    & .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,var(--knowledge-primary-height));}
+    & .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:1;grid-row:3;height:var(--knowledge-primary-height);min-height:var(--knowledge-primary-height);}
+    & .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:4;}
+  }
+}
+@media (min-width:1100px) and (min-height:650px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+    --knowledge-sidebar-width:208px;--knowledge-shell-gap:16px;--knowledge-chrome-height:72px;
+    --knowledge-shell-column-gap:12px;--knowledge-shell-radius:15px;
+    grid-template-columns:var(--knowledge-sidebar-width) minmax(0,1fr);
+    grid-template-rows:var(--knowledge-chrome-height) minmax(0,1fr);
+    gap:0 var(--knowledge-shell-column-gap);padding:var(--knowledge-shell-gap);
+    box-sizing:border-box;
+    & .fusion-knowledge-sidebar {padding:0 11px var(--knowledge-rail-bottom);box-sizing:border-box;}
+    &[data-knowledge-rail-collapsed="true"] {--knowledge-sidebar-width:72px;}
+    &[data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {padding:0 9px var(--knowledge-rail-bottom);}
+  }
+}
+@media (min-width:1600px) and (min-height:650px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+    --knowledge-sidebar-width:240px;--knowledge-shell-gap:24px;--knowledge-chrome-height:84px;--knowledge-shell-column-gap:24px;
+    --knowledge-primary-height:36px;--knowledge-directory-row:30px;--knowledge-directory-deep-row:28px;
+    --knowledge-logo-block:80px;--knowledge-logo-art:48px;--knowledge-logo-after:9px;--knowledge-rail-bottom:17px;
+    & .fusion-knowledge-sidebar .knowledge-primary-list button,
+    & .fusion-knowledge-sidebar .knowledge-rail-utilities > button {font-size:15px;}
+    &[data-knowledge-rail-collapsed="true"] {--knowledge-sidebar-width:80px;--knowledge-shell-column-gap:16px;}
+  }
+}
+/* One translucent pane per sibling surface. Only glass appearance is
+   affected. The desktop well is a lightweight backdrop, not another
+   blurred glass over the actual business frames; explicit flat/solid and
+   unknown/reduced-transparency branches continue using their old material. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+    & .fusion-knowledge-sidebar {
+      background:linear-gradient(139deg,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-a,79%),transparent) 0%,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-b,53%),transparent) 38%,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-c,53%),transparent) 65%,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-d,69%),transparent) 100%);
+      backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(118%);
+      border-color:var(--sideglass-edge);
+      box-shadow:var(--sideglass-directional-shadow);
+    }
+    & > .app-body {background:color-mix(in srgb,var(--aaos-background) 28%,transparent);backdrop-filter:none;box-shadow:none;}
+    & .space-view[data-space-page] {
+      --sideglass-backplate-tint:linear-gradient(139deg,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-a,79%),transparent) 0%,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-b,53%),transparent) 38%,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-c,53%),transparent) 65%,
+        color-mix(in srgb,var(--commercial-panel) var(--sideglass-pane-d,69%),transparent) 100%);
+    }
+  }
+  html[data-aaos-theme="black"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+    & .fusion-knowledge-sidebar {backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(112%);}
+    & > .app-body {background:color-mix(in srgb,var(--aaos-background) 38%,transparent);}
+  }
+}

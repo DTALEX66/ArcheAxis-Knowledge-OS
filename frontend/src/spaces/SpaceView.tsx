@@ -1,4 +1,6 @@
 import { AaosButton } from "../design-system/AaosPrimitives";
+import { useReadingPlaceSession } from "../presentation/useCoreReadingPlace";
+import { explicitDocumentTarget, explicitReaderTarget } from "../presentation/readerView";
 import { GuidePractice } from "../components/GuidePractice";
 import type { PracticeVisit } from "../presentation/guideProgress";
 import {CanonicalControlledAiSpace} from "./CanonicalControlledAiSpace";
@@ -182,17 +184,25 @@ export function SpaceView({
   };
   // Keep the row's identity through the same guarded transition as ordinary edits.
   // Only P03 can verify the current content after the user accepts the navigation.
+  const readingSession=useReadingPlaceSession();
   const openListedDocument=onOpenDocument && ((row:DocumentSnapshotDto,trigger?:HTMLButtonElement)=>{
     const {document_id,version,content_sha256}=row;
-    onOpenDocument(document_id,trigger,sourceTarget?()=>setSourceTarget(undefined):undefined,{document_id,version,content_sha256});
+    const pin={document_id,version,content_sha256};
+    onOpenDocument(document_id,trigger,sourceTarget?()=>setSourceTarget(undefined):undefined,
+      sourceVisitActive ? explicitDocumentTarget(pin,content_sha256,readingSession) : pin);
   });
   const readSourceJourney=(target:SourceJourneyTarget)=>{
     if(!onOpenPage)return false;
+    // Only an explicit reader handoff carries intent. A retained target or an
+    // import result alone cannot count as a visit to the original.
+    const request=sourceVisitActive && !target.folder_member && !target.extracted &&
+      (uiPageId==="01" || uiPageId==="02" || uiPageId==="03" || uiPageId==="16")
+      ? explicitReaderTarget(target,readingSession) : target;
     // The shell commits the exact target only after accepting the transition.
     let applied=false;
     const token=routeVisit.current.token;
     const stillCurrent=target.courseOrigin ? ()=>routeVisit.current.token===token&&routeVisit.current.active&&routeVisit.current.page==="07" : undefined;
-    const accepted=()=>{if(stillCurrent&&!stillCurrent())return;applied=true;setSourceTarget(target);setCandidateTarget(undefined);};
+    const accepted=()=>{if(stillCurrent&&!stillCurrent())return;applied=true;setSourceTarget(request);setCandidateTarget(undefined);};
     const result=stillCurrent ? onOpenPage("03",false,accepted,stillCurrent) : onOpenPage("03",false,accepted);
     if(!applied && result!=="pending" && result!==false)accepted();
     return result!==false;

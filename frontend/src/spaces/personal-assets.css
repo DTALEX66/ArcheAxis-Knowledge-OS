@@ -140,11 +140,16 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
     background:none;color:inherit;border:0;box-shadow:none;text-align:start;
   }
   & .resource-list .resource-open {padding:6px 12px;min-height:48px}
-  & .resource-grid .resource-open {padding:12px}
+  & .resource-grid .resource-open {padding:0;white-space:normal}
   & .resource-card .resource-star {
     padding:0;color:var(--res-muted);border-radius:50%;
     &:is(:hover,:focus-visible) {background:var(--res-choice);color:var(--aaos-text)}
     &[aria-pressed=true] {color:var(--commercial-link)}
+  }
+  & .resource-grid .resource-card .resource-star {
+    background:color-mix(in srgb,var(--aaos-surface) 94%,transparent);
+    border:1px solid var(--res-line);border-radius:10px;
+    &:is(:hover,:focus-visible) {background:var(--res-choice)}
   }
   & .resource-mode {
     align-self:center;padding:3px;gap:2px;box-shadow:none;border:1px solid var(--res-line);
@@ -351,4 +356,146 @@ html[data-aaos-theme] .aaos-dialog-content.resource-fullscreen {
   & summary {cursor:pointer;padding-block:8px}
   & code {font-size:var(--ax-text-caption);user-select:text}
   & .record-actions {display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-block-start:16px}
+}
+
+/* P23 keeps browsing controls with the title and the live collection below.
+   Cards only expose returned, readable summaries. No background file fetches. */
+.personal-assets .resource-view-actions,
+.personal-assets .resource-view-actions .resource-mode,
+.personal-assets .resource-library-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+.personal-assets .resource-view-actions {gap: 10px; flex-wrap: wrap; justify-content: flex-end}
+.personal-assets .resource-view-actions :is(.resource-mode, .resource-scale) {flex: none}
+.personal-assets .resource-view-actions .resource-mode,
+.personal-assets .resource-library-tabs {
+  border-radius: 11px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--aaos-text) 6%,transparent);
+  box-shadow: inset 0 0 0 1px var(--res-line);
+}
+.personal-assets .resource-view-actions .resource-mode button,
+.personal-assets .resource-work .resource-tools .resource-library-tabs button {
+  line-height: 1.35;
+  padding: 5px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 36px;
+  white-space: nowrap;
+  color: var(--res-muted);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: var(--ax-text-ui);
+  box-shadow: none;
+  border-radius: 8px;
+}
+.personal-assets .resource-view-actions .resource-mode button[aria-pressed=true],
+.personal-assets .resource-work .resource-tools .resource-library-tabs button[aria-pressed=true] {
+  background: var(--aaos-surface);
+  color: var(--aaos-text);
+  border-color: var(--res-line);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
+}
+.personal-assets .resource-library-tabs button:hover {text-decoration: underline; text-underline-offset: 4px}
+.personal-assets .resource-view-actions .resource-batch-toggle[aria-pressed=true],
+.personal-assets .resource-view-actions .resource-mode button:hover {background: var(--res-choice); color: var(--commercial-link)}
+.personal-assets .resource-view-actions .resource-icon {padding-inline: 10px}
+.personal-assets .resource-work .resource-tools {gap: 10px; flex-wrap: wrap; align-items: center}
+.personal-assets .resource-tools .resource-search {min-width: min(100%,160px); flex: 1 1 184px}
+.personal-assets .resource-work .resource-tools .aaos-choice {max-width: min(140px,100%)}
+.personal-assets .resource-tools .resource-filter-button {order: 2}
+.personal-assets .resource-tools .resource-grouping {order: 1}
+.personal-assets .resource-scroll .resource-grid {gap: 16px}
+.personal-assets .resource-grid .resource-card {overflow:hidden; border-radius:16px}
+.personal-assets .resource-work .resource-grid .resource-card .resource-open {
+  display:grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto auto;
+  align-content: start;
+  padding: 0;
+  gap: 0;
+  border-radius: inherit;
+}
+.personal-assets .resource-grid .resource-card .resource-open:focus-visible {outline-offset:-3px}
+.personal-assets .resource-work .resource-grid .resource-glyph {
+  --tile-accent: #5074c5;
+  grid-template-columns:minmax(0,1fr);
+  block-size: clamp(98px, calc(var(--resource-tile) * .74), 214px);
+  border-radius: 0;
+  color: var(--commercial-link);
+  background: color-mix(in srgb, var(--tile-accent) 13%, var(--aaos-surface));
+  overflow: hidden;
+  position: relative;
+  min-inline-size:0;
+}
+.personal-assets .resource-work .resource-grid .resource-glyph[data-library=learning] {--tile-accent: #c28735}
+.personal-assets .resource-work .resource-grid .resource-glyph[data-library=research] {--tile-accent: #289888}
+.personal-assets .resource-work .resource-grid .resource-glyph[data-library=ai] {--tile-accent: #885ec1}
+.personal-assets .resource-page-sample {
+  align-self: start;
+  min-inline-size: 0;
+  white-space: normal;
+  text-align: start;
+  inline-size: 80%;
+  margin-block-start: 16px;
+  transform: rotate(-3deg);
+  color: var(--aaos-text);
+  background: var(--aaos-surface);
+  border: 1px solid var(--res-line);
+  border-radius: 8px;
+  padding: 14px 15px 34px;
+  font-size: 12px;
+  line-height: 1.75;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 7%);
+  overflow-wrap:anywhere;
+}
+.personal-assets .resource-page-sample b {display:block; margin-block-end:4px}
+.personal-assets .resource-grid .resource-name {padding: 12px 14px 13px}
+.personal-assets .resource-work .resource-grid .resource-name :is(strong, small) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.personal-assets .resource-grid .resource-card :is(.resource-library,.resource-status,.resource-date) {
+  position:absolute;
+  width:1px;
+  height:1px;
+  clip-path:inset(50%);
+  overflow:hidden;
+}
+.personal-assets .resource-work .resource-grid .resource-card .resource-star {
+  inset-block-start:8px;
+  inset-inline-end:8px;
+  margin:0;
+  z-index:1;
+}
+.personal-assets .resource-work .resource-grid .resource-card .resource-star[aria-pressed=true] {color:var(--commercial-link)}
+@container (max-width: 1140px) {
+  .personal-assets .resource-tools .resource-grouping span {display:none}
+  .personal-assets .resource-work .resource-tools .resource-grouping {padding-inline:10px}
+  .personal-assets .resource-work .resource-tools .resource-library-tabs button {padding-inline:9px}
+}
+@container (max-width: 840px) {
+  .personal-assets .resource-work .resource-library-tabs {flex-wrap:wrap}
+  .personal-assets .resource-work .resource-tools {gap:6px}
+  .personal-assets .resource-work .resource-tools .resource-search {flex-basis:40%}
+}
+@media (any-pointer:coarse) {
+  .personal-assets :is(.resource-tools,.resource-view-actions,.resource-grid) button,
+  .personal-assets .resource-view-actions .resource-mode button,
+  .personal-assets .resource-work .resource-tools .resource-library-tabs button,
+  .personal-assets .resource-work .resource-grid .resource-card .resource-star {
+    min-width:44px;
+    min-height:44px;
+  }
+}
+@media (forced-colors:active) {
+  .personal-assets .resource-work .resource-library-tabs button[aria-pressed=true],
+  .personal-assets .resource-view-actions .resource-mode button[aria-pressed=true] {outline:2px solid Highlight}
 }

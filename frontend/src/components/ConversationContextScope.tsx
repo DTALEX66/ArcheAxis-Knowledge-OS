@@ -34,8 +34,17 @@ function materialScope(plan:ConversationPlanDto) {
   return "材料范围待核对";
 }
 
+/** Concise scope from the same frozen proof as the full explanation. Never infer a grant from the model or an unconfirmed plan. */
+export function conversationScopeSummary(preview:ConversationPreviewDto):string {
+  if (!recognisedPlan(preview)) return "本次权限范围待核对";
+  const plan=preview.plan;
+  const destination=plan.destination==="LOCAL_LOOPBACK_ONLY"?"本机服务":plan.destination==="PRIVATE_NETWORK"?"自建网络":plan.destination==="PUBLIC_HTTPS"?"公网服务":"目的地待核对";
+  const consent=plan.destination==="LOCAL_LOOPBACK_ONLY"?"未授权外发":plan.destination==="PRIVATE_NETWORK"||plan.destination==="PUBLIC_HTTPS"?"本次外发待确认":"外发范围待核对";
+  return `${destination} · ${materialScope(plan)} · ${consent}`;
+}
+
 /** Read-only, opt-in explanation of the exact preview. No additional Core read, grant or model request. */
-export function ConversationContextScope({preview}:{preview:ConversationPreviewDto}){
+export function ConversationContextScope({preview,inline=false}:{preview:ConversationPreviewDto;inline?:boolean}){
   const [expanded,setExpanded]=useState(false);
   const plan=preview.plan,recognised=recognisedPlan(preview);
   const memory=recognised?frozenMemory(plan):null;
@@ -43,9 +52,8 @@ export function ConversationContextScope({preview}:{preview:ConversationPreviewD
   const memoryLabel=memory?(memory.enabled?`记忆 ${memory.approved_memories.length} 条`:"记忆已停用"):"记忆范围待核对";
   const policy=recognised && plan.request.purpose==="companion" && plan.answer_policy==="companion_general"?"一般陪伴 · 候选回答":
     recognised && plan.request.purpose==="material_learning" && plan.answer_policy==="grounded"?"材料学习 · 候选回答":"回答策略待核对";
-  return <details className="frozen-request-summary" aria-label="会话冻结上下文" onToggle={event=>setExpanded(event.currentTarget.open)}>
-    <summary>本次上下文 · {memoryLabel}</summary>
-    {expanded && <>
+  const explanation=<>
+
       <dl>
         <dt>材料</dt><dd>{material}</dd>
         <dt>会话历史</dt><dd>{recognised?"至多此前 8 次请求，仅作为上下文。":"历史范围待核对"}</dd>
@@ -59,6 +67,9 @@ export function ConversationContextScope({preview}:{preview:ConversationPreviewD
         {memory.approved_memories.length>0&&<ul aria-label="本次获准记忆">{memory.approved_memories.map(row=><li key={row.id}><p>{row.text}</p><small>来源：{row.provenance}</small></li>)}</ul>}
       </>}
       <small>仅展示本次冻结预览。更改档案后需重新预览，执行时由 Core 再次核对。</small>
-    </>}
+    </>;
+  if(inline)return <section className="frozen-request-summary" aria-label="会话冻结上下文"><h4>本次上下文 · {memoryLabel}</h4>{explanation}</section>;
+  return <details className="frozen-request-summary" aria-label="会话冻结上下文" onToggle={event=>setExpanded(event.currentTarget.open)}>
+    <summary>本次上下文 · {memoryLabel}</summary>{expanded&&explanation}
   </details>;
 }

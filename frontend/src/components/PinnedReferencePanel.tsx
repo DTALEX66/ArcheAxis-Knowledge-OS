@@ -12,6 +12,8 @@ import { RawReceiptButton } from "./DiagnosticConsole";
 import { failureMessage, stateLabel } from "../presentation/labels";
 import { KnowledgeCurrentnessNotice, type Currentness } from "./KnowledgeCurrentnessNotice";
 import { DocumentBacklinks } from "./DocumentBacklinks";
+import {useDisplayedDocument} from "../presentation/readerView";
+import {useReadingPlaceSession} from "../presentation/useCoreReadingPlace";
 const PdfReader = lazy(() => import("./PdfReader").then(m => ({ default: m.PdfReader })));
 type Original = { dto: OriginalDto; bytes: Uint8Array; text: string | null };
 function OriginalView({ value }: { value: Original }) {
@@ -86,6 +88,8 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
   const identity=fixedReferenceIdentity(reference,expectedDocumentSha,headingSection,embedded);
   const loaded=loadedDocument?.identity===identity ? loadedDocument : null;
   const document=loaded?.value;
+  const viewMissed=useDisplayedDocument(region,embedded?undefined:reference,
+    !loading && !error && expectedDocumentSha===document?.content_sha256 ? document : undefined,useReadingPlaceSession());
   const pinnedBlock=reference.kind==="document" && reference.block_id
     ? document?.blocks.find(block=>block.block_id===reference.block_id)
     : undefined;
@@ -185,9 +189,10 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
         <pre key={block.block_id}>{block.text_projection}</pre>
       )}</section> : pinnedBlock ? <section aria-label="引用片段">
         <h4>引用片段{paragraph!==undefined && paragraph>=0 ? " · 第 "+(paragraph+1)+" 段" : ""}</h4>
-        <pre ref={blockText}>{pinnedBlock.text_projection}</pre>
+        <pre ref={blockText} data-fixed-reading="">{pinnedBlock.text_projection}</pre>
         {canReadOn && <FixedContinuation blocks={document.blocks} start={document.blocks.indexOf(pinnedBlock)}/>}
-      </section>:<pre>{document.text_projection}</pre>}
+      </section>:<pre data-fixed-reading="">{document.text_projection}</pre>}
+      {viewMissed && <small role="status">最近打开未能记录，已保存的阅读位置不变。</small>}
       {document.source_id && document.source_revision?<button type="button" disabled={!onOpenReference} onClick={()=>onOpenReference?.({kind:"source",source_id:document.source_id!,sha256:document.source_revision!})}>读取此版本的来源原件</button>:<p>此版本为独立文档，无来源原件绑定。</p>}
       {!embedded && <RawReceiptButton label="固定文档版本详情" payload={document}/>}
       {learningBack && <DocumentBacklinks document={document} historical onOpenReference={onOpenReference}/>}

@@ -29,6 +29,19 @@ it("passes only explicitly entered public terms and selected families to a suppl
  expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","research"],"academia","研究资料对照");
 });
 
+it("distinguishes public scope, local search, comparison and unavailable future sources without executing",()=>{
+ const search=vi.fn();render(<PublicResearchPanel snapshot={{status:"idle"}} onSearch={search} onKeepNote={()=>true}/>);
+ expect(screen.getByText(/本机资料搜索是独立入口/)).toHaveTextContent("作者对照待核对");
+ expect(screen.getByText(/英文 Wikipedia/)).toHaveTextContent("Stack Exchange · Academia");
+ expect(screen.getByText(/英文 Wikipedia/)).toHaveTextContent("Crossref，仅元数据");
+ fireEvent.change(screen.getByRole("combobox",{name:"社区论坛站点"}),{target:{value:"stats"}});
+ expect(screen.getByText(/英文 Wikipedia/)).toHaveTextContent("Cross Validated");
+ const help=screen.getByLabelText("检索范围和结果");
+ fireEvent.click(within(help).getByText("查看说明"));
+ expect(within(help).getByText(/范围预留（未接入）/)).toHaveTextContent("不会抓取任意网页");
+ expect(search).not.toHaveBeenCalled();
+});
+
 it("changes only the bounded forum plan until an explicit search and protects old comparison choices",()=>{
  const search=vi.fn();render(<PublicResearchPanel snapshot={read([hit("forum")])} onSearch={search} onKeepNote={()=>true}/>);query();
  expect(screen.getByRole("combobox",{name:"社区论坛站点"})).toHaveValue("academia");

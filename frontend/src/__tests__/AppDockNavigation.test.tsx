@@ -306,7 +306,13 @@ it("retains one desktop sidebar, one context toolbar and usable Dock controls ac
     expect(productNav).toBeVisible();
     expect(productNav).toBeEnabled();
     expect(menu.queryByRole("button",{name:"全部页面，打开产品导航"})).toBeNull();
-    for (const name of ["打开伴学", "导入", "使用引导", "系统与诊断", "界面与工具设置"]) {
+    const guide=sidebar.getByRole("button",{name:"使用引导 F1"});
+    expect(screen.getAllByRole("button",{name:/^使用引导(?: F1)?$/})).toEqual([guide]);
+    expect(guide).toBeVisible();
+    expect(guide).toBeEnabled();
+    expect(guide).toHaveAttribute("aria-keyshortcuts","F1");
+    expect(menu.queryByRole("button",{name:/使用引导/})).toBeNull();
+    for (const name of ["打开伴学", "导入", "系统与诊断", "界面与工具设置"]) {
       const action = menu.getByRole("button", { name });
       expect(action).toBeVisible();
       expect(action).toBeEnabled();

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import type { LibraryTitleOrder } from "./libraryTitleOrder";
 
 type SourceKey = {source_id:string;sha256:string};
 export const sourceKey = (source:SourceKey)=>JSON.stringify([source.source_id,source.sha256]);
@@ -10,6 +11,7 @@ type LibraryVisit = {
   review:"all"|Review;
   format?:string;
   originalQuery?:string;
+  titleOrder?:LibraryTitleOrder;
 };
 function useVisit(){
   const list=useRef<LibraryVisit>({selected:"",query:"",tag:"",content:"all",review:"all",format:""});

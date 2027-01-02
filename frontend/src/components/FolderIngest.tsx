@@ -41,6 +41,16 @@ const LABEL: Record<RowState, string> = {
   "跳过：隐藏路径":"跳过：隐藏路径", "跳过：排除目录":"跳过：排除目录", "未导入：超过大小上限":"未导入：超过大小上限",
 };
 
+// A folder status confirms delivery, not how much speech was transcribed.
+// Opening the pinned job verifies its loss report in JobContent.
+const MEDIA_REVIEW = "媒体结果待核对";
+function mediaNeedsReview(state: RowState, kind?: string) {
+  return state === "succeeded" && (kind === "transcribe" || kind === "video");
+}
+function rowLabel(state: RowState, kind?: string) {
+  return mediaNeedsReview(state, kind) ? MEDIA_REVIEW : LABEL[state];
+}
+
 function folderFailureSummary(status: JobStatus): string {
   const fallback = "转换未完成，请查看诊断详情核对原因。";
   if (status.state !== "failed" || !status.error) return fallback;
@@ -121,15 +131,16 @@ const FILES_PER_PAGE = 24;
 
 function folderTally(list: Row[]) {
   const counts = new Map<RowState, number>();
-  let retained = 0;
+  let retained = 0, media = 0;
   for (const row of list) {
-    counts.set(row.state, (counts.get(row.state) ?? 0) + 1);
+    if (mediaNeedsReview(row.state, row.kind)) media++;
+    else counts.set(row.state, (counts.get(row.state) ?? 0) + 1);
     if (row.source_id) retained++;
   }
   const count = (...states: RowState[]) => states.reduce((n, state) => n + (counts.get(state) ?? 0), 0);
   const results: [string, number][] = [
     ["已入队", count("queued", "pending")], ["运行中", count("running", "leased", "starting")],
-    ["已成功", count("succeeded")], ["失败待处理", count("failed")], ["已取消", count("cancelled")],
+    ["已成功", count("succeeded")], [MEDIA_REVIEW, media], ["失败待处理", count("failed")], ["已取消", count("cancelled")],
     ["已拒绝", count("rejected")], ["仅保管", count("ORIGINAL_ONLY")], ["处理结果待确认", count("UNKNOWN")],
     ["冲突", count("IDENTITY_CONFLICT")], ["未入队", count("ENQUEUE_FAILED")],
     ["原件导入未确认", count("IMPORT_FAILED")], ["未上传", count("WAIT_FILE")],
@@ -366,7 +377,7 @@ function ExistingFolderIngest({ onOpenSource, onSelectRelations, requestedBatch 
       if (!current(generation)) return null;
       if (receipt.job_id !== job_id) return { ...original, state: "UNKNOWN", detail: "转换入队回执身份不匹配；未执行任何作业。" };
       const state = jobState(receipt.state);
-      const row: Row = { ...original, state, detail: `原件已保留${imported.duplicate ? "（相同内容的原件已存在）" : ""}；转换状态：${LABEL[state]}。` };
+      const row: Row = { ...original, state, detail: `原件已保留${imported.duplicate ? "（相同内容的原件已存在）" : ""}；转换状态：${rowLabel(state,kind)}。` };
       if (!["queued", "pending"].includes(state)) {
         try { row.status = await readFolderStatus(folderCommand, job_id, source_id); if (!current(generation)) return null; row.state = jobState(row.status.state); }
         catch { row.detail += " 当前新尝试条件未读回；不会自动重执行。"; }
@@ -405,12 +416,14 @@ function ExistingFolderIngest({ onOpenSource, onSelectRelations, requestedBatch 
     } finally { unlock(generation); }
   }
   function statusPatch(key: string, status: JobStatus) {
-    const frozen=rowsRef.current.find(row=>row.key===key)?.attempt;
+    const row=rowsRef.current.find(item=>item.key===key);
+    const frozen=row?.attempt;
     if(journal.available&&frozen&&terminalJobState(status.state)&&status.request_id===frozen.request_id){
       void journal.clear(frozen.request_id).then(()=>{if(mounted.current&&rowsRef.current.some(row=>row.key===key&&row.attempt?.request_id===frozen.request_id))patch(key,{attempt:undefined,cancelPending:false,executionRefused:false,admissionProof:undefined});}).catch(()=>{if(mounted.current&&rowsRef.current.some(row=>row.key===key&&row.attempt?.request_id===frozen.request_id))patch(key,{detail:"处理结果已记录，但待处理记录尚未确认清理；本次处理记录仍保留，请再核对状态。"});});
     }
     const terminal = terminalJobState(status.state);
-    patch(key, { status, state: jobState(status.state), detail: status.state === "failed" ? `原件已保留；${folderFailureSummary(status)}` : terminal ? `转换状态：${LABEL[jobState(status.state)]}；原件已保留。${status.error ? ` ${status.error}` : ""}` : `转换状态：${LABEL[jobState(status.state)]}；最终结果尚未确认。`,
+    const state = jobState(status.state);
+    patch(key, { status, state, detail: status.state === "failed" ? `原件已保留；${folderFailureSummary(status)}` : terminal ? `转换状态：${rowLabel(state,row?.kind)}；原件已保留。${status.error ? ` ${status.error}` : ""}` : `转换状态：${LABEL[state]}；最终结果尚未确认。`,
       ...(terminal && !journal.available ? { attempt: undefined, cancelPending: false, executionRefused: false, admissionProof:undefined, capabilityBusy:false } : {}) });
   }
   async function executeOne(key: string, mode: "queued" | "fresh" | "same", generation: number) {
@@ -520,7 +533,7 @@ function ExistingFolderIngest({ onOpenSource, onSelectRelations, requestedBatch 
     }
   }, [busy, batchId]);
   const renderRow = (row: Row) => <tr key={row.key}>
-      <td>{row.relative}</td><td>{row.bytes}</td><td>{row.source_id ? <span>原件已保存</span> : "原件未确认"}</td><td>{LABEL[row.state]}{row.cancelPending ? " · 取消待确认" : ""}</td>
+      <td>{row.relative}</td><td>{row.bytes}</td><td>{row.source_id ? <span>原件已保存</span> : "原件未确认"}</td><td>{rowLabel(row.state,row.kind)}{row.cancelPending ? " · 取消待确认" : ""}</td>
       <td>{row.detail}<ConversionRecoveryNotice status={row.status}/>{row.source_id || row.job_id || row.attempt || row.status || row.last_error_message ? <RawReceiptButton label="此文件导入与转换详细信息" category="data" payload={{source_id:row.source_id,sha256:row.sha256,job_id:row.job_id,attempt:row.attempt,status:row.status,last_error_message:row.last_error_message}}/> : null}</td>
       <td><div className="folder-row-actions">{row.job_id ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"read")}>{row.attempt ? "检查上次处理结果" : "查看处理进度"}</button> : null}
         {row.batch_id===batchId&&!row.source_id&&row.state==="IMPORT_FAILED"?<button disabled={busy||capabilityBusy} onClick={()=>void retryImport(row.key)}>重试导入此文件</button>:null}
@@ -529,7 +542,7 @@ function ExistingFolderIngest({ onOpenSource, onSelectRelations, requestedBatch 
         {row.attempt&&row.admissionProof&&row.source_id?<FrozenCapabilityRecovery key={row.attempt.request_id} proof={row.admissionProof} attempt={row.attempt} source={row.source_id} kind={row.kind} disabled={busy||cancelBusy||capabilityBusy} current={()=>mounted.current&&!running.current&&!cancelFlight.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)} onBusyChange={value=>{if(mounted.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)){capabilityFlight.current=value;patch(row.key,{capabilityBusy:value});}}}/>:null}{!row.attempt && row.status && freshAttemptEligible(row.status) ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"fresh")}>重新处理失败文件</button> : null}
         {row.attempt ? <button disabled={cancelBusy||capabilityBusy} onClick={() => void cancel(row.key)}>请求取消当前转换</button> : null}
         {onSelectRelations&&row.source_id&&row.sha256&&row.batch_id===batchId&&relationSourcePath(row.relative)?<button disabled={busy||hasAttempt} onClick={()=>selectRelations(row)}>映射此原件中的链接</button>:null}
-        {row.source_id && onOpenSource ? <button disabled={busy || hasAttempt} onClick={() => open(row)}>{row.state === "succeeded" ? "打开成功产物与来源" : "打开保留原件"}</button> : null}</div></td>
+        {row.source_id && onOpenSource ? <button disabled={busy || hasAttempt} onClick={() => open(row)}>{mediaNeedsReview(row.state,row.kind) ? "打开并核对媒体结果" : row.state === "succeeded" ? "打开成功产物与来源" : "打开保留原件"}</button> : null}</div></td>
     </tr>;
   return <section aria-label="文件夹导入" className="folder-ingest">
     <JobJournalRecovery entries={journal.entries} disabled={busy||cancelBusy||capabilityFlight.current||journal.blocked} onRestore={entry=>{const key=`recovered:${entry.request_id}`;replace({key,batch_id:"recovered",relative:entry.relative??entry.source_id,bytes:0,source_id:entry.source_id,sha256:entry.source_revision,job_id:entry.job_id,kind:entry.kind,attempt:{job_id:entry.job_id,request_id:entry.request_id,body:entry.body},state:"UNKNOWN",detail:"待确认任务已找回；本地待处理文件列表未恢复。请先检查状态，不会自动再次执行。"});}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");update(old=>old.filter(row=>row.attempt?.request_id!==entry.request_id));}}/>

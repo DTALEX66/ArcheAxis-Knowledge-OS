@@ -11,8 +11,9 @@ export function CoreReadingPlaceProvider({children}:{children:ReactNode}){
   }));
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }
+export function useReadingPlaceSession(){return useContext(Context);}
 export function useCoreReadingPlace(){
-  const session=useContext(Context);
+  const session=useReadingPlaceSession();
   const view=useSyncExternalStore(session?.subscribe??subscribe,session?.getSnapshot??fallback,session?.getSnapshot??fallback);
   return session&&view?{session,...view}:null;
 }

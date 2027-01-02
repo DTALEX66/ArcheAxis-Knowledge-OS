@@ -400,6 +400,10 @@ def test_mobile_public_provenance_and_classroom_vendor_are_classified() -> None:
         "mobile/package.json",
         "mobile/evidence/p0-windows.json",
         "mobile/ASSET-PROVENANCE.json",
+        "mobile/MOBILE-RIGHTS-LEDGER.json",
+        "mobile/NOTICE.txt",
+        "mobile/brand-icon-192.png",
+        "mobile/brand-icon-512.png",
         "mobile/desktop-appearance-assets.json",
         "mobile/assets/arch.webp",
         "mobile/assets/city.webp",
@@ -439,6 +443,7 @@ def test_mobile_public_provenance_and_classroom_vendor_are_classified() -> None:
 
     # The class is path-scoped, not a whole-directory escape hatch.
     for path in ("mobile/unreviewed-data.bin", "mobile/assets/unreviewed.webp",
+                 "mobile/brand-icon-256.png", "mobile/brand-icon-512-copy.png",
                  "mobile/unreviewed.json", "frontend/public/unreviewed-runtime.js"):
         plan = _classify([path])
         assert plan["unknown_paths"] == [path], path

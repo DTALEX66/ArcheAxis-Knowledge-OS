@@ -56,7 +56,7 @@ it("distinguishes equal-title short-ID results and sends the full selected ident
  expect(screen.getByLabelText("诊断控制台")).toHaveTextContent(second);expect(screen.getByLabelText("诊断控制台")).not.toHaveTextContent(first);
  expect(writes).toEqual([]);resetDiagnostics();
 });
-async function open(){fireEvent.click(await screen.findByRole("button",{name:"context_saved · v1"}));await waitFor(()=>expect(screen.getByLabelText("用途")).toHaveValue("学习资料"));}
+async function open(){fireEvent.click(await screen.findByRole("button",{name:"context_saved · v1"}));await waitFor(()=>expect(screen.getByLabelText("用途")).toHaveValue("学习资料"));const fields=screen.getByLabelText("上下文授权设置") as HTMLDetailsElement;if(!fields.open){fireEvent.click(fields.querySelector("summary")!);await waitFor(()=>expect(fields.open).toBe(true));}}
 it("preserves unknown envelope while explicit grant/readback supplies exact consumption, then revokes without erasing source",async()=>{
  const use=vi.fn();render(<CanonicalContextSpace onUse={use}/>);await open();fireEvent.click(screen.getByRole("button",{name:"明确授权并保存"}));await screen.findByText("已保存并核对授权。");expect(writes[0].body.editor_json.attrs.ownerUnknown).toEqual({raw:"原始载荷"});expect(writes[0].body.editor_json.content).toEqual([{type:"future",payload:"保留原文"}]);fireEvent.click(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"}));expect(use.mock.calls[0][0]).toEqual({document_id:"context_saved",version:2,content_sha256:"a".repeat(64),purpose:"学习资料"});fireEvent.click(screen.getByRole("button",{name:"撤回上下文授权"}));await screen.findByText("已撤回并核对授权。");expect(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"})).toBeDisabled();expect((docs.get("context_saved")!.editor_json as J).attrs.archeaxis_context_grant.state).toBe("revoked");
 });
@@ -450,4 +450,28 @@ it("context discard never clears a submitted or uncertain original save",async()
  expect(screen.getByRole("button",{name:"放弃上下文未保存修改"})).toBeDisabled();
  expect(screen.queryByRole("alertdialog")).toBeNull();expect(writes).toHaveLength(1);
  expect(screen.getByLabelText("用途")).toHaveValue("待核对的原用途");
+});
+
+it("summarises the saved permission by default and exposes edit/revocation without doing any write",async()=>{
+ const saved=dto("context_saved",grant("granted"));docs.set(saved.document_id,saved);
+ render(<CanonicalContextSpace/>);
+ fireEvent.click(await screen.findByRole("button",{name:"context_saved · v1"}));
+ await screen.findByText("上下文版本 1");
+ const fields=screen.getByLabelText("上下文授权设置") as HTMLDetailsElement;
+ await waitFor(()=>expect(fields.open).toBe(false));
+ const summary=screen.getByLabelText("上下文授权摘要");
+ expect(summary).toHaveTextContent("本地回答");
+ expect(summary).toHaveTextContent("下一步");
+ expect(summary).toHaveTextContent("按需使用或撤回原授权");
+ expect(screen.getByText(/^状态：/)).toHaveTextContent("已授权");
+ expect(screen.getByRole("button",{name:"撤回上下文授权"})).toBeVisible();
+ fireEvent.click(fields.querySelector("summary")!);
+ await waitFor(()=>expect(fields.open).toBe(true));
+ expect(screen.getByLabelText("授权依据")).toHaveValue("本人决定");
+ expect(writes).toEqual([]);
+ fireEvent.change(screen.getByLabelText("用途"),{target:{value:"另一个草稿"}});
+ expect(summary).toHaveTextContent("使用范围（草稿）");
+ expect(screen.getByText(/^状态：/)).toHaveTextContent("修改未生效");
+ expect(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"})).toBeDisabled();
+ expect(writes).toEqual([]);
 });

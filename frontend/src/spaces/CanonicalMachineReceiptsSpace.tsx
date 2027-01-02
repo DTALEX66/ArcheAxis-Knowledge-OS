@@ -128,11 +128,12 @@ export function CanonicalMachineReceiptsSpace({pane="history",initialTaskId,init
     {!headerInParent&&<header className="machine-receipts-heading"><h2>任务与记录</h2></header>}
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
     <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} active={active && pane === "processing"} /></div>
-    <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">
+    <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list" data-context-surface="task">
 
       <div className="aaos-read-recovery" data-read-failed={error!=null||undefined} role="group" aria-label="读取与恢复任务记录">
         {error!=null?<p role="alert">任务读取失败，请刷新记录。</p>:null}
         <Button ref={refreshTrigger} variant={error!=null?"primary":"secondary"} aria-disabled={loading}
+          data-context-command="refresh" data-context-label="刷新任务记录" data-context-reason={loading?"正在读取任务记录":undefined}
           onClick={()=>{if(!loading) void load();}}>刷新任务记录</Button>
         {error!=null?<RawReceiptButton label="任务读取失败" payload={error}/>:null}
       </div>
@@ -146,13 +147,15 @@ export function CanonicalMachineReceiptsSpace({pane="history",initialTaskId,init
             <option value="">全部</option>
             {(["succeeded","failed","unmeasured"] as const).map(key=><option key={key} value={key}>{outcomeLabel[key]}</option>)}
           </select></label>
-          <button type="button" disabled={!filter&&!outcome} onClick={()=>{setFilter("");setOutcome("");}}>清除筛选</button>
+          <button type="button" disabled={!filter&&!outcome} data-context-command="filter" data-context-label="清除任务筛选"
+            data-context-reason={!filter&&!outcome?"尚未设置筛选条件":undefined} onClick={()=>{setFilter("");setOutcome("");}}>清除筛选</button>
         </div>
         {(query||outcome)&&<p role="status">{filtered.length?"匹配 "+filtered.length+" 条已加载记录。":"已加载的记录中没有匹配项。"}{cursor?"可继续加载更多记录。":""}</p>}
       </>}
+      {rows.length>0&&<div className="machine-history-count"><h3>最近记录</h3><span>已加载 {rows.length} 条</span></div>}
       <ul className="action-list" hidden={historyEmpty}>{filtered.map(({row,index}) => {
         const preview = unverifiedQuestionPreview(row);
-        return <li key={row.task_id}>
+        return <li key={row.task_id} data-context-surface="task" data-context-identity={JSON.stringify([row.task_id,row.recorded_at,row.outcome])} data-receipt-outcome={row.outcome}>
           <MachineReceiptRowButton label={`${taskKind(row.scope)} ${index + 1} · ${outcomeLabel[row.outcome]}`}
             preview={preview} selected={selected?.task_id === row.task_id}
             buttonRef={node=>{if(node)rowTriggers.current.set(row.task_id,node);else rowTriggers.current.delete(row.task_id);}}
@@ -163,15 +166,24 @@ export function CanonicalMachineReceiptsSpace({pane="history",initialTaskId,init
       {cursor ? <button disabled={loading} onClick={() => void load(cursor)}>查看更多任务记录</button> : null}
 
     </div>
-    <aside hidden={historyEmpty||historyUnavailable} aria-label="任务记录详情" className="machine-task-detail">
-      {!selected&&reading?<p role="status">正在读取指定 AI 任务…</p>:null}{detailError!=null?<><p role="alert">任务记录尚未确认。可重新读取此记录，不会重新执行任务。</p><div className="machine-receipt-recovery" role="group" aria-label="记录恢复操作">{detailTarget&&<Button variant="primary" disabled={reading} onClick={()=>void readTarget(detailTarget)}>重新读取该任务</Button>}<RawReceiptButton label="任务详情读取失败" payload={detailError}/></div></>:null}
+    <aside hidden={historyEmpty||historyUnavailable} aria-label="任务记录详情" className="machine-task-detail"
+      data-context-surface="task" data-context-identity={detailTarget?.kind==="pinned"?detailTarget.id:detailTarget?.row.task_id}>
+      {!selected&&reading?<p role="status">正在读取指定 AI 任务…</p>:null}
+      {detailError!=null&&<>
+        <p role="alert">任务记录尚未确认。可重新读取此记录，不会重新执行任务。</p>
+        <div className="machine-receipt-recovery" role="group" aria-label="记录恢复操作">
+          {detailTarget&&<Button variant="primary" disabled={reading} data-context-command="retry" data-context-label="重新读取这条记录"
+            onClick={()=>void readTarget(detailTarget)}>重新读取该任务</Button>}
+          <RawReceiptButton label="任务详情读取失败" payload={detailError}/>
+        </div>
+      </>}
       {selected ? <>
         <h3>{taskKind(selected.scope)} · {outcomeLabel[selected.outcome]}</h3>
         {reading ? <p role="status">正在检查已保存的记录…</p> : null}
         {receiptSlot?.state!=="historical" && <p className="machine-receipt-observation">记录身份尚未核对。</p>}
 
         {receipt && receiptSlot?.state==="historical" ? <>
-          <p className="machine-receipt-observation">已确认的历史记录；当前授权未读取。</p>
+          <p className="machine-receipt-observation"><History size={16} aria-hidden/>已确认的历史记录；当前授权未读取。</p>
           <ExistingReceiptReadSlot slot={receiptSlot}/>
           <FutureHostBoundary page="P22" anchor="ai.taskInspector" active={futureHostActive&&active&&pane==="history"&&!reading}
             scope={futureHost.scope} object={receiptHostObject(receiptSlot)} objectScope={futureHost.scopeOf(receipt)}/>
@@ -184,7 +196,7 @@ export function CanonicalMachineReceiptsSpace({pane="history",initialTaskId,init
           <RawReceiptButton label="完整任务详细信息" payload={{ ...receipt, principal: selected.principal, recorded_at: selected.recorded_at }} />
         </> : null}
       </> : rows.length && !reading && !detailError ? <div className="machine-task-empty"><h3>选择一条任务记录</h3></div> : null}
-      {detailTarget&&<Button variant="secondary" onClick={closeDetail}>关闭任务详情</Button>}
+      {detailTarget&&<Button variant="secondary" data-context-command="view" data-context-label="关闭任务详情" onClick={closeDetail}>关闭任务详情</Button>}
     </aside>
     </div>
   </section>;

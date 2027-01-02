@@ -98,7 +98,7 @@ export function FolderBatchTasks({ onOpen, disabled, onClose }: {
     search.current?.focus();
   }
   return <section className={(inline ? "" : "machine-processing-pane ") + "folder-history"}
-    aria-label="文件夹导入批次记录" onKeyDown={event => {
+    aria-label="文件夹导入批次记录" data-context-surface="folder-batches" data-context-identity={page?.restore_epoch} onKeyDown={event => {
       if (event.key !== "Escape" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
       if (!query && !incomplete && !inline) return;
       event.preventDefault(); event.stopPropagation();
@@ -106,13 +106,13 @@ export function FolderBatchTasks({ onOpen, disabled, onClose }: {
       else onClose?.();
     }}>
     <div className="batch-filters">
-      <input ref={search} type="search" aria-label="查找已读批次" placeholder="文件夹名称或批次编号"
+      <input ref={search} data-context-command="search" type="search" aria-label="查找已读批次" placeholder="文件夹名称或批次编号"
         value={query} onChange={event => { setQuery(event.currentTarget.value); setIndex(0); }}/>
-      <button type="button" aria-pressed={incomplete} onClick={() => {
+      <button type="button" data-context-command="filter" data-context-label={incomplete?"查看全部登记状态":"只看登记未完成"} aria-pressed={incomplete} onClick={() => {
         setIncomplete(value => !value); setIndex(0);
       }}>只看登记未完成</button>
       {(query || incomplete) && <button type="button" onClick={clear}>清除筛选</button>}
-      <button type="button" disabled={busy || disabled} onClick={() => void load()}>刷新批次记录</button>
+      <button type="button" data-context-command="refresh" disabled={busy || disabled} onClick={() => void load()}>刷新批次记录</button>
       {inline && <button type="button" onClick={onClose}>收起历史批次</button>}
     </div>
     {error != null && <>
@@ -141,13 +141,13 @@ export function FolderBatchTasks({ onOpen, disabled, onClose }: {
         const label = localDateTime(stamp);
         const same = duplicate.has(batch.folder_label);
         const rowId = rowPrefix + "-" + offset;
-        return <li key={batch.batch_id}>
+        return <li key={batch.batch_id} data-context-surface="folder-batch" data-context-identity={JSON.stringify([page.workspace_id,page.restore_epoch,batch.batch_id])}>
           <div><strong>{batch.folder_label}</strong>
             {same && <span id={rowId} title={batch.batch_id}>同名批次 · {compactIdentity(batch.batch_id)}</span>}
           </div>
           <span>{batch.complete ? "清单登记完成" : "清单登记未完成"} · 已登记 {batch.registered_members} / {batch.expected_members} 项</span>
           <time dateTime={stamp} title={batch.created_at}>{label}</time>
-          <button type="button" disabled={blocked} aria-describedby={same ? rowId : undefined}
+          <button type="button" data-context-command="open" data-context-label={inline?"读取批次":"查看并继续批次"} disabled={blocked} aria-describedby={same ? rowId : undefined}
             aria-label={(inline ? "查看批次 " : "查看并继续批次 ") + batch.folder_label}
             onClick={() => onOpen({batch_id: batch.batch_id, workspace_id: page.workspace_id, restore_epoch: page.restore_epoch})}>
             {inline ? "读取批次" : "查看并继续"}

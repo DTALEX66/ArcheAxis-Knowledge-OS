@@ -112,24 +112,25 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, p
   // away, return keyboard focus to the stable reader, not the document body.
   function retryLoad() { focusVisibleTarget(region.current,null); setLoadAttempt(value=>value+1); }
   function retryDraw() { focusVisibleTarget(region.current,null); setDrawAttempt(value=>value+1); }
-  return <section className="pdf-reader" aria-label="PDF 原件阅读器" tabIndex={-1} ref={region}>
+  return <section className="pdf-reader" data-context-surface="pdf-reader" data-context-identity={JSON.stringify([document?.loadingTask?.docId,loadAttempt,drawAttempt,page,scale,focusRequest,ready])} aria-label="PDF 原件阅读器" tabIndex={-1} ref={region}>
     <nav aria-label="PDF 阅读控制">
-      <button type="button" disabled={!document || countMismatch || page <= 1} onClick={() => onPageChange(page - 1)}>上一页</button>
+      <button type="button" data-context-command="view" data-context-reason={countMismatch||!document?"页码尚未核对":"已到首页"} disabled={!document || countMismatch || page <= 1} onClick={() => onPageChange(page - 1)}>上一页</button>
       <span>第 {page} 页 / {document?.numPages ?? "…"}</span>
-      <button type="button" disabled={!document || countMismatch || page >= document.numPages} onClick={() => onPageChange(page + 1)}>下一页</button>
-      {onSavePage && <button type="button" disabled={!ready} onClick={()=>onSavePage(page)}>保存阅读位置</button>}
+      <button type="button" data-context-command="view" data-context-reason={countMismatch||!document?"页码尚未核对":"已到末页"} disabled={!document || countMismatch || page >= document.numPages} onClick={() => onPageChange(page + 1)}>下一页</button>
+      {onSavePage && <button type="button" data-context-command="save" data-context-label={"保存第 "+page+" 页阅读位置"} data-context-reason="等待当前页绘制并核对" disabled={!ready} onClick={()=>onSavePage(page)}>保存阅读位置</button>}
       {ready&&document&&pageActions?.(page,document.numPages)}
-      <button type="button" aria-label="缩小" disabled={scale <= 0.5} onClick={() => setScale((value) => Math.max(0.5, value - 0.25))}>−</button>
+      <button type="button" data-context-command="view" data-context-reason="已到最小比例" aria-label="缩小" disabled={scale <= 0.5} onClick={() => setScale((value) => Math.max(0.5, value - 0.25))}>−</button>
       <span aria-label="缩放比例">{Math.round(scale * 100)}%</span>
-      <button type="button" aria-label="放大" disabled={scale >= 2} onClick={() => setScale((value) => Math.min(2, value + 0.25))}>+</button>
+      <button type="button" data-context-command="view" data-context-reason="已到最大比例" aria-label="放大" disabled={scale >= 2} onClick={() => setScale((value) => Math.min(2, value + 0.25))}>+</button>
     </nav>
     {!onSavePage && !pageActions && <p>引文可定位到已核对的有效页码；暂不支持按当前页或精确到行续读。</p>}
     {ready&&expectedPageCount!==undefined&&<p role="status">已核对固定 PDF 第 {page} 页。</p>}
+    {ready&&expectedPageCount===undefined&&focusRequest>0&&<p role="status">已显示 PDF 第 {page} 页。</p>}
     {countMismatch ? <p role="alert">固定 PDF 页数与已核对回执不符，未恢复到其他页；原记录保留。</p> :
       document && (!Number.isSafeInteger(page) || page<1 || page>document.numPages) ?
       <p role="alert">指定页码不在本版 PDF 中，未跳转到其他页。</p> : loadFailed ?
-      <div><p role="alert">无法读取此 PDF，请保留原件并检查转换回执。</p><button type="button" onClick={retryLoad}>重试加载当前原件</button></div> :
-      drawFailed ? <div><p role="alert">此 PDF 的当前页绘制失败；原件与指定页码保留。</p><button type="button" onClick={retryDraw}>重试当前页</button></div> :
+      <div><p role="alert">无法读取此 PDF，请保留原件并检查转换回执。</p><button type="button" data-context-command="retry" onClick={retryLoad}>重试加载当前原件</button></div> :
+      drawFailed ? <div><p role="alert">此 PDF 的当前页绘制失败；原件与指定页码保留。</p><button type="button" data-context-command="retry" onClick={retryDraw}>重试当前页</button></div> :
       !ready ? <p role="status">{document?"正在绘制指定页…":"正在加载固定原件…"}</p> : null}
     {/* Keep the canvas mounted across errors; hide unfinished or stale pixels.
         A valid explicit page/zoom change can recover without reloading bytes. */}

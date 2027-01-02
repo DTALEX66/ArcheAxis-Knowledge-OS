@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { chooseRadix } from "../test/chooseRadix";
 import { PersonalAssetsSpace } from "../spaces/PersonalAssetsSpace";
@@ -651,4 +651,45 @@ it("compacts a confirmed filtered single match but not a one-row page with more 
   fireEvent.change(screen.getByRole("searchbox"),{target:{value:"many"}});
   await screen.findByRole("button",{name:"加载更多 · 1 / 1200"});
   expect(work).not.toHaveAttribute("data-resource-compact");
+});
+
+it("keeps preview copy concise for a resource without a verified business entrance",async()=>{
+  const resource:ResourceItem={...row,pin:{kind:"check",id:"preview-only",revision:"c".repeat(64)},title:"只读摘要",category:"check",version:null,summary:"保留的真实摘要",detail:null};
+  const original=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,items:[resource]};
+    if(op==="personal_resources_preview")return {...scope,revision,item:resource,related:[]};
+    return original(op,request);
+  });
+  const open=vi.fn();render(<PersonalAssetsSpace active onOpenResource={open}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 只读摘要"}));
+  const inspector=await screen.findByRole("complementary",{name:"资源详情"});
+  expect(within(inspector).getByText("保留预览 · 尚无已核对的直接业务入口")).toBeVisible();
+  expect(within(inspector).getByText("资源摘要")).toBeVisible();
+  expect(within(inspector).getByText("保留的真实摘要")).toBeVisible();
+  expect(within(inspector).queryByText(/当前保留资源摘要，尚无直接定位入口/)).not.toBeInTheDocument();
+  expect(within(inspector).getByText("AI 使用")).toBeVisible();
+  expect(open).not.toHaveBeenCalled();
+});
+it("keeps preview copy truthful inside fullscreen without inventing an above-page action",async()=>{
+  const original=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_preview")return {...scope,revision,item:row,related:[]};
+    return original(op,request);
+  });
+  const open=vi.fn();render(<PersonalAssetsSpace active onOpenDocument={open}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  const inspector=await screen.findByRole("complementary",{name:"资源详情"});
+  expect(within(inspector).getByRole("button",{name:"打开编辑与导出"})).toBeEnabled();
+  expect(within(inspector).getByText("资源摘要")).toBeVisible();
+  expect(within(inspector).queryByText("可从上方入口查看所属业务。")).not.toBeInTheDocument();
+  fireEvent.click(within(inspector).getByRole("button",{name:"全屏预览"}));
+  const dialog=await screen.findByRole("dialog",{name:"旧笔记"});
+  expect(within(dialog).getByText("资源摘要")).toBeVisible();
+  expect(within(dialog).getByText("摘要")).toBeVisible();
+  expect(within(dialog).queryByText("可从上方入口查看所属业务。")).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole("button",{name:"打开编辑与导出"})).not.toBeInTheDocument();
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button",{name:"退出全屏"}));
+  expect(within(inspector).getByRole("button",{name:"打开编辑与导出"})).toBeEnabled();
 });

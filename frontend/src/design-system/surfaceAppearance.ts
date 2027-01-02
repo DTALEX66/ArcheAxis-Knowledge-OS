@@ -3,9 +3,10 @@ import type { AaosThemeId } from "./theme";
 import { applyAdvancedAppearance, defaultAdvancedAppearance, validAdvancedAppearance, type AdvancedAppearance } from "./advancedAppearance";
 
 export const SURFACE_APPEARANCE_KEY = "aaos.ui.surface.v1";
+/** Renderer compatibility only: classic-flat is no longer a selectable product appearance. */
 export type SurfaceStyle = "sideglass" | "classic-flat";
 export type AmbientTone = { hue: number; saturation: number; lightness: number; strength: number };
-export type SurfaceAppearance = { style: SurfaceStyle; tones: Record<AaosThemeId, AmbientTone>; advanced: AdvancedAppearance };
+export type SurfaceAppearance = { style: "sideglass"; tones: Record<AaosThemeId, AmbientTone>; advanced: AdvancedAppearance };
 export const TONE_LIMITS = { hue: 360, saturation: 100, lightness: 100, strength: 25 } as const;
 export function neutralTone(): AmbientTone { return { hue: 205, saturation: 35, lightness: 65, strength: 0 }; }
 export function defaultSurfaceAppearance(): SurfaceAppearance {
@@ -26,7 +27,7 @@ export function validAmbientTone(value: unknown): value is AmbientTone {
 }
 export function validSurfaceAppearance(value: unknown): value is SurfaceAppearance {
   return record(value) && exactKeys(value, ["style", "tones", "advanced"]) &&
-    (value.style === "sideglass" || value.style === "classic-flat") &&
+    value.style === "sideglass" &&
     record(value.tones) && exactKeys(value.tones, ["white", "black"]) &&
     validAmbientTone(value.tones.white) && validAmbientTone(value.tones.black) && validAdvancedAppearance(value.advanced);
 }
@@ -38,7 +39,10 @@ export function decodeSurfaceAppearance(raw: string | null | undefined): Surface
     const isV1=v.version===1 && exactKeys(v,["version","style","tones"]);
     const isV2=v.version===2 && exactKeys(v,["version","style","tones","advanced"]);
     if(!isV1 && !isV2)return undefined;
-    const next = { style: v.style, tones: v.tones, advanced: isV1?defaultAdvancedAppearance():v.advanced };
+    if(v.style!=="sideglass" && v.style!=="classic-flat")return undefined;
+    // Migrate only a valid legacy style on read; preserve both tones and all advanced
+    // preferences. The original record is not rewritten until an explicit save.
+    const next = { style: "sideglass", tones: v.tones, advanced: isV1?defaultAdvancedAppearance():v.advanced };
     return validSurfaceAppearance(next) ? next : undefined;
   } catch { return undefined; }
 }
@@ -60,7 +64,7 @@ export function toneColor(tone: AmbientTone): string {
   return `hsl(${tone.hue}, ${tone.saturation}%, ${tone.lightness}%)`;
 }
 export function applySurfaceAppearance(value: SurfaceAppearance, theme: AaosThemeId, root = document.documentElement): void {
-  root.dataset.aaosSurfaceStyle = value.style;
+  root.dataset.aaosSurfaceStyle = "sideglass";
   const tone = value.tones[theme];
   root.style.setProperty("--aaos-ambient-tone", toneColor(tone));
   root.style.setProperty("--aaos-ambient-strength", String(tone.strength / 100));
