@@ -8,6 +8,7 @@ use std::{io::{self, Read, Write}, os::fd::{OwnedFd,FromRawFd,AsRawFd}, path::{P
 extern "C" {
     fn aak_child_exit_pending(child_pid: i32) -> i32;
     fn aak_cleanup_owned_group(child_pid: i32) -> i32;
+    fn aak_reaped_group_absent(former_child_pid: i32) -> i32;
     fn aak_private_lease(ends:*mut i32)->i32;
     fn aak_child_inherit_lease(fd:i32)->i32;
     #[cfg(target_os = "macos")]
@@ -19,6 +20,8 @@ const READINESS_BOUND: Duration = Duration::from_secs(30);
 const GRACEFUL_BOUND: Duration = Duration::from_secs(8);
 const CLEANUP_BOUND: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_millis(25);
+// Matches the C helper's non-success observation state.
+const GROUP_REAP_THEN_VERIFY_ABSENT: i32 = -2;
 
 #[derive(Clone, Copy)] enum Control { HostObservedReady, RequestExit, LeaseLost, Invalid }
 fn event(s: &str) { let _ = writeln!(io::stdout().lock(), "{s}"); }
@@ -72,6 +75,17 @@ impl Owned {
     fn cleanup_and_reap(&mut self) -> (i32, Option<std::process::ExitStatus>) {
         if self.reaped { return (-1, None); }
         let cleanup = unsafe { aak_cleanup_owned_group(self.pid) };
+        if cleanup == GROUP_REAP_THEN_VERIFY_ABSENT {
+            // Darwin may report EPERM even for an exited leader with no
+            // living group member. Do not classify that error as success.
+            // Reap the exact exited direct child before a read-only query.
+            if self.pending() != 1 { return (-1, None); }
+            let result = self.child.wait().ok();
+            self.reaped = result.is_some();
+            let verified = self.reaped
+                && unsafe { aak_reaped_group_absent(self.pid) } == 1;
+            return (if verified { 0 } else { -1 }, result);
+        }
         if cleanup < 0 { return (cleanup, None); }
         let deadline = Instant::now() + CLEANUP_BOUND;
         while Instant::now() < deadline {

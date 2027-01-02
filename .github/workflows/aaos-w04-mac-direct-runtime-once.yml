@@ -1,0 +1,129 @@
+name: AAOS W04 Mac Intel direct lifecycle after proven Supervisor fix (one shot)
+
+on:
+  push:
+    branches: [diagnostic/aaos-mac-direct-lifecycle-97180bab-once]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaos-w04-mac-direct-runtime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  direct-runtime:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-mac-direct-lifecycle-97180bab-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-26-intel
+    timeout-minutes: 24
+    env:
+      AAOS_BASE: 2575239990cdbd8532dc3d5d225494b71cb80b92
+      AAOS_BASE_TREE: 2188552a1c6b3b37adaf45654941a9e603f46f81
+      AAOS_OWNED_GROUP_PRODUCT_TREE: 97180babfd75cc76dafa9119734da9a250982dc4
+      AAOS_POSIX_BLOB: e70f943ae3fe8a358506a03f4a9e2611b3103339
+      AAOS_SUPERVISOR_BLOB: fd583e87fc587c07e513329edc37bfafa5e04faa
+      AAOS_LOCK_BLOB: 94ab3d7d71f916f02c8b14034e7b5d96f872d618
+      AAOS_UV_LOCK_BLOB: 36245fce4730216b082de509c9bdbf278bdcd6c4
+      AAOS_DIRECT_SMOKE_BLOB: b0235e59a11603508a4bb1c7ab2e3607dadc75bb
+      AAOS_WORKER_STAGE_BLOB: 98d28ad704f7174c2221747440bd69d51232c002
+      AAOS_TARGET: x86_64-apple-darwin
+      CARGO_INCREMENTAL: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Frozen source, original locks and Intel SDK
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n1 HEAD)" = "$GITHUB_SHA $AAOS_BASE"
+          test "$(git rev-parse "$AAOS_BASE^{tree}")" = "$AAOS_BASE_TREE"
+          test "$(git hash-object Cargo.lock)" = "$AAOS_LOCK_BLOB"
+          test "$(git hash-object uv.lock)" = "$AAOS_UV_LOCK_BLOB"
+          test "$(git hash-object scripts/release/macos_preflight/direct_mac_runtime_smoke.py)" = "$AAOS_DIRECT_SMOKE_BLOB"
+          test "$(git hash-object scripts/release/macos_preflight/stage_mac_worker_sources.py)" = "$AAOS_WORKER_STAGE_BLOB"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/posix_wait.c)" = "$AAOS_POSIX_BLOB"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/main.rs)" = "$AAOS_SUPERVISOR_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test ! -e .github/workflows/aaos-w04-mac-core-supervisor-once.yml
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-direct-identity.index"
+          test ! -e "$GIT_INDEX_FILE"
+          git read-tree HEAD
+          git update-index --force-remove -- .github/workflows/aaos-w04-mac-direct-runtime-once.yml scripts/release/macos_preflight/direct_mac_runtime_smoke.py scripts/release/macos_preflight/stage_mac_worker_sources.py
+          test "$(git write-tree)" = "$AAOS_OWNED_GROUP_PRODUCT_TREE"
+          unset GIT_INDEX_FILE
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = x86_64
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$AAOS_TARGET"
+          rustup target list --installed | grep -Fx "$AAOS_TARGET"
+          xcrun --sdk macosx --show-sdk-version
+          rustc -vV
+          cargo -V
+          printf 'source=%s owned_group_product_tree=%s diagnostic_tree=%s\n' "$AAOS_BASE" "$AAOS_OWNED_GROUP_PRODUCT_TREE" "$(git rev-parse HEAD^{tree})"
+          mkdir "$RUNNER_TEMP/aaos-direct-native"
+      - name: Explicit external runner CPython (not bundled Python.framework)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12.10"
+      - name: Rebuild actual native Core/Supervisor once for direct lifecycle
+        id: native_build
+        timeout-minutes: 19
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          d="$(cd "$RUNNER_TEMP/aaos-direct-native" && pwd -P)"
+          export CARGO_TARGET_DIR="$d/cargo-target"
+          cargo build --release --locked --target "$AAOS_TARGET" -p archeaxis-api --bin archeaxis-api
+          mkdir "$d/supervisor"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Werror=implicit-function-declaration -O2 -c scripts/runtime/macos_posix_supervisor/posix_wait.c -o "$d/supervisor/posix_wait.o"
+          rustc --edition=2021 --target "$AAOS_TARGET" -C opt-level=2 scripts/runtime/macos_posix_supervisor/main.rs -C "link-arg=$d/supervisor/posix_wait.o" -o "$d/supervisor/aaos-posix-supervisor"
+          for binary in "$CARGO_TARGET_DIR/$AAOS_TARGET/release/archeaxis-api" "$d/supervisor/aaos-posix-supervisor"; do
+            test -f "$binary" && test ! -L "$binary"
+            test "$(lipo -archs "$binary")" = x86_64
+            file "$binary"
+            shasum -a 256 "$binary"
+          done
+      - name: Actual direct Core/worker lifecycle and sanitized two-shutdown evidence
+        id: smoke
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-direct-native" && pwd -P)"
+          python -B -c 'from pathlib import Path; import platform,sys; assert platform.system()=="Darwin" and platform.machine()=="x86_64" and sys.version_info[:3]==(3,12,10); print(Path(sys.executable).resolve(),platform.python_version())'
+          python -B scripts/release/macos_preflight/direct_mac_runtime_smoke.py \
+            --repo "$(pwd -P)" \
+            --core "$d/cargo-target/$AAOS_TARGET/release/archeaxis-api" \
+            --supervisor "$d/supervisor/aaos-posix-supervisor" \
+            --scratch "$(cd "$d" && pwd -P)"
+      - name: Final source identity and scope
+        if: ${{ always() && steps.preflight.outcome == 'success' }}
+        shell: bash
+        env:
+          BUILD_RESULT: ${{ steps.native_build.outcome }}
+          SMOKE_RESULT: ${{ steps.smoke.outcome }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object Cargo.lock)" = "$AAOS_LOCK_BLOB"
+          test "$(git hash-object uv.lock)" = "$AAOS_UV_LOCK_BLOB"
+          test "$(git hash-object scripts/release/macos_preflight/direct_mac_runtime_smoke.py)" = "$AAOS_DIRECT_SMOKE_BLOB"
+          test "$(git hash-object scripts/release/macos_preflight/stage_mac_worker_sources.py)" = "$AAOS_WORKER_STAGE_BLOB"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/posix_wait.c)" = "$AAOS_POSIX_BLOB"
+          test "$(git hash-object scripts/runtime/macos_posix_supervisor/main.rs)" = "$AAOS_SUPERVISOR_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-direct-final.index"
+          git read-tree HEAD
+          git update-index --force-remove -- .github/workflows/aaos-w04-mac-direct-runtime-once.yml scripts/release/macos_preflight/direct_mac_runtime_smoke.py scripts/release/macos_preflight/stage_mac_worker_sources.py
+          test "$(git write-tree)" = "$AAOS_OWNED_GROUP_PRODUCT_TREE"
+          unset GIT_INDEX_FILE
+          printf 'source_consistency=PASS native_build=%s direct_smoke=%s\n' "$BUILD_RESULT" "$SMOKE_RESULT"
+          echo 'Host/app/GUI=NOT_RUN; Python.framework/full wheels=NOT_STAGED; runtime_seal=NOT_EMITTED; signatures/installer=NOT_RUN; only synthetic direct IPC; no artifact upload'
+          test "$BUILD_RESULT" = success && test "$SMOKE_RESULT" = success
