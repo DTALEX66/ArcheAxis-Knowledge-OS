@@ -1,0 +1,127 @@
+name: AAOS N11 iOS Simulator XCUITest build only on Intel (one shot)
+on:
+  push:
+    branches: [diagnostic/aaos-ios-xcuitest-e4ef71fe-intel-build-once]
+permissions:
+  contents: read
+concurrency:
+  group: aaos-n11-ios-xcuitest-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  xctest-build-only:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-ios-xcuitest-e4ef71fe-intel-build-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      PYTHONDONTWRITEBYTECODE: "1"
+      AAOS_APP_SWIFT: db679592c6845b7b4fbd78a6c35cbe88d679f09e
+      AAOS_TEST_SWIFT: 9489a24517657d816bc60b376342ba32797b0940
+      AAOS_PROJECT_GENERATOR: 4a664d4b4ac7d8a604fe7da89e4a0feb609d6601
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact public mobile product and Xcode 26.3 Intel SDK
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/release/ios_pwa_preflight/source_guard.py
+          test "$(git hash-object --no-filters scripts/release/ios_pwa_preflight/AAOSProbeApp.swift)" = "$AAOS_APP_SWIFT"
+          test "$(git hash-object --no-filters scripts/release/ios_pwa_preflight/AAOSInstalledWebUI.swift)" = "$AAOS_TEST_SWIFT"
+          test "$(git hash-object --no-filters scripts/release/ios_pwa_preflight/generate_project.py)" = "$AAOS_PROJECT_GENERATOR"
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = x86_64
+          test -d "$DEVELOPER_DIR"
+          xv="$(xcodebuild -version)"
+          printf '%s\n' "$xv"
+          printf '%s\n' "$xv" | grep -Fx 'Xcode 26.3'
+          printf '%s\n' "$xv" | grep -Fx 'Build version 17C529'
+          test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = 26.2
+          sw_vers
+          mkdir "$RUNNER_TEMP/aaos-ios-xcuitest-build"
+      - name: Generate exact fixture and actually compile tests without running
+        id: native_build
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(cd "$RUNNER_TEMP/aaos-ios-xcuitest-build" && pwd -P)"
+          project="$(python3 -B scripts/release/ios_pwa_preflight/generate_project.py "$d/qa")"
+          test "$project" = "$d/qa/AAOSQAProbe.xcodeproj"
+          test "$(git hash-object --no-filters "$d/qa/AAOSProbeApp.swift")" = "$AAOS_APP_SWIFT"
+          test "$(git hash-object --no-filters "$d/qa/AAOSInstalledWebUI.swift")" = "$AAOS_TEST_SWIFT"
+          plutil -lint "$project/project.pbxproj"
+          # A named, preinstalled Xcode Simulator destination is sufficient to build tests.
+          # No manual Simulator boot, create, install, launch, or UI test is executed here.
+          if xcodebuild -project "$project" -scheme AAOSQAProbe -configuration Debug \
+              -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' \
+              -destination-timeout 30 -derivedDataPath "$d/DerivedData" \
+              -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+              build-for-testing > "$d/build.log" 2>&1; then
+            echo 'XCODE_BUILD_FOR_TESTING=EXIT0'
+          else
+            rc=$?
+            echo "XCODE_BUILD_FOR_TESTING=HOLD exit=$rc"
+            grep -E 'error:|Unable to find a device|Ineligible destinations|BUILD FAILED' "$d/build.log" | tail -n 8 || true
+            exit "$rc"
+          fi
+          python3 -B - "$d/DerivedData/Build/Products" <<'PY'
+          import hashlib, json, pathlib, plistlib, subprocess, sys
+          root = pathlib.Path(sys.argv[1]).resolve(strict=True)
+          def exact_binary(bundle, name):
+              matches = [p for p in root.rglob(name) if p.parent.name == bundle]
+              if len(matches) != 1:
+                  raise SystemExit("HOLD_XCTEST_BINARY_IDENTITY_" + bundle)
+              p = matches[0]
+              if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(root):
+                  raise SystemExit("HOLD_XCTEST_BINARY_TYPE")
+              archs = subprocess.check_output(["xcrun", "lipo", "-archs", str(p)], text=True).split()
+              if "x86_64" not in archs:
+                  raise SystemExit("HOLD_XCTEST_BINARY_ARCH")
+              return {"path": p.relative_to(root).as_posix(), "architectures": archs, "bytes": p.stat().st_size,
+                      "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+          def target_referenced(value):
+              if isinstance(value, dict):
+                  return any(target_referenced(v) for v in value.values())
+              if isinstance(value, list):
+                  return any(target_referenced(v) for v in value)
+              return isinstance(value, str) and "AAOSQAProbeUITests" in value
+          runs = sorted(root.glob("*.xctestrun"))
+          if not 1 <= len(runs) <= 4:
+              raise SystemExit("HOLD_XCTESTRUN_COUNT")
+          reports = []
+          for p in runs:
+              if p.is_symlink() or not p.is_file():
+                  raise SystemExit("HOLD_XCTESTRUN_TYPE")
+              b = p.read_bytes()
+              if not target_referenced(plistlib.loads(b)):
+                  raise SystemExit("HOLD_XCTESTRUN_TARGET")
+              reports.append({"name": p.name, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()})
+          probe = exact_binary("AAOSQAProbe.app", "AAOSQAProbe")
+          test = exact_binary("AAOSQAProbeUITests.xctest", "AAOSQAProbeUITests")
+          print(json.dumps({"schema":"archeaxis.ios-xcuitest-build-only/v1",
+                "status":"PASS_REAL_XCUITEST_BUILD_ONLY",
+                "xcode":"26.3","sdk":"26.2","destination":"iPhone 17 / iOS 26.2 (build only)",
+                "probe":probe,"ui_test":test,"xctestruns":reports,
+                "simulator_boot":"NOT_RUN","safari":"NOT_RUN","home_screen_install":"NOT_RUN",
+                "offline_cold_readback":"NOT_RUN","physical_device":"NOT_RUN","product_release":"NOT_RUN"},
+                sort_keys=True))
+          PY
+      - name: Confirm exact source and prohibit broader qualification
+        if: ${{ always() && steps.preflight.outcome == 'success' }}
+        shell: bash
+        env:
+          BUILD_RESULT: ${{ steps.native_build.outcome }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/ios_pwa_preflight/source_guard.py
+          test "$(git hash-object --no-filters scripts/release/ios_pwa_preflight/AAOSProbeApp.swift)" = "$AAOS_APP_SWIFT"
+          test "$(git hash-object --no-filters scripts/release/ios_pwa_preflight/AAOSInstalledWebUI.swift)" = "$AAOS_TEST_SWIFT"
+          test "$(git hash-object --no-filters scripts/release/ios_pwa_preflight/generate_project.py)" = "$AAOS_PROJECT_GENERATOR"
+          echo "source_consistency=PASS xctest_build_only=$BUILD_RESULT"
+          echo 'Simulator boot, Safari, Home Screen install, standalone cache, cold restore, Core, signing and distribution all NOT_RUN.'
+          test "$BUILD_RESULT" = success
